@@ -38,6 +38,9 @@ export default async function AdminLayout({
             <Link href="/admin" className="hover:text-[#00BE6E] font-medium">
               审核控制台
             </Link>
+            <Link href="/admin/support" className="hover:text-[#00BE6E] font-medium text-[#00A35C]">
+              客服工作台
+            </Link>
             <Link href="/tutors" className="hover:text-[#00BE6E]">
               家教列表
             </Link>

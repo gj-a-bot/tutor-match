@@ -20,6 +20,7 @@ export type SupportIntent =
   | "complaint"
   | "order_help";
 export type ConversationStatus = "open" | "assigned" | "resolved" | "closed";
+export type CsQueueStatus = "pending" | "replied" | "completed";
 export type ViolationCategory =
   | "private_contact"
   | "no_show"
@@ -57,6 +58,12 @@ export interface SupportConversation {
   related_application_id: string | null;
   chat_id: string | null;
   summary: string | null;
+  last_message?: string | null;
+  last_message_at?: string | null;
+  unread_count_user?: number;
+  unread_count_admin?: number;
+  priority?: number;
+  cs_status?: CsQueueStatus;
   payment_status?: ManualPaymentStatus;
   match_amount?: number | null;
   match_lesson_count?: number | null;
