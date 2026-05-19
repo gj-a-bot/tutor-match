@@ -1,0 +1,76 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { fetchProfileOnce } from "@/lib/profile/fetch-profile";
+import { isVipParent } from "@/lib/platform/membership";
+import { createSupportConversation, getSupportChatPath } from "@/lib/platform/support-flow";
+import type { SupportIntent } from "@/types/platform";
+
+export async function POST(request: Request) {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: "请先登录" }, { status: 401 });
+    }
+
+    const profile = await fetchProfileOnce(supabase, user.id);
+    if (!profile) {
+      return NextResponse.json({ error: "无法加载账号信息" }, { status: 400 });
+    }
+
+    const body = await request.json();
+    const {
+      intent,
+      relatedTutorId,
+      relatedRequestId,
+      relatedApplicationId,
+      summary,
+    } = body as {
+      intent?: SupportIntent;
+      relatedTutorId?: string;
+      relatedRequestId?: string;
+      relatedApplicationId?: string;
+      summary?: string;
+    };
+
+    if (!intent) {
+      return NextResponse.json({ error: "缺少联系意图" }, { status: 400 });
+    }
+
+    if (intent === "contact_tutor" && profile.role === "parent" && !isVipParent(profile)) {
+      return NextResponse.json(
+        {
+          error: "普通会员仅可查看主动投递的学习伙伴。升级 VIP 后可主动联系全部伙伴并由客服撮合。",
+          code: "VIP_REQUIRED",
+        },
+        { status: 403 }
+      );
+    }
+
+    const result = await createSupportConversation(supabase, {
+      userId: user.id,
+      userRole: profile.role,
+      intent,
+      relatedTutorId,
+      relatedRequestId,
+      relatedApplicationId,
+      summary,
+    });
+
+    if (result.error || !result.chatId) {
+      return NextResponse.json({ error: result.error ?? "创建客服会话失败" }, { status: 400 });
+    }
+
+    return NextResponse.json({
+      conversationId: result.conversationId,
+      chatId: result.chatId,
+      redirect: getSupportChatPath(result.chatId),
+    });
+  } catch (err) {
+    console.error("POST /api/platform/contact:", err);
+    return NextResponse.json({ error: "服务器错误" }, { status: 500 });
+  }
+}

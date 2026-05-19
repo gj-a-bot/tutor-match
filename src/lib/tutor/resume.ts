@@ -1,0 +1,99 @@
+import type { TutorProfile } from "@/types/database";
+
+/** 简历必填项（填写完整后才可投递） */
+export type ResumeField =
+  | "name"
+  | "school"
+  | "subjects"
+  | "hourly_rate"
+  | "bio_or_experience"
+  | "available_times";
+
+export const RESUME_FIELD_LABELS: Record<ResumeField, string> = {
+  name: "姓名",
+  school: "学校",
+  subjects: "擅长方向",
+  hourly_rate: "时薪",
+  bio_or_experience: "个人简介或教学经验",
+  available_times: "可配合时间",
+};
+
+export function getResumeMissingFields(
+  profile: Partial<TutorProfile> | null | undefined
+): ResumeField[] {
+  if (!profile) {
+    return Object.keys(RESUME_FIELD_LABELS) as ResumeField[];
+  }
+
+  const missing: ResumeField[] = [];
+  if (!profile.name?.trim()) missing.push("name");
+  if (!profile.school?.trim()) missing.push("school");
+  if (!profile.subjects?.length) missing.push("subjects");
+  if (!profile.hourly_rate || profile.hourly_rate <= 0) missing.push("hourly_rate");
+  const hasBio = !!profile.bio?.trim();
+  const hasExp = !!profile.experience?.trim();
+  if (!hasBio && !hasExp) missing.push("bio_or_experience");
+  if (!profile.available_times?.trim()) missing.push("available_times");
+  return missing;
+}
+
+export function isTutorResumeComplete(
+  profile: Partial<TutorProfile> | null | undefined
+): boolean {
+  return getResumeMissingFields(profile).length === 0;
+}
+
+export type TutorApplyBlockReason =
+  | "no_profile"
+  | "incomplete"
+  | "pending_review"
+  | "rejected"
+  | "suspended";
+
+/** 不可投递原因；null 表示可以投递 */
+export function getTutorApplyBlockReason(
+  profile: Partial<TutorProfile> | null | undefined
+): TutorApplyBlockReason | null {
+  if (!profile) return "no_profile";
+  if (profile.is_suspended) return "suspended";
+  if (!isTutorResumeComplete(profile)) return "incomplete";
+  if (profile.status === "pending") return "pending_review";
+  if (profile.status === "rejected" || profile.status === "banned") {
+    return "rejected";
+  }
+  if (profile.status !== "approved") return "pending_review";
+  return null;
+}
+
+/** 是否可向家长需求投递（简历完整 + 管理员审核通过 + 未封禁） */
+export function canTutorApply(profile: Partial<TutorProfile> | null | undefined): boolean {
+  return getTutorApplyBlockReason(profile) === null;
+}
+
+export function getTutorApplyBlockMessage(
+  reason: TutorApplyBlockReason | null
+): string {
+  switch (reason) {
+    case "no_profile":
+      return "请先填写并提交学习伙伴简历。";
+    case "incomplete":
+      return "请先完善简历必填项后再提交审核。";
+    case "pending_review":
+      return "简历正在审核中，通过后即可向家长需求投递。";
+    case "rejected":
+      return "简历未通过审核，请修改后重新提交。";
+    case "suspended":
+      return "账号处于限制期，暂不可投递。";
+    default:
+      return "";
+  }
+}
+
+export function getResumeIncompleteMessage(
+  profile: Partial<TutorProfile> | null | undefined
+): string {
+  const missing = getResumeMissingFields(profile);
+  if (missing.length === 0) return "";
+  const labels = missing.map((f) => RESUME_FIELD_LABELS[f]).join("、");
+  return `请先完善简历：${labels}`;
+}

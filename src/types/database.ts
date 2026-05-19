@@ -1,0 +1,130 @@
+import type { ChatType, ParentMembership } from "@/types/platform";
+
+export type UserRole = "parent" | "tutor" | "admin";
+export type ContentStatus = "pending" | "approved" | "rejected" | "banned";
+export type UnlockStatus = "pending" | "approved" | "rejected";
+export type TeachingMode = "online" | "offline" | "both";
+
+export interface Profile {
+  id: string;
+  email: string;
+  role: UserRole;
+  display_name: string | null;
+  avatar_url: string | null;
+  phone: string | null;
+  wechat: string | null;
+  qq: string | null;
+  city: string | null;
+  is_banned: boolean;
+  contact_unlocked: boolean;
+  parent_membership?: ParentMembership;
+  vip_expires_at?: string | null;
+  trial_lesson_used?: boolean;
+  replacement_count?: number;
+  ban_until?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface TutorProfile {
+  id: string;
+  user_id: string;
+  name: string;
+  school: string;
+  major: string | null;
+  grade: string | null;
+  gender: string | null;
+  subjects: string[];
+  experience: string | null;
+  bio: string | null;
+  hourly_rate: number;
+  available_times: string | null;
+  regions: string[];
+  teaching_mode: TeachingMode;
+  tags: string[];
+  avatar_url: string | null;
+  certificate_urls: string[];
+  status: ContentStatus;
+  view_count: number;
+  student_id_url?: string | null;
+  school_verified?: boolean;
+  reputation_score?: number;
+  order_count?: number;
+  completion_rate?: number;
+  no_show_count?: number;
+  is_suspended?: boolean;
+  suspended_until?: string | null;
+  created_at: string;
+  updated_at: string;
+  profiles?: Profile;
+}
+
+export interface ParentRequest {
+  id: string;
+  user_id: string;
+  subject: string;
+  grade: string;
+  region: string;
+  teaching_mode: TeachingMode;
+  budget_min: number | null;
+  budget_max: number | null;
+  schedule: string | null;
+  description: string;
+  status: ContentStatus;
+  view_count: number;
+  created_at: string;
+  updated_at: string;
+  profiles?: Profile;
+}
+
+export interface Chat {
+  id: string;
+  parent_id: string;
+  tutor_id: string;
+  tutor_profile_id: string | null;
+  request_id: string | null;
+  chat_type: ChatType;
+  support_conversation_id: string | null;
+  order_id: string | null;
+  last_message: string | null;
+  last_message_at: string;
+  created_at: string;
+  parent?: Profile;
+  tutor?: Profile;
+}
+
+export interface Message {
+  id: string;
+  chat_id: string;
+  sender_id: string;
+  content: string;
+  content_masked: string;
+  is_read: boolean;
+  created_at: string;
+  sender?: Profile;
+}
+
+export interface UnlockRequest {
+  id: string;
+  chat_id: string;
+  requester_id: string;
+  target_id: string;
+  status: UnlockStatus;
+  admin_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
+export interface ParentContactInfo {
+  phone: string | null;
+  city: string | null;
+  unlocked: boolean;
+}
+
+export interface Favorite {
+  id: string;
+  user_id: string;
+  tutor_id: string;
+  created_at: string;
+  tutor_profiles?: TutorProfile;
+}

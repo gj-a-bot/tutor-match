@@ -1,0 +1,47 @@
+/** 将客户端 session 同步到服务端 cookie（供 middleware 识别） */
+export async function syncSessionToServer(session: {
+  access_token: string;
+  refresh_token: string;
+}) {
+  const res = await fetch("/api/auth/set-session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      access_token: session.access_token,
+      refresh_token: session.refresh_token,
+    }),
+    credentials: "same-origin",
+  });
+
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error || "登录状态同步失败");
+  }
+}
+
+/** 登录成功后的安全跳转路径，避免跳回登录页造成死循环 */
+export function getLoginDestination(redirect: string | null | undefined) {
+  if (!redirect || !redirect.startsWith("/")) {
+    return "/";
+  }
+  if (
+    redirect.startsWith("/auth/login") ||
+    redirect.startsWith("/auth/register")
+  ) {
+    return "/";
+  }
+  return redirect;
+}
+
+/** 学生首次登录：无简历则引导填写 */
+export function getRoleAwareLoginDestination(
+  redirect: string | null | undefined,
+  role: "parent" | "tutor" | "admin",
+  hasCompleteResume: boolean
+) {
+  const base = getLoginDestination(redirect);
+  if (role === "tutor" && !hasCompleteResume && (base === "/" || base.startsWith("/requests"))) {
+    return "/tutor/edit?onboarding=1";
+  }
+  return base;
+}

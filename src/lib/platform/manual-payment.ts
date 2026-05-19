@@ -1,0 +1,344 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ManualPaymentStatus, PaymentQrSettings } from "@/types/platform";
+import type { TeachingMode } from "@/types/database";
+import { createEscrowOrder } from "@/lib/platform/orders";
+import { completeOrder } from "@/lib/platform/orders";
+import { getSupportAdminId } from "@/lib/chat/support";
+import { safeQuery } from "@/lib/supabase/safe-query";
+
+export interface ConfirmMatchInput {
+  conversationId: string;
+  adminId: string;
+  tutorId: string;
+  amount: number;
+  lessonCount?: number;
+  schedule: string;
+  teachingMode: TeachingMode;
+  notes?: string;
+}
+
+export async function getPaymentQrSettings(
+  supabase: SupabaseClient
+): Promise<PaymentQrSettings> {
+  const { data } = await supabase
+    .from("platform_settings")
+    .select("key,value")
+    .in("key", ["payment_qr_wechat", "payment_qr_alipay", "payment_instructions"]);
+
+  const map = new Map((data || []).map((r) => [r.key, r.value]));
+  const wechat = map.get("payment_qr_wechat") as { url?: string } | undefined;
+  const alipay = map.get("payment_qr_alipay") as { url?: string } | undefined;
+  const instructions = map.get("payment_instructions");
+
+  return {
+    wechatUrl: wechat?.url ?? "",
+    alipayUrl: alipay?.url ?? "",
+    instructions:
+      typeof instructions === "string"
+        ? instructions
+        : "请使用微信或支付宝扫码付款，付款后点击「我已付款」等待客服确认。",
+  };
+}
+
+/** 客服确认撮合信息（需求/价格/时间/方式） */
+export async function confirmMatchDetails(
+  supabase: SupabaseClient,
+  input: ConfirmMatchInput
+) {
+  return safeQuery(
+    "confirmMatchDetails",
+    async () => {
+      const { error } = await supabase
+        .from("support_conversations")
+        .update({
+          matched_tutor_id: input.tutorId,
+          match_amount: input.amount,
+          match_lesson_count: input.lessonCount ?? 1,
+          match_schedule: input.schedule,
+          match_teaching_mode: input.teachingMode,
+          match_notes: input.notes ?? null,
+          payment_status: "match_confirmed" as ManualPaymentStatus,
+          status: "assigned",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", input.conversationId);
+
+      if (error) return { ok: false, error: error.message };
+      return { ok: true, error: undefined };
+    },
+    { ok: false, error: "确认撮合信息失败" }
+  );
+}
+
+/** 客服发送收款指引（系统消息 + 待付款状态） */
+export async function requestOfflinePayment(
+  supabase: SupabaseClient,
+  conversationId: string,
+  adminId: string
+) {
+  return safeQuery(
+    "requestOfflinePayment",
+    async () => {
+      const { data: conv, error: convError } = await supabase
+        .from("support_conversations")
+        .select("id,chat_id,match_amount,payment_status")
+        .eq("id", conversationId)
+        .single();
+
+      if (convError || !conv?.chat_id) {
+        return { ok: false, error: convError?.message ?? "会话未绑定聊天" };
+      }
+
+      if (conv.payment_status !== "match_confirmed" && conv.payment_status !== "awaiting_payment") {
+        return { ok: false, error: "请先确认撮合信息后再发送收款码" };
+      }
+
+      const qr = await getPaymentQrSettings(supabase);
+      const amount = Number(conv.match_amount || 0);
+      const lines = [
+        "【平台收款通知】",
+        `应付金额：¥${amount.toFixed(2)}`,
+        qr.instructions,
+        qr.wechatUrl ? `微信收款码：${qr.wechatUrl}` : "（微信收款码待管理员配置）",
+        qr.alipayUrl ? `支付宝收款码：${qr.alipayUrl}` : "（支付宝收款码待管理员配置）",
+        "付款后请在会话中回复「我已付款」，等待客服人工确认到账。",
+      ];
+
+      const { error: msgError } = await supabase.from("messages").insert({
+        chat_id: conv.chat_id,
+        sender_id: adminId,
+        content: lines.join("\n"),
+        content_masked: lines.join("\n"),
+      });
+
+      if (msgError) return { ok: false, error: msgError.message };
+
+      await supabase
+        .from("chats")
+        .update({
+          last_message: "【平台收款通知】",
+          last_message_at: new Date().toISOString(),
+        })
+        .eq("id", conv.chat_id);
+
+      await supabase
+        .from("support_conversations")
+        .update({
+          payment_status: "awaiting_payment",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", conversationId);
+
+      return { ok: true, error: undefined };
+    },
+    { ok: false, error: "发送收款指引失败" }
+  );
+}
+
+/** 家长标记已线下付款 */
+export async function submitPaymentReport(
+  supabase: SupabaseClient,
+  conversationId: string,
+  userId: string
+) {
+  return safeQuery(
+    "submitPaymentReport",
+    async () => {
+      const { data: conv } = await supabase
+        .from("support_conversations")
+        .select("id,user_id,chat_id,payment_status")
+        .eq("id", conversationId)
+        .eq("user_id", userId)
+        .single();
+
+      if (!conv) return { ok: false, error: "会话不存在" };
+      if (conv.payment_status !== "awaiting_payment") {
+        return { ok: false, error: "当前状态无法提交付款" };
+      }
+
+      const { error } = await supabase
+        .from("support_conversations")
+        .update({
+          payment_status: "payment_submitted",
+          payment_submitted_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", conversationId);
+
+      if (error) return { ok: false, error: error.message };
+
+      if (conv.chat_id) {
+        await supabase.from("messages").insert({
+          chat_id: conv.chat_id,
+          sender_id: userId,
+          content: "【家长已提交】我已完成线下付款，请客服核实到账。",
+          content_masked: "【家长已提交】我已完成线下付款，请客服核实到账。",
+        });
+      }
+
+      return { ok: true, error: undefined };
+    },
+    { ok: false, error: "提交失败" }
+  );
+}
+
+/** 管理员人工确认到账并创建托管订单 */
+export async function confirmPaymentAndCreateOrder(
+  supabase: SupabaseClient,
+  conversationId: string,
+  adminId: string,
+  opts?: { paymentMethod?: string; paymentReference?: string; adminNote?: string }
+) {
+  return safeQuery(
+    "confirmPaymentAndCreateOrder",
+    async () => {
+      const { data: conv, error: convError } = await supabase
+        .from("support_conversations")
+        .select(
+          "id,user_id,related_request_id,related_application_id,matched_tutor_id,related_tutor_id,match_amount,match_lesson_count,payment_status,order_id"
+        )
+        .eq("id", conversationId)
+        .single();
+
+      if (convError || !conv) {
+        return { orderId: null, error: convError?.message ?? "会话不存在" };
+      }
+
+      if (conv.order_id) {
+        return { orderId: conv.order_id, error: undefined };
+      }
+
+      if (
+        conv.payment_status !== "payment_submitted" &&
+        conv.payment_status !== "awaiting_payment"
+      ) {
+        return { orderId: null, error: "请等待家长付款或提交后再确认到账" };
+      }
+
+      const tutorId = conv.matched_tutor_id ?? conv.related_tutor_id;
+      if (!tutorId) {
+        return { orderId: null, error: "未指定学习伙伴，无法创建订单" };
+      }
+
+      const amount = Number(conv.match_amount || 0);
+      if (amount <= 0) {
+        return { orderId: null, error: "金额无效" };
+      }
+
+      const { order, error: orderError } = await createEscrowOrder(supabase, {
+        parentId: conv.user_id,
+        tutorId,
+        amount,
+        lessonCount: conv.match_lesson_count ?? 1,
+        requestId: conv.related_request_id ?? undefined,
+        applicationId: conv.related_application_id ?? undefined,
+        supportConversationId: conv.id,
+      });
+
+      if (orderError || !order?.id) {
+        return { orderId: null, error: orderError ?? "创建订单失败" };
+      }
+
+      const now = new Date().toISOString();
+
+      await supabase
+        .from("orders")
+        .update({
+          status: "in_progress",
+          escrow_status: "held",
+          payment_method: opts?.paymentMethod ?? "offline",
+          payment_reference: opts?.paymentReference ?? null,
+          payment_confirmed_at: now,
+          payment_confirmed_by: adminId,
+          admin_note: opts?.adminNote ?? null,
+          updated_at: now,
+        })
+        .eq("id", order.id);
+
+      await supabase
+        .from("support_conversations")
+        .update({
+          payment_status: "payment_confirmed",
+          payment_confirmed_at: now,
+          payment_confirmed_by: adminId,
+          order_id: order.id,
+          status: "resolved",
+          updated_at: now,
+        })
+        .eq("id", conversationId);
+
+      await supabase
+        .from("admin_assignments")
+        .update({ order_id: order.id, status: "completed", updated_at: now })
+        .eq("conversation_id", conversationId);
+
+      const adminSupportId = await getSupportAdminId(supabase);
+      if (adminSupportId && conv.user_id) {
+        await supabase
+          .from("chats")
+          .update({ chat_type: "order", order_id: order.id })
+          .eq("support_conversation_id", conversationId);
+      }
+
+      return { orderId: order.id, error: undefined };
+    },
+    { orderId: null, error: "确认到账失败" }
+  );
+}
+
+/** 管理员手动结算给学生 */
+export async function settleOrderManually(
+  supabase: SupabaseClient,
+  orderId: string,
+  adminId: string,
+  adminNote?: string
+) {
+  return safeQuery(
+    "settleOrderManually",
+    async () => {
+      const { data: order } = await supabase
+        .from("orders")
+        .select("id,status,escrow_status,tutor_id")
+        .eq("id", orderId)
+        .single();
+
+      if (!order) return { ok: false, error: "订单不存在" };
+      if (order.status === "completed") {
+        return { ok: true, error: undefined };
+      }
+
+      const { ok, error } = await completeOrder(supabase, orderId);
+      if (!ok) return { ok: false, error };
+
+      const now = new Date().toISOString();
+      await supabase
+        .from("orders")
+        .update({
+          settled_at: now,
+          settled_by: adminId,
+          admin_note: adminNote ?? null,
+          updated_at: now,
+        })
+        .eq("id", orderId);
+
+      const { data: tutorProfile } = await supabase
+        .from("tutor_profiles")
+        .select("order_count")
+        .eq("user_id", order.tutor_id)
+        .maybeSingle();
+
+      if (tutorProfile) {
+        await supabase
+          .from("tutor_profiles")
+          .update({
+            order_count: (tutorProfile.order_count ?? 0) + 1,
+            updated_at: now,
+          })
+          .eq("user_id", order.tutor_id);
+      }
+
+      return { ok: true, error: undefined };
+    },
+    { ok: false, error: "结算失败" }
+  );
+}
