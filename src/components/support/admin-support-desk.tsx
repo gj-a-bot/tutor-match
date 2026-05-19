@@ -69,7 +69,7 @@ export function AdminSupportDesk() {
 
   useEffect(() => {
     void load();
-    const t = setInterval(() => void load(), 15000);
+    const t = setInterval(() => void load(), 8000);
     return () => clearInterval(t);
   }, [load]);
 

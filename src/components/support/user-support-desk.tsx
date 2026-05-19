@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useUser } from "@/hooks/use-user";
 import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { SupportChatPanel } from "@/components/support/support-chat-panel";
@@ -11,8 +11,7 @@ import { Headphones } from "lucide-react";
 
 export function UserSupportDesk() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const { user, profile, authLoading, supabase } = useUser();
+  const { user, profile, authLoading } = useUser();
   const { refreshUnread } = useUnreadMessages();
   const [chatId, setChatId] = useState<string | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -24,23 +23,7 @@ export function UserSupportDesk() {
     setLoading(true);
     setError("");
 
-    const paramChat = searchParams.get("chat");
-
     try {
-      if (paramChat) {
-        const { data: chat } = await supabase
-          .from("chats")
-          .select("id,support_conversation_id")
-          .eq("id", paramChat)
-          .maybeSingle();
-        if (chat?.id) {
-          setChatId(chat.id);
-          setConversationId(chat.support_conversation_id);
-          setLoading(false);
-          return;
-        }
-      }
-
       const res = await fetch("/api/support/session", { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) {
@@ -50,14 +33,12 @@ export function UserSupportDesk() {
       }
       setChatId(data.chatId);
       setConversationId(data.conversation?.id ?? null);
-      if (data.chatId && data.chatId !== paramChat) {
-        router.replace(`/messages?chat=${data.chatId}`, { scroll: false });
-      }
+      router.replace(`/messages?chat=${data.chatId}`, { scroll: false });
     } catch {
       setError("网络错误");
     }
     setLoading(false);
-  }, [user, profile, searchParams, supabase, router]);
+  }, [user, profile, router]);
 
   useEffect(() => {
     if (!authLoading && user && profile) {
@@ -101,9 +82,10 @@ export function UserSupportDesk() {
 
   return (
     <Box className="mx-auto flex h-[calc(100dvh-3.5rem)] max-w-3xl flex-col overflow-hidden border-x bg-white">
-      <Box className="flex items-center gap-2 border-b px-4 py-2.5 bg-[#E8FFF3]/40 lg:hidden">
+      <Box className="flex items-center gap-2 border-b px-4 py-2.5 bg-[#E8FFF3]/40">
         <Headphones className="h-4 w-4 text-[#00BE6E]" />
         <span className="text-sm font-medium text-boss-dark">平台客服</span>
+        <span className="text-xs text-gray-400">（唯一会话）</span>
       </Box>
       <Box className="flex-1 min-h-0">
         <SupportChatPanel

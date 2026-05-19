@@ -48,6 +48,28 @@ export async function GET(request: Request) {
       });
     }
 
+    // 同一用户只显示一条会话（取最近活跃）
+    const byUser = new Map<string, (typeof list)[0]>();
+    for (const row of list) {
+      const existing = byUser.get(row.user_id);
+      if (!existing) {
+        byUser.set(row.user_id, row);
+        continue;
+      }
+      const ta = row.last_message_at ? new Date(row.last_message_at).getTime() : 0;
+      const tb = existing.last_message_at
+        ? new Date(existing.last_message_at).getTime()
+        : 0;
+      if (ta >= tb) {
+        byUser.set(row.user_id, row);
+      }
+    }
+    list = Array.from(byUser.values()).sort((a, b) => {
+      const ta = a.last_message_at ? new Date(a.last_message_at).getTime() : 0;
+      const tb = b.last_message_at ? new Date(b.last_message_at).getTime() : 0;
+      return tb - ta;
+    });
+
     return NextResponse.json({ conversations: list });
   } catch (err) {
     console.error("GET admin support conversations:", err);

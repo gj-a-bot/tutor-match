@@ -104,6 +104,17 @@ export async function getOrCreateSupportSession(
       }
 
       await supabase
+        .from("support_conversations")
+        .update({ chat_id: chatId, updated_at: new Date().toISOString() })
+        .eq("id", conv.id);
+
+      await supabase
+        .from("support_conversations")
+        .update({ status: "closed", cs_status: "completed" })
+        .eq("user_id", input.userId)
+        .neq("id", conv.id);
+
+      await supabase
         .from("chats")
         .update({
           chat_type: "support",
@@ -161,14 +172,63 @@ export async function getOrCreateSupportSession(
 }
 
 async function findConversationByUser(supabase: SupabaseClient, userId: string) {
-  const { data } = await supabase
+  const { data: rows } = await supabase
     .from("support_conversations")
-    .select("id,chat_id,intent,status,related_tutor_id,related_request_id,related_application_id,summary")
+    .select("id,chat_id,intent,status,related_tutor_id,related_request_id,related_application_id,summary,last_message_at,updated_at")
     .eq("user_id", userId)
+    .neq("status", "closed")
+    .order("last_message_at", { ascending: false, nullsFirst: false })
     .order("updated_at", { ascending: false })
-    .limit(1)
+    .limit(5);
+
+  if (!rows?.length) {
+    const { data: anyRow } = await supabase
+      .from("support_conversations")
+      .select("id,chat_id,intent,status,related_tutor_id,related_request_id,related_application_id,summary")
+      .eq("user_id", userId)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    return anyRow;
+  }
+
+  return rows[0];
+}
+
+/** 按 chat_id 查找会话，若无则按用户主会话绑定 */
+export async function resolveConversationForChat(
+  supabase: SupabaseClient,
+  chatId: string,
+  userId: string,
+  userRole: UserRole
+) {
+  const { data: byChat } = await supabase
+    .from("support_conversations")
+    .select("id,chat_id,user_id")
+    .eq("chat_id", chatId)
     .maybeSingle();
-  return data;
+
+  if (byChat?.id) return byChat.id;
+
+  const primary = await findConversationByUser(supabase, userId);
+  if (primary?.id) {
+    await supabase
+      .from("support_conversations")
+      .update({ chat_id: chatId, updated_at: new Date().toISOString() })
+      .eq("id", primary.id);
+    await supabase
+      .from("chats")
+      .update({ support_conversation_id: primary.id, chat_type: "support" })
+      .eq("id", chatId);
+    return primary.id;
+  }
+
+  const result = await getOrCreateSupportSession(supabase, {
+    userId,
+    userRole,
+    intent: "general",
+  });
+  return result.session?.conversationId ?? null;
 }
 
 export async function insertHubMessage(
@@ -226,10 +286,14 @@ export async function insertHubMessage(
     convPatch.cs_status = "replied";
   }
 
-  await supabase
+  const { error: convErr } = await supabase
     .from("support_conversations")
     .update(convPatch)
     .eq("id", opts.conversationId);
+
+  if (convErr) {
+    console.warn("update support_conversations:", convErr.message);
+  }
 
   await supabase
     .from("chats")

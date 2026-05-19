@@ -6,7 +6,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { markChatAsRead } from "@/lib/chat/unread";
 import { bindRealtimeChannel } from "@/lib/supabase/realtime";
 import { containsContactInfo } from "@/lib/contact-mask";
-import { insertHubMessage, markConversationRead } from "@/lib/chat/support-hub";
+import { markConversationRead } from "@/lib/chat/support-hub";
 import {
   ADMIN_QUICK_ACTIONS,
   ADMIN_QUICK_REPLIES,
@@ -48,10 +48,35 @@ export function SupportChatPanel({
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [warn, setWarn] = useState("");
+  const [resolvedConvId, setResolvedConvId] = useState<string | null>(
+    conversationId ?? null
+  );
   const bottomRef = useRef<HTMLDivElement>(null);
   const supabaseRef = useRef(getSupabaseBrowserClient());
   const onReadRef = useRef(onRead);
   onReadRef.current = onRead;
+
+  const effectiveConvId = resolvedConvId ?? conversationId ?? null;
+
+  useEffect(() => {
+    setResolvedConvId(conversationId ?? null);
+  }, [conversationId, chatId]);
+
+  useEffect(() => {
+    if (effectiveConvId || !chatId) return;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabaseRef.current
+        .from("support_conversations")
+        .select("id")
+        .eq("chat_id", chatId)
+        .maybeSingle();
+      if (!cancelled && data?.id) setResolvedConvId(data.id);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [chatId, effectiveConvId]);
 
   const userPhrases = getQuickPhrasesForRole(
     isAdminDesk ? undefined : currentUserRole
@@ -80,8 +105,8 @@ export function SupportChatPanel({
           setMessages((data as Message[]) || []);
           setLoading(false);
           await markChatAsRead(supabase, chatId, currentUserId);
-          if (conversationId) {
-            await markConversationRead(supabase, conversationId, isAdminDesk);
+          if (effectiveConvId) {
+            await markConversationRead(supabase, effectiveConvId, isAdminDesk);
           }
           onReadRef.current?.();
         }
@@ -116,8 +141,8 @@ export function SupportChatPanel({
               void markChatAsRead(supabase, chatId, currentUserId).then(() =>
                 onReadRef.current?.()
               );
-              if (conversationId) {
-                void markConversationRead(supabase, conversationId, isAdminDesk);
+              if (effectiveConvId) {
+                void markConversationRead(supabase, effectiveConvId, isAdminDesk);
               }
             }
           }
@@ -128,7 +153,7 @@ export function SupportChatPanel({
       cancelled = true;
       teardown();
     };
-  }, [chatId, conversationId, currentUserId, isAdminDesk]);
+  }, [chatId, effectiveConvId, currentUserId, isAdminDesk]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -137,7 +162,7 @@ export function SupportChatPanel({
   const sendText = useCallback(
     async (text: string) => {
       const trimmed = text.trim();
-      if (!trimmed || sending || !conversationId) return;
+      if (!trimmed || sending) return;
 
       if (containsContactInfo(trimmed)) {
         setWarn("请勿发送联系方式，所有撮合由平台客服处理。");
@@ -147,14 +172,33 @@ export function SupportChatPanel({
       setSending(true);
 
       try {
-        await insertHubMessage(supabaseRef.current, {
-          chatId,
-          conversationId,
-          senderId: currentUserId,
-          content: trimmed,
-          messageType: "text",
-          fromUser: !isAdminDesk,
+        const res = await fetch("/api/support/messages", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chatId, content: trimmed }),
         });
+        const data = await res.json();
+        if (!res.ok) {
+          setWarn(data.error || "发送失败，请重试");
+          setSending(false);
+          return;
+        }
+        if (data.conversationId) {
+          setResolvedConvId(data.conversationId);
+        }
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `local-${Date.now()}`,
+            chat_id: chatId,
+            sender_id: currentUserId,
+            content: trimmed,
+            content_masked: trimmed,
+            is_read: true,
+            message_type: "text",
+            created_at: new Date().toISOString(),
+          },
+        ]);
         setInput("");
       } catch (err) {
         console.warn("send:", err);
@@ -162,7 +206,7 @@ export function SupportChatPanel({
       }
       setSending(false);
     },
-    [chatId, conversationId, currentUserId, isAdminDesk, sending]
+    [chatId, currentUserId, sending]
   );
 
   const send = () => void sendText(input);
@@ -209,7 +253,7 @@ export function SupportChatPanel({
       {!isAdminDesk && userPhrases.length > 0 && (
         <QuickPhrasesBar
           phrases={userPhrases}
-          disabled={sending || !conversationId}
+          disabled={sending}
           onPick={(p) => void sendText(p)}
         />
       )}
@@ -219,7 +263,7 @@ export function SupportChatPanel({
           <QuickPhrasesBar
             title="快捷回复"
             phrases={adminReplies}
-            disabled={sending || !conversationId}
+            disabled={sending}
             onPick={(p) => void sendText(p)}
           />
           <Box className="flex flex-wrap gap-2 border-t bg-white px-3 py-2">
@@ -230,7 +274,7 @@ export function SupportChatPanel({
                 variant="outline"
                 size="sm"
                 className="text-xs"
-                disabled={sending || !conversationId}
+                disabled={sending}
                 onClick={() => void sendText(a.content)}
               >
                 {a.label}

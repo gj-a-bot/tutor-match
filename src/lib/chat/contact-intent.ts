@@ -62,12 +62,7 @@ export async function buildContactTutorSystemMessage(
     "【家长想联系学习伙伴】",
     "",
     `家长：${parentName}`,
-    `家长ID：${ctx.parentId}`,
-    "",
     `目标伙伴：${tutorName}（${school}｜${subjects}）`,
-    `学生用户ID：${ctx.tutorUserId}`,
-    `简历ID：${tutorProfile?.id ?? ctx.tutorProfileId ?? "—"}`,
-    "",
     request
       ? `当前需求：${request.subject} · ${request.grade} · ${request.region}`
       : "当前需求：未关联具体需求",
