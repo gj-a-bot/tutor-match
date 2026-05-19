@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # 优学家教 · Tutor Match
 
 大学生家教兼职匹配平台（Next.js 14 + Supabase），Boss 直聘风格 UI，主题色 `#00BE6E`。
@@ -106,3 +107,7 @@ supabase/
 ## 许可证
 
 仅供学习交流使用。
+=======
+# tutor-match
+优学平台（家教）
+>>>>>>> 1f5ab2199d7e8c1bfb9ced46eec127ffe2a918b7
