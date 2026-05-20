@@ -26,8 +26,12 @@ git clone <your-repo-url> tutor-match
 cd tutor-match
 npm install
 ```
+<<<<<<< HEAD
+
+=======
 #我是林鸿铟
 #我是吴有位
+>>>>>>> 296289ada39d603d5254345fc2160554d3bd67a1
 ### 2. 配置 Supabase
 
 1. 在 [Supabase](https://supabase.com) 创建项目

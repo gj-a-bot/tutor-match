@@ -46,11 +46,14 @@ export default async function HomePage() {
                 发布需求
               </Button>
             </Link>
+<<<<<<< HEAD
+=======
             <Link href="/auth/register" className="w-full sm:w-auto">
               <Button variant="ghost" size="lg" className="w-full sm:w-auto">
                 大学生入驻
               </Button>
             </Link>
+>>>>>>> 296289ada39d603d5254345fc2160554d3bd67a1
           </Box>
         </Box>
       </Box>
