@@ -14,6 +14,9 @@ export function Footer({ className }: { className?: string }) {
             <p className="text-sm text-gray-500">
               大学生学习陪伴平台，功课答疑、技能分享、习惯培养，一站对接靠谱学长学姐。
             </p>
+            <p className="text-sm font-semibold text-[#00BE6E]">
+            💡 优学承诺：只要找家教，每位家长均可免费试听一节课。
+            </p>
           </div>
           <div>
             <h4 className="mb-3 font-semibold">平台服务</h4>
