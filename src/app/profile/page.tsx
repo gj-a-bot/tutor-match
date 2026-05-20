@@ -195,6 +195,9 @@ export default function ProfilePage() {
           <Button variant="boss" className="w-full" onClick={() => router.push("/tutor/edit")}>
             编辑我的简历
           </Button>
+          <Button variant="outline" className="w-full" onClick={() => router.push("/tutor/verify")}>
+            学生认证
+          </Button>
           <Button variant="outline" className="w-full" onClick={() => router.push("/requests")}>
             浏览学习需求
           </Button>

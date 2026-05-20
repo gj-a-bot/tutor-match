@@ -20,6 +20,7 @@ import { SUBJECT_GROUPS } from "@/lib/constants/subjects";
 import type { TeachingMode, TutorProfile } from "@/types/database";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { Box } from "@/components/ui/box";
+import Link from "next/link";
 
 export default function TutorEditPage() {
   const router = useRouter();
@@ -266,6 +267,19 @@ export default function TutorEditPage() {
             onChange={(e) => setForm({ ...form, available_times: e.target.value })}
             placeholder="例如：周末全天、工作日晚上"
           />
+        </Box>
+
+        <Box className="rounded-xl border border-dashed border-[#00BE6E]/40 bg-[#E8FFF3]/30 p-4">
+          <h2 className="font-semibold text-boss-dark mb-1">学生认证</h2>
+          <p className="text-sm text-gray-600 mb-3">
+            上传学生证以核实在校身份，审核通过后展示「学校已认证」。
+          </p>
+          <Link
+            href="/tutor/verify"
+            className="text-sm font-medium text-[#00A35C] hover:underline"
+          >
+            前往学生认证表单 →
+          </Link>
         </Box>
 
         <Box className="space-y-2">
