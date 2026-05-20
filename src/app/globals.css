@@ -54,6 +54,13 @@
   }
 }
 
+/* Radix Select / dropdown lists: opaque panel above page content */
+[data-radix-select-content],
+[data-radix-select-viewport] {
+  background-color: #ffffff;
+  z-index: 100;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
