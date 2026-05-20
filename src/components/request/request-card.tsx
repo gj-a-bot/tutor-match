@@ -22,12 +22,12 @@ function RequestCardComponent({ request }: RequestCardProps) {
         : "面议";
 
   return (
-    <Link href={`/requests/${request.id}`} className="block group">
-      <Card className="transition-shadow duration-200 hover:shadow-card-hover hover:border-[#00BE6E]/30 contain-content">
-        <CardContent className="p-5">
-          <Box className="flex items-start justify-between gap-3">
-            <Box className="min-w-0">
-              <h3 className="font-semibold text-boss-dark group-hover:text-[#00BE6E] transition-colors">
+    <Link href={`/requests/${request.id}`} className="block w-full max-w-full group">
+      <Card className="w-full max-w-full overflow-hidden transition-shadow duration-200 hover:shadow-card-hover hover:border-[#00BE6E]/30 contain-content active:scale-[0.99]">
+        <CardContent className="p-4 sm:p-5">
+          <Box className="flex items-start justify-between gap-2 sm:gap-3">
+            <Box className="min-w-0 flex-1">
+              <h3 className="font-semibold text-boss-dark group-hover:text-[#00BE6E] transition-colors break-words">
                 {request.subject} · {request.grade}
               </h3>
               <Box className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-500">

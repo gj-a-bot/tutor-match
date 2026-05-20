@@ -97,7 +97,7 @@ export async function ensureSupportChat(
   userRole: UserRole
 ): Promise<{ chatId: string | null; error?: string }> {
   if (userRole === "admin") {
-    return { chatId: null, error: "管理员请在消息列表查看用户咨询" };
+    return { chatId: null, error: "请使用管理后台「客服工作台」处理用户咨询" };
   }
 
   const adminId = await getSupportAdminId(supabase);

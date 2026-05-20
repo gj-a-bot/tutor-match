@@ -92,6 +92,13 @@ export interface Chat {
   tutor?: Profile;
 }
 
+export type MessageType =
+  | "text"
+  | "contact_intent"
+  | "system"
+  | "card_tutor"
+  | "card_request";
+
 export interface Message {
   id: string;
   chat_id: string;
@@ -99,6 +106,8 @@ export interface Message {
   content: string;
   content_masked: string;
   is_read: boolean;
+  message_type?: MessageType | string;
+  metadata?: Record<string, unknown> | null;
   created_at: string;
   sender?: Profile;
 }

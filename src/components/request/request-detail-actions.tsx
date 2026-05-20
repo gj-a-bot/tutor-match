@@ -25,8 +25,8 @@ export function RequestDetailActions({
 
   if (!user) {
     return (
-      <Link href={`/auth/login?redirect=${encodeURIComponent(`/requests/${requestId}`)}`}>
-        <Button variant="boss" size="lg">
+      <Link href={`/auth/login?redirect=${encodeURIComponent(`/requests/${requestId}`)}`} className="block">
+        <Button variant="boss" size="lg" className="w-full sm:w-auto">
           登录后投递
         </Button>
       </Link>
@@ -56,8 +56,8 @@ export function RequestDetailActions({
   if (profile?.role === "parent" && isOwner) {
     return (
       <div className="space-y-3">
-        <Link href={`/requests/${requestId}/applications`}>
-          <Button variant="boss" size="lg">
+        <Link href={`/requests/${requestId}/applications`} className="block">
+          <Button variant="boss" size="lg" className="w-full sm:w-auto">
             查看收到的简历
           </Button>
         </Link>
@@ -75,6 +75,7 @@ export function RequestDetailActions({
         relatedRequestId={requestId}
         summary="家长咨询需求撮合"
         label="联系平台客服"
+        className="w-full"
       />
     );
   }

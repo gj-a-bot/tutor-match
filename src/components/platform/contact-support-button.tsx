@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Headphones } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { SupportIntent } from "@/types/platform";
 
 interface ContactSupportButtonProps {
@@ -64,8 +65,14 @@ export function ContactSupportButton({
   };
 
   return (
-    <div className={className}>
-      <Button variant="boss" size={size} onClick={handleClick} disabled={loading}>
+    <div>
+      <Button
+        variant="boss"
+        size={size}
+        className={cn("w-full sm:w-auto", className)}
+        onClick={handleClick}
+        disabled={loading}
+      >
         <Headphones className="mr-2 h-5 w-5" />
         {loading ? "正在接入客服…" : label}
       </Button>

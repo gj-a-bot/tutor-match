@@ -157,11 +157,11 @@ export default function AdminPage() {
                 <p className="font-semibold">{t.name} · {t.school}</p>
                 <p className="text-sm text-gray-500 truncate">{t.subjects.join("、")} · ¥{t.hourly_rate}/时</p>
               </Box>
-              <Box className="flex gap-2 shrink-0">
-                <Button size="sm" variant="boss" onClick={() => approveContent("tutor", t.id, "approved")}>
+              <Box className="flex w-full gap-2 sm:w-auto sm:shrink-0">
+                <Button className="min-h-[40px] flex-1 sm:flex-none" size="sm" variant="boss" onClick={() => approveContent("tutor", t.id, "approved")}>
                   通过
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => approveContent("tutor", t.id, "rejected")}>
+                <Button className="min-h-[40px] flex-1 sm:flex-none" size="sm" variant="outline" onClick={() => approveContent("tutor", t.id, "rejected")}>
                   拒绝
                 </Button>
               </Box>
@@ -179,11 +179,11 @@ export default function AdminPage() {
                 <p className="text-sm text-gray-500">{r.region}</p>
                 <p className="text-sm text-gray-500 line-clamp-1">{r.description}</p>
               </Box>
-              <Box className="flex gap-2 shrink-0">
-                <Button size="sm" variant="boss" onClick={() => approveContent("request", r.id, "approved")}>
+              <Box className="flex w-full gap-2 sm:w-auto sm:shrink-0">
+                <Button className="min-h-[40px] flex-1 sm:flex-none" size="sm" variant="boss" onClick={() => approveContent("request", r.id, "approved")}>
                   通过
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => approveContent("request", r.id, "rejected")}>
+                <Button className="min-h-[40px] flex-1 sm:flex-none" size="sm" variant="outline" onClick={() => approveContent("request", r.id, "rejected")}>
                   拒绝
                 </Button>
               </Box>
@@ -200,11 +200,11 @@ export default function AdminPage() {
                 <p className="font-semibold">解锁申请</p>
                 <Badge variant="gray" className="mt-1">待审核</Badge>
               </Box>
-              <Box className="flex gap-2 shrink-0">
-                <Button size="sm" variant="boss" onClick={() => reviewUnlock(u.id, "approved")}>
+              <Box className="flex w-full gap-2 sm:w-auto sm:shrink-0">
+                <Button className="min-h-[40px] flex-1 sm:flex-none" size="sm" variant="boss" onClick={() => reviewUnlock(u.id, "approved")}>
                   批准
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => reviewUnlock(u.id, "rejected")}>
+                <Button className="min-h-[40px] flex-1 sm:flex-none" size="sm" variant="outline" onClick={() => reviewUnlock(u.id, "rejected")}>
                   拒绝
                 </Button>
               </Box>

@@ -63,14 +63,14 @@ export default async function RequestsPage({ searchParams: params }: PageProps) 
   };
 
   return (
-    <Box className="mx-auto max-w-7xl px-4 py-6 sm:py-8 lg:px-8">
+    <Box className="page-container">
       <Box className="mb-6 sm:mb-8 flex flex-wrap items-center justify-between gap-4">
         <Box>
           <h1 className="text-xl sm:text-2xl font-bold text-boss-dark">找需求</h1>
           <p className="mt-1 text-sm text-gray-500">浏览各类学习需求，接单或沟通</p>
         </Box>
-        <Link href="/requests/new">
-          <Button variant="boss" size="sm" className="sm:size-default">发布需求</Button>
+        <Link href="/requests/new" className="w-full sm:w-auto">
+          <Button variant="boss" className="w-full sm:w-auto">发布需求</Button>
         </Link>
       </Box>
       <Box className="mb-6">

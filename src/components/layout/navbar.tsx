@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { memo, useState } from "react";
-import { MessageSquare, User, Menu, X, Shield } from "lucide-react";
+import { memo } from "react";
+import { MessageSquare, User, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UnreadBadge } from "@/components/common/unread-badge";
 import { useUser } from "@/hooks/use-user";
@@ -33,20 +33,22 @@ function buildNavItems(profile: Profile | null | undefined) {
   return items;
 }
 
-function NavbarComponent() {
+function NavbarComponent({ immersive = false }: { immersive?: boolean }) {
   const pathname = usePathname();
   const { user, profile, authLoading, profileLoading } = useUser();
   const { totalUnread } = useUnreadMessages();
-  const [mobileOpen, setMobileOpen] = useState(false);
-
   const showAuthActions = !authLoading;
   const showUserMenu = showAuthActions && !!user;
   const showGuestMenu = showAuthActions && !user;
   const navItems = buildNavItems(profile);
 
+  if (immersive) {
+    return null;
+  }
+
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 glass-nav">
-      <div className="mx-auto flex h-14 sm:h-16 max-w-7xl items-center justify-between px-4 lg:px-8">
+    <header className="fixed top-0 left-0 right-0 z-50 glass-nav md:block">
+      <div className="mx-auto flex h-12 sm:h-16 max-w-7xl items-center justify-between px-4 lg:px-8">
         <Link href="/" className="flex items-center gap-2 shrink-0">
           <div className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg bg-[#00BE6E] text-base sm:text-lg font-bold text-white">
             教
@@ -145,63 +147,15 @@ function NavbarComponent() {
           )}
         </div>
 
-        <button
-          type="button"
-          className="md:hidden p-2 -mr-2"
-          onClick={() => setMobileOpen(!mobileOpen)}
-          aria-label={mobileOpen ? "关闭菜单" : "打开菜单"}
-        >
-          {mobileOpen ? <X /> : <Menu />}
-        </button>
-      </div>
-
-      {mobileOpen && (
-        <div className="border-t bg-white px-4 py-4 md:hidden max-h-[70vh] overflow-y-auto">
-          {profile?.role === "admin" && (
-            <Link
-              href="/admin"
-              onClick={() => setMobileOpen(false)}
-              className="block rounded-lg px-4 py-3 text-sm font-medium text-[#00A35C] hover:bg-gray-50"
-            >
-              管理后台
+        <div className="flex items-center gap-1 md:hidden">
+          {showUserMenu && (
+            <Link href="/messages" className="relative touch-target flex items-center justify-center">
+              <MessageSquare className="h-5 w-5 text-gray-600" />
+              <UnreadBadge count={totalUnread} dotOnly />
             </Link>
-          )}
-          {profile?.role === "parent" && (
-            <Link
-              href="/membership"
-              onClick={() => setMobileOpen(false)}
-              className="block rounded-lg px-4 py-3 text-sm font-medium text-amber-800 hover:bg-gray-50"
-            >
-              会员
-            </Link>
-          )}
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              className="flex items-center justify-between rounded-lg px-4 py-3 text-sm font-medium hover:bg-gray-50"
-            >
-              <span>{item.label}</span>
-              {item.showUnread && totalUnread > 0 && (
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] text-white">
-                  {totalUnread > 99 ? "99+" : totalUnread}
-                </span>
-              )}
-            </Link>
-          ))}
-          {showGuestMenu && (
-            <div className="mt-4 flex gap-2">
-              <Link href="/auth/login" className="flex-1" onClick={() => setMobileOpen(false)}>
-                <Button variant="outline" className="w-full">登录</Button>
-              </Link>
-              <Link href="/auth/register" className="flex-1" onClick={() => setMobileOpen(false)}>
-                <Button variant="boss" className="w-full">注册</Button>
-              </Link>
-            </div>
           )}
         </div>
-      )}
+      </div>
     </header>
   );
 }

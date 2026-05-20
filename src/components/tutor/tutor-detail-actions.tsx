@@ -29,22 +29,23 @@ export function TutorDetailActions({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="w-full space-y-3">
       {isVip && <VipBadge />}
       <ContactSupportButton
         intent="contact_tutor"
         relatedTutorId={tutorUserId}
         summary={`家长希望联系学习伙伴：${tutorName}`}
         label={isVip ? "通过平台客服联系 TA" : "升级会员后联系"}
+        className="w-full"
       />
       {!isVip && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <p className="font-medium">普通会员说明</p>
           <p className="mt-1 text-amber-800">
             您可发布需求并查看主动投递的伙伴；主动联系全部伙伴需升级 VIP，由平台客服审核撮合。
           </p>
-          <Link href="/membership" className="mt-3 inline-block">
-            <Button variant="outline" size="sm">
+          <Link href="/membership" className="mt-3 block">
+            <Button variant="outline" className="w-full sm:w-auto">
               了解 VIP 会员
             </Button>
           </Link>
