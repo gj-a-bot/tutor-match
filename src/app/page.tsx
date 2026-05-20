@@ -41,9 +41,6 @@ export default async function HomePage() {
             <Link href="/requests">
               <Button variant="outline" size="lg">发布需求</Button>
             </Link>
-            <Link href="/auth/register">
-              <Button variant="ghost" size="lg">大学生入驻</Button>
-            </Link>
           </Box>
         </Box>
       </Box>
