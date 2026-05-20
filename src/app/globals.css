@@ -67,6 +67,16 @@
   .mobile-composer {
     @apply sticky bottom-0 z-20 shrink-0 border-t bg-white safe-area-pb;
   }
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  .sticky-browse-header {
+    @apply sticky top-12 z-30 -mx-4 border-b bg-white/95 px-4 py-3 backdrop-blur-md sm:-mx-0 sm:top-16 md:static md:z-auto md:border-0 md:bg-transparent md:backdrop-blur-none md:py-0;
+  }
 }
 
 @supports (height: 100dvh) {

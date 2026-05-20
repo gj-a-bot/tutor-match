@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Send } from "lucide-react";
+import { Send, Loader2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { markChatAsRead } from "@/lib/chat/unread";
 import { bindRealtimeChannel } from "@/lib/supabase/realtime";
 import { containsContactInfo } from "@/lib/contact-mask";
 import { markConversationRead } from "@/lib/chat/support-hub";
+import { MESSAGE_PAGE_SIZE } from "@/lib/chat/message-pagination";
 import {
   ADMIN_QUICK_ACTIONS,
   ADMIN_QUICK_REPLIES,
@@ -17,11 +18,9 @@ import { QuickPhrasesBar } from "@/components/support/quick-phrases-bar";
 import { PaymentStatusBar } from "@/components/chat/payment-status-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { ChatWindowSkeleton } from "@/components/ui/skeleton";
 import type { Message, UserRole } from "@/types/database";
 import { cn } from "@/lib/utils";
-import { Box } from "@/components/ui/box";
 
 interface SupportChatPanelProps {
   chatId: string;
@@ -32,11 +31,12 @@ interface SupportChatPanelProps {
   headerTitle?: string;
   headerSubtitle?: string;
   onRead?: () => void;
-  /** 移动端由外层 MobileTopBar 展示标题 */
   hideHeaderOnMobile?: boolean;
-  /** 输入区固定底部，避免键盘遮挡 */
   fixedComposer?: boolean;
 }
+
+const MESSAGE_SELECT =
+  "id,chat_id,sender_id,content,content_masked,is_read,message_type,metadata,created_at";
 
 export function SupportChatPanel({
   chatId,
@@ -52,18 +52,25 @@ export function SupportChatPanel({
 }: SupportChatPanelProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [hasOlder, setHasOlder] = useState(true);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [warn, setWarn] = useState("");
   const [resolvedConvId, setResolvedConvId] = useState<string | null>(
     conversationId ?? null
   );
+
+  const listRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const shouldScrollRef = useRef(true);
   const supabaseRef = useRef(getSupabaseBrowserClient());
   const onReadRef = useRef(onRead);
   onReadRef.current = onRead;
 
   const effectiveConvId = resolvedConvId ?? conversationId ?? null;
+  const effectiveConvIdRef = useRef(effectiveConvId);
+  effectiveConvIdRef.current = effectiveConvId;
 
   useEffect(() => {
     setResolvedConvId(conversationId ?? null);
@@ -91,40 +98,66 @@ export function SupportChatPanel({
   const adminReplies = isAdminDesk ? [...ADMIN_QUICK_REPLIES] : [];
   const adminActions = isAdminDesk ? ADMIN_QUICK_ACTIONS : [];
 
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
+    bottomRef.current?.scrollIntoView({ behavior, block: "end" });
+  }, []);
+
+  const markRead = useCallback(async () => {
+    const supabase = supabaseRef.current;
+    await markChatAsRead(supabase, chatId, currentUserId);
+    const convId = effectiveConvIdRef.current;
+    if (convId) {
+      await markConversationRead(supabase, convId, isAdminDesk);
+    }
+    onReadRef.current?.();
+  }, [chatId, currentUserId, isAdminDesk]);
+
+  const fetchPage = useCallback(
+    async (before?: string) => {
+      const supabase = supabaseRef.current;
+      let q = supabase
+        .from("messages")
+        .select(MESSAGE_SELECT)
+        .eq("chat_id", chatId)
+        .order("created_at", { ascending: false })
+        .limit(MESSAGE_PAGE_SIZE);
+
+      if (before) {
+        q = q.lt("created_at", before);
+      }
+
+      const { data } = await q;
+      const batch = ((data as Message[]) || []).reverse();
+      return batch;
+    },
+    [chatId]
+  );
+
   useEffect(() => {
     if (!chatId) return;
     let cancelled = false;
-    const supabase = supabaseRef.current;
+    shouldScrollRef.current = true;
 
-    const load = async () => {
+    const init = async () => {
       setLoading(true);
+      setHasOlder(true);
       try {
-        const { data } = await supabase
-          .from("messages")
-          .select(
-            "id,chat_id,sender_id,content,content_masked,is_read,message_type,metadata,created_at"
-          )
-          .eq("chat_id", chatId)
-          .order("created_at", { ascending: true })
-          .limit(200);
-
-        if (!cancelled) {
-          setMessages((data as Message[]) || []);
-          setLoading(false);
-          await markChatAsRead(supabase, chatId, currentUserId);
-          if (effectiveConvId) {
-            await markConversationRead(supabase, effectiveConvId, isAdminDesk);
-          }
-          onReadRef.current?.();
-        }
+        const batch = await fetchPage();
+        if (cancelled) return;
+        setMessages(batch);
+        setHasOlder(batch.length >= MESSAGE_PAGE_SIZE);
+        setLoading(false);
+        await markRead();
+        requestAnimationFrame(() => scrollToBottom("auto"));
       } catch (err) {
         console.warn("load messages:", err);
         if (!cancelled) setLoading(false);
       }
     };
 
-    void load();
+    void init();
 
+    const supabase = supabaseRef.current;
     const teardown = bindRealtimeChannel(
       supabase,
       `support:${chatId}`,
@@ -144,13 +177,9 @@ export function SupportChatPanel({
               if (prev.some((m) => m.id === msg.id)) return prev;
               return [...prev, msg];
             });
+            shouldScrollRef.current = true;
             if (msg.sender_id !== currentUserId) {
-              void markChatAsRead(supabase, chatId, currentUserId).then(() =>
-                onReadRef.current?.()
-              );
-              if (effectiveConvId) {
-                void markConversationRead(supabase, effectiveConvId, isAdminDesk);
-              }
+              void markRead();
             }
           }
         )
@@ -160,11 +189,50 @@ export function SupportChatPanel({
       cancelled = true;
       teardown();
     };
-  }, [chatId, effectiveConvId, currentUserId, isAdminDesk]);
+  }, [chatId, fetchPage, scrollToBottom, currentUserId, markRead]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    if (!shouldScrollRef.current) return;
+    scrollToBottom("smooth");
+    shouldScrollRef.current = false;
+  }, [messages, scrollToBottom]);
+
+  const loadOlder = useCallback(async () => {
+    if (loadingOlder || !hasOlder || messages.length === 0) return;
+    const oldest = messages[0]?.created_at;
+    if (!oldest) return;
+
+    setLoadingOlder(true);
+    const list = listRef.current;
+    const prevHeight = list?.scrollHeight ?? 0;
+
+    try {
+      const batch = await fetchPage(oldest);
+      if (batch.length === 0) {
+        setHasOlder(false);
+      } else {
+        setMessages((prev) => {
+          const ids = new Set(prev.map((m) => m.id));
+          const merged = batch.filter((m) => !ids.has(m.id));
+          return [...merged, ...prev];
+        });
+        setHasOlder(batch.length >= MESSAGE_PAGE_SIZE);
+        requestAnimationFrame(() => {
+          if (list) {
+            list.scrollTop = list.scrollHeight - prevHeight;
+          }
+        });
+      }
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [loadingOlder, hasOlder, messages, fetchPage]);
+
+  const onListScroll = useCallback(() => {
+    const el = listRef.current;
+    if (!el || el.scrollTop > 120) return;
+    void loadOlder();
+  }, [loadOlder]);
 
   const sendText = useCallback(
     async (text: string) => {
@@ -193,9 +261,9 @@ export function SupportChatPanel({
         if (data.conversationId) {
           setResolvedConvId(data.conversationId);
         }
-        setMessages((prev) => [
-          ...prev,
-          {
+        shouldScrollRef.current = true;
+        setMessages((prev) => {
+          const optimistic: Message = {
             id: `local-${Date.now()}`,
             chat_id: chatId,
             sender_id: currentUserId,
@@ -204,8 +272,10 @@ export function SupportChatPanel({
             is_read: true,
             message_type: "text",
             created_at: new Date().toISOString(),
-          },
-        ]);
+          };
+          if (prev.some((m) => m.id === optimistic.id)) return prev;
+          return [...prev, optimistic];
+        });
         setInput("");
       } catch (err) {
         console.warn("send:", err);
@@ -223,13 +293,30 @@ export function SupportChatPanel({
   }
 
   const messageList = (
-    <Box
+    <div
+      ref={listRef}
+      onScroll={onListScroll}
       className={cn(
         "flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4",
         fixedComposer && "pb-2"
       )}
     >
-      <Box className="space-y-3">
+      {(loadingOlder || hasOlder) && messages.length > 0 && (
+        <div className="mb-2 flex justify-center">
+          {loadingOlder ? (
+            <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+          ) : (
+            <button
+              type="button"
+              className="text-xs text-[#00BE6E]"
+              onClick={() => void loadOlder()}
+            >
+              查看更多历史消息
+            </button>
+          )}
+        </div>
+      )}
+      <div className="space-y-3">
         {messages.length === 0 && (
           <p className="py-8 text-center text-sm text-gray-400">
             发送消息开始咨询，客服将尽快回复
@@ -243,16 +330,16 @@ export function SupportChatPanel({
           />
         ))}
         <div ref={bottomRef} />
-      </Box>
-    </Box>
+      </div>
+    </div>
   );
 
   const composerBlock = (
     <>
       {warn && (
-        <Box className="shrink-0 border-t bg-amber-50 px-4 py-2 text-xs text-amber-700">
+        <div className="shrink-0 border-t bg-amber-50 px-4 py-2 text-xs text-amber-700">
           {warn}
-        </Box>
+        </div>
       )}
       {!isAdminDesk && userPhrases.length > 0 && (
         <QuickPhrasesBar
@@ -269,24 +356,24 @@ export function SupportChatPanel({
             disabled={sending}
             onPick={(p) => void sendText(p)}
           />
-          <Box className="flex flex-wrap gap-2 border-t bg-white px-2 py-2 sm:px-3">
+          <div className="flex gap-2 overflow-x-auto border-t bg-white px-3 py-2 scrollbar-hide snap-x snap-mandatory">
             {adminActions.map((a) => (
               <Button
                 key={a.id}
                 type="button"
                 variant="outline"
                 size="sm"
-                className="min-h-[40px] text-xs sm:min-h-0"
+                className="min-h-[40px] shrink-0 snap-start text-xs sm:min-h-0"
                 disabled={sending}
                 onClick={() => void sendText(a.content)}
               >
                 {a.label}
               </Button>
             ))}
-          </Box>
+          </div>
         </>
       )}
-      <Box
+      <div
         className={cn(
           "flex gap-2 border-t bg-white p-3 safe-area-pb",
           fixedComposer && "mobile-composer shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
@@ -313,13 +400,13 @@ export function SupportChatPanel({
         >
           <Send className="h-5 w-5" />
         </Button>
-      </Box>
+      </div>
     </>
   );
 
   return (
-    <Box className="flex h-full min-h-0 flex-col bg-[#f5f6f8]">
-      <Box
+    <div className="flex h-full min-h-0 flex-col bg-[#f5f6f8]">
+      <div
         className={cn(
           "shrink-0 border-b bg-white px-4 py-3",
           hideHeaderOnMobile && "hidden md:block"
@@ -327,23 +414,14 @@ export function SupportChatPanel({
       >
         <p className="font-semibold text-boss-dark">{headerTitle}</p>
         <p className="text-xs text-gray-400">{headerSubtitle}</p>
-      </Box>
+      </div>
 
       {!isAdminDesk && currentUserRole === "parent" && (
         <PaymentStatusBar chatId={chatId} isParent />
       )}
 
-      {fixedComposer ? (
-        <>
-          {messageList}
-          <Box className="shrink-0">{composerBlock}</Box>
-        </>
-      ) : (
-        <>
-          <ScrollArea className="flex-1 min-h-0">{messageList}</ScrollArea>
-          {composerBlock}
-        </>
-      )}
-    </Box>
+      {messageList}
+      <div className="shrink-0">{composerBlock}</div>
+    </div>
   );
 }

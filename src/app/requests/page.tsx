@@ -1,14 +1,15 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { RequestCard } from "@/components/request/request-card";
 import { SearchBar } from "@/components/search/search-bar";
 import { FilterPanel } from "@/components/search/filter-panel";
+import { BrowseStickyHeader } from "@/components/search/browse-sticky-header";
+import { RequestsBrowseList } from "@/components/request/requests-browse-list";
 import { Pagination } from "@/components/ui/pagination";
 import { Button } from "@/components/ui/button";
 import { PAGE_SIZE } from "@/lib/constants/pagination";
-import { FilterSkeleton, SearchBarSkeleton } from "@/components/ui/skeleton";
-import { Box } from "@/components/ui/box";
+import { SearchBarSkeleton } from "@/components/ui/skeleton";
+import type { ParentRequest } from "@/types/database";
 
 export const revalidate = 30;
 
@@ -52,6 +53,7 @@ export default async function RequestsPage({ searchParams: params }: PageProps) 
     .range(from, from + PAGE_SIZE - 1);
 
   const totalPages = Math.ceil((count || 0) / PAGE_SIZE);
+  const hasMore = page < totalPages;
 
   const buildPageUrl = (p: number) => {
     const sp = new URLSearchParams();
@@ -63,37 +65,45 @@ export default async function RequestsPage({ searchParams: params }: PageProps) 
   };
 
   return (
-    <Box className="page-container">
-      <Box className="mb-6 sm:mb-8 flex flex-wrap items-center justify-between gap-4">
-        <Box>
-          <h1 className="text-xl sm:text-2xl font-bold text-boss-dark">找需求</h1>
-          <p className="mt-1 text-sm text-gray-500">浏览各类学习需求，接单或沟通</p>
-        </Box>
+    <div className="page-container">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-boss-dark sm:text-2xl">找需求</h1>
+          <p className="mt-1 text-sm text-gray-500">Boss 式职位列表，快速浏览接单</p>
+        </div>
         <Link href="/requests/new" className="w-full sm:w-auto">
-          <Button variant="boss" className="w-full sm:w-auto">发布需求</Button>
+          <Button variant="boss" className="w-full sm:w-auto">
+            发布需求
+          </Button>
         </Link>
-      </Box>
-      <Box className="mb-6">
-        <Suspense fallback={<SearchBarSkeleton />}>
-          <SearchBar placeholder="搜索方向、年级、描述…" />
-        </Suspense>
-      </Box>
-      <Box className="grid gap-6 lg:gap-8 lg:grid-cols-[240px_1fr]">
-        <Suspense fallback={<FilterSkeleton />}>
+      </div>
+
+      <div className="lg:grid lg:grid-cols-[240px_1fr] lg:gap-8">
+        <Suspense fallback={<div className="hidden lg:block h-64 animate-pulse rounded-xl bg-gray-100" />}>
           <FilterPanel mode="requests" />
         </Suspense>
-        <Box>
-          <Box className="grid gap-4 md:grid-cols-2">
-            {(requests || []).map((req) => (
-              <RequestCard key={req.id} request={req} />
-            ))}
-          </Box>
-          {(!requests || requests.length === 0) && (
-            <Box className="py-20 text-center text-gray-500">暂无符合条件的需求</Box>
-          )}
-          <Pagination page={page} totalPages={totalPages} buildPageUrl={buildPageUrl} />
-        </Box>
-      </Box>
-    </Box>
+
+        <div>
+          <BrowseStickyHeader
+            mode="requests"
+            searchSlot={
+              <Suspense fallback={<SearchBarSkeleton />}>
+                <SearchBar placeholder="搜索方向、年级、描述…" />
+              </Suspense>
+            }
+          />
+
+          <RequestsBrowseList
+            initialRequests={(requests || []) as ParentRequest[]}
+            initialPage={page}
+            hasMore={hasMore}
+          />
+
+          <div className="mt-6 hidden md:block">
+            <Pagination page={page} totalPages={totalPages} buildPageUrl={buildPageUrl} />
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

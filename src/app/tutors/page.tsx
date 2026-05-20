@@ -1,14 +1,16 @@
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { TutorCard } from "@/components/tutor/tutor-card";
 import { SearchBar } from "@/components/search/search-bar";
 import { FilterPanel } from "@/components/search/filter-panel";
+import { BrowseStickyHeader } from "@/components/search/browse-sticky-header";
+import { TutorsBrowseList } from "@/components/tutor/tutors-browse-list";
 import { Pagination } from "@/components/ui/pagination";
 import { PAGE_SIZE } from "@/lib/constants/pagination";
-import { SearchBarSkeleton, FilterSkeleton } from "@/components/ui/skeleton";
-import { Box } from "@/components/ui/box";
+import { SearchBarSkeleton } from "@/components/ui/skeleton";
 import { checkTutorsBrowseAccess } from "@/lib/platform/tutors-access";
+import { isVipParent } from "@/lib/platform/membership";
 import { VipTutorsBlocked } from "@/components/platform/vip-tutors-blocked";
+import type { Profile, TutorProfile } from "@/types/database";
 
 export const revalidate = 30;
 
@@ -23,6 +25,19 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
   const access = await checkTutorsBrowseAccess(supabase);
   if (!access.allowed) {
     return <VipTutorsBlocked reason={access.reason} />;
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  let isVip = false;
+  if (user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role,parent_membership,vip_expires_at,is_banned,ban_until")
+      .eq("id", user.id)
+      .maybeSingle();
+    isVip = isVipParent(profile as Profile | null);
   }
 
   let query = supabase
@@ -63,6 +78,7 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
     .range(from, from + PAGE_SIZE - 1);
 
   const totalPages = Math.ceil((count || 0) / PAGE_SIZE);
+  const hasMore = page < totalPages;
 
   const buildPageUrl = (p: number) => {
     const sp = new URLSearchParams();
@@ -74,32 +90,39 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
   };
 
   return (
-    <Box className="mx-auto max-w-7xl px-4 py-6 sm:py-8 lg:px-8">
-      <Box className="mb-6 sm:mb-8">
-        <h1 className="text-xl sm:text-2xl font-bold text-boss-dark">找学长学姐</h1>
-        <p className="mt-1 text-sm text-gray-500">功课答疑、技能兴趣、学业成长，按需筛选</p>
-      </Box>
-      <Box className="mb-6">
-        <Suspense fallback={<SearchBarSkeleton />}>
-          <SearchBar placeholder="搜索姓名、学校、科目…" />
-        </Suspense>
-      </Box>
-      <Box className="grid gap-6 lg:gap-8 lg:grid-cols-[240px_1fr]">
-        <Suspense fallback={<FilterSkeleton />}>
+    <div className="page-container">
+      <div className="mb-4">
+        <h1 className="text-xl font-bold text-boss-dark sm:text-2xl">找学长学姐</h1>
+        <p className="mt-1 text-sm text-gray-500">功课答疑、技能兴趣，按需筛选</p>
+      </div>
+
+      <div className="lg:grid lg:grid-cols-[240px_1fr] lg:gap-8">
+        <Suspense fallback={<div className="hidden lg:block h-64 animate-pulse rounded-xl bg-gray-100" />}>
           <FilterPanel mode="tutors" />
         </Suspense>
-        <Box>
-          <Box className="grid gap-4 sm:grid-cols-2">
-            {(tutors || []).map((tutor) => (
-              <TutorCard key={tutor.id} tutor={tutor} />
-            ))}
-          </Box>
-          {(!tutors || tutors.length === 0) && (
-            <Box className="py-20 text-center text-gray-500">暂无符合条件的学长学姐</Box>
-          )}
-          <Pagination page={page} totalPages={totalPages} buildPageUrl={buildPageUrl} />
-        </Box>
-      </Box>
-    </Box>
+
+        <div>
+          <BrowseStickyHeader
+            mode="tutors"
+            searchSlot={
+              <Suspense fallback={<SearchBarSkeleton />}>
+                <SearchBar placeholder="搜索姓名、学校、科目…" />
+              </Suspense>
+            }
+          />
+
+          <TutorsBrowseList
+            initialTutors={(tutors || []) as TutorProfile[]}
+            initialPage={page}
+            hasMore={hasMore}
+            isVip={isVip}
+          />
+
+          <div className="mt-6 hidden md:block">
+            <Pagination page={page} totalPages={totalPages} buildPageUrl={buildPageUrl} />
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

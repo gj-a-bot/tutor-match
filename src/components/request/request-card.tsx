@@ -1,7 +1,6 @@
 import { memo } from "react";
 import Link from "next/link";
 import { Clock, MapPin } from "lucide-react";
-import { Box } from "@/components/ui/box";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { TEACHING_MODE_LABELS } from "@/lib/constants";
@@ -16,37 +15,44 @@ interface RequestCardProps {
 function RequestCardComponent({ request }: RequestCardProps) {
   const budget =
     request.budget_min && request.budget_max
-      ? `¥${request.budget_min}-${request.budget_max}/时`
+      ? `¥${request.budget_min}-${request.budget_max}`
       : request.budget_max
-        ? `¥${request.budget_max}/时以内`
+        ? `¥${request.budget_max}以内`
         : "面议";
 
   return (
-    <Link href={`/requests/${request.id}`} className="block w-full max-w-full group">
-      <Card className="w-full max-w-full overflow-hidden transition-shadow duration-200 hover:shadow-card-hover hover:border-[#00BE6E]/30 contain-content active:scale-[0.99]">
-        <CardContent className="p-4 sm:p-5">
-          <Box className="flex items-start justify-between gap-2 sm:gap-3">
-            <Box className="min-w-0 flex-1">
-              <h3 className="font-semibold text-boss-dark group-hover:text-[#00BE6E] transition-colors break-words">
-                {request.subject} · {request.grade}
-              </h3>
-              <Box className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-500">
-                <MapPin className="h-3.5 w-3.5 shrink-0" />
-                <span>{request.region}</span>
-                <span className="text-gray-300">|</span>
+    <Link href={`/requests/${request.id}`} className="block w-full max-w-full group active:scale-[0.99]">
+      <Card className="w-full max-w-full overflow-hidden border-l-4 border-l-[#00BE6E] transition-shadow contain-content hover:shadow-card-hover">
+        <CardContent className="p-3.5 sm:p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant="green" className="text-xs font-semibold">
+                  {request.subject}
+                </Badge>
+                <span className="text-sm font-semibold text-boss-dark">{request.grade}</span>
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-gray-500">
+                <span className="inline-flex items-center gap-0.5 font-medium text-gray-700">
+                  <MapPin className="h-3 w-3 shrink-0 text-[#00BE6E]" />
+                  {request.region}
+                </span>
+                <span className="text-gray-300">·</span>
                 <span>{TEACHING_MODE_LABELS[request.teaching_mode]}</span>
-              </Box>
-            </Box>
-            <span className="shrink-0 text-lg font-bold text-[#00BE6E]">{budget}</span>
-          </Box>
-          <p className="mt-3 line-clamp-2 text-sm text-gray-600">{request.description}</p>
-          <Box className="mt-4 flex items-center justify-between">
-            <Badge variant="green">{request.subject}</Badge>
-            <Box className="flex items-center gap-1 text-xs text-gray-400">
-              <Clock className="h-3.5 w-3.5" />
-              {formatDistanceToNow(new Date(request.created_at), { addSuffix: true, locale: zhCN })}
-            </Box>
-          </Box>
+              </div>
+            </div>
+            <span className="shrink-0 text-base font-bold text-[#00BE6E] sm:text-lg">{budget}</span>
+          </div>
+          <p className="mt-2 line-clamp-1 text-xs text-gray-500 sm:line-clamp-2 sm:text-sm">
+            {request.description}
+          </p>
+          <div className="mt-2 flex items-center justify-end gap-1 text-[11px] text-gray-400">
+            <Clock className="h-3 w-3" />
+            {formatDistanceToNow(new Date(request.created_at), {
+              addSuffix: true,
+              locale: zhCN,
+            })}
+          </div>
         </CardContent>
       </Card>
     </Link>

@@ -1,0 +1,214 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import {
+  MessageCircle,
+  FileText,
+  GraduationCap,
+  Crown,
+  Shield,
+  ClipboardList,
+  ChevronRight,
+  Settings,
+  Search,
+} from "lucide-react";
+import { useUser } from "@/hooks/use-user";
+import { isVipParent, getMembershipLabel } from "@/lib/platform/membership";
+import { ProfileFormSkeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+import type { LucideIcon } from "lucide-react";
+
+type MenuItem = {
+  href: string;
+  label: string;
+  desc?: string;
+  icon: LucideIcon;
+  highlight?: boolean;
+};
+
+function MenuCard({ item }: { item: MenuItem }) {
+  const Icon = item.icon;
+  return (
+    <Link
+      href={item.href}
+      className={cn(
+        "flex items-center gap-3 rounded-xl border bg-white p-4 shadow-card active:bg-gray-50",
+        item.highlight && "border-[#00BE6E]/30 bg-[#E8FFF3]/30"
+      )}
+    >
+      <div
+        className={cn(
+          "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl",
+          item.highlight ? "bg-[#00BE6E] text-white" : "bg-gray-100 text-gray-600"
+        )}
+      >
+        <Icon className="h-5 w-5" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold text-boss-dark">{item.label}</p>
+        {item.desc && <p className="mt-0.5 text-xs text-gray-500">{item.desc}</p>}
+      </div>
+      <ChevronRight className="h-5 w-5 shrink-0 text-gray-300" />
+    </Link>
+  );
+}
+
+export function ProfileHub() {
+  const { user, profile, authLoading, profileLoading } = useUser();
+
+  if (authLoading || profileLoading) {
+    return (
+      <div className="page-container">
+        <ProfileFormSkeleton />
+      </div>
+    );
+  }
+
+  if (!user || !profile) {
+    return (
+      <div className="page-container py-16 text-center text-gray-500">
+        <Link href="/auth/login" className="text-[#00BE6E] font-medium">
+          登录后查看个人中心
+        </Link>
+      </div>
+    );
+  }
+
+  const isVip = isVipParent(profile);
+  const displayName = profile.display_name || profile.email?.split("@")[0] || "用户";
+
+  const serviceItems: MenuItem[] = [
+    {
+      href: "/messages",
+      label: "我的消息",
+      desc: "平台客服 · 撮合沟通",
+      icon: MessageCircle,
+      highlight: true,
+    },
+  ];
+
+  if (profile.role === "parent") {
+    serviceItems.push(
+      {
+        href: "/requests/new",
+        label: "发布需求",
+        desc: "发布学习需求等待投递",
+        icon: FileText,
+      },
+      {
+        href: "/requests",
+        label: "我的需求",
+        desc: "查看已发布的需求",
+        icon: ClipboardList,
+      },
+      {
+        href: "/membership",
+        label: isVip ? "VIP 会员" : "升级 VIP",
+        desc: getMembershipLabel(profile.parent_membership),
+        icon: Crown,
+        highlight: !isVip,
+      }
+    );
+    if (isVip) {
+      serviceItems.push({
+        href: "/tutors",
+        label: "找学长学姐",
+        desc: "主动搜索学习伙伴",
+        icon: Search,
+      });
+    }
+  }
+
+  if (profile.role === "tutor") {
+    serviceItems.push(
+      {
+        href: "/tutor/edit",
+        label: "我的简历",
+        desc: "完善资料并等待审核",
+        icon: GraduationCap,
+        highlight: true,
+      },
+      {
+        href: "/tutor/verify",
+        label: "学生认证",
+        icon: Shield,
+      },
+      {
+        href: "/requests",
+        label: "找需求投递",
+        desc: "浏览家长发布的需求",
+        icon: Search,
+      }
+    );
+  }
+
+  if (profile.role === "admin") {
+    serviceItems.push({
+      href: "/admin",
+      label: "管理后台",
+      icon: Settings,
+      highlight: true,
+    });
+  }
+
+  const helpItems: MenuItem[] = [
+    {
+      href: "/policies/safety-notice",
+      label: "安全须知",
+      desc: "违规处理与举报",
+      icon: Shield,
+    },
+    {
+      href: "/profile/settings",
+      label: "账号设置",
+      desc: "昵称、联系方式",
+      icon: Settings,
+    },
+  ];
+
+  return (
+    <div className="page-container max-w-lg md:max-w-2xl">
+      <div className="mb-6 flex items-center gap-4 rounded-2xl border bg-gradient-to-br from-[#E8FFF3] to-white p-5 shadow-card">
+        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-white bg-[#E8FFF3] shadow-sm">
+          {profile.avatar_url ? (
+            <Image src={profile.avatar_url} alt="" fill className="object-cover" sizes="64px" />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center text-xl font-bold text-[#00A35C]">
+              {displayName.slice(0, 1)}
+            </span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-lg font-bold text-boss-dark">{displayName}</p>
+          <p className="text-sm text-gray-500">
+            {profile.role === "parent"
+              ? getMembershipLabel(profile.parent_membership)
+              : profile.role === "tutor"
+                ? "学习伙伴"
+                : "管理员"}
+          </p>
+          {profile.role === "parent" && isVip && (
+            <span className="mt-1 inline-block rounded-full bg-[#00BE6E] px-2 py-0.5 text-[10px] font-medium text-white">
+              VIP
+            </span>
+          )}
+        </div>
+      </div>
+
+      <p className="mb-2 text-xs font-medium text-gray-400 px-1">常用服务</p>
+      <div className="space-y-2.5 mb-6">
+        {serviceItems.map((item) => (
+          <MenuCard key={item.href + item.label} item={item} />
+        ))}
+      </div>
+
+      <p className="mb-2 text-xs font-medium text-gray-400 px-1">更多</p>
+      <div className="space-y-2.5">
+        {helpItems.map((item) => (
+          <MenuCard key={item.href} item={item} />
+        ))}
+      </div>
+    </div>
+  );
+}

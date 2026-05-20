@@ -51,8 +51,8 @@ export function AdminSupportDesk() {
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const params = new URLSearchParams();
       if (roleFilter !== "all") params.set("role", roleFilter);
@@ -63,16 +63,16 @@ export function AdminSupportDesk() {
       const data = await res.json();
       setList(data.conversations ?? []);
     } catch {
-      setList([]);
+      if (!silent) setList([]);
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   }, [roleFilter, statusFilter, search]);
 
   useEffect(() => {
-    void load();
+    void load(false);
     const t = setInterval(() => {
-      if (document.visibilityState === "visible") void load();
-    }, 12000);
+      if (document.visibilityState === "visible") void load(true);
+    }, 15000);
     return () => clearInterval(t);
   }, [load]);
 
@@ -141,7 +141,7 @@ export function AdminSupportDesk() {
             placeholder="搜索昵称 / 邮箱"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && void load()}
+            onKeyDown={(e) => e.key === "Enter" && void load(false)}
           />
           <Box className="mt-2 flex flex-wrap gap-1.5">
             {(["all", "parent", "tutor"] as const).map((r) => (
@@ -208,7 +208,7 @@ export function AdminSupportDesk() {
                     </span>
                   )}
                   {unread > 0 && (
-                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] text-white">
+                    <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white ring-2 ring-white">
                       {unread > 99 ? "99+" : unread}
                     </span>
                   )}
