@@ -15,9 +15,9 @@ function TutorCardComponent({ tutor }: TutorCardProps) {
   const region = tutor.regions?.[0] || "全省/线上";
 
   return (
-    <Link href={`/tutors/${tutor.id}`} className="block group">
-      <Card className="transition-shadow duration-200 hover:shadow-card-hover hover:border-[#00BE6E]/30 contain-content">
-        <CardContent className="p-5">
+    <Link href={`/tutors/${tutor.id}`} className="block w-full max-w-full group">
+      <Card className="w-full max-w-full overflow-hidden transition-shadow duration-200 hover:shadow-card-hover hover:border-[#00BE6E]/30 contain-content active:scale-[0.99]">
+        <CardContent className="p-4 sm:p-5">
           <div className="flex gap-4">
             <OptimizedAvatar
               src={tutor.avatar_url}

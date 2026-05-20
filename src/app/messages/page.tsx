@@ -19,7 +19,7 @@ function MessagesRouter() {
 
   if (authLoading) {
     return (
-      <Box className="mx-auto h-[calc(100dvh-3.5rem)] max-w-3xl p-4">
+      <Box className="flex h-dvh flex-col bg-white">
         <ChatListSkeleton />
       </Box>
     );
@@ -27,7 +27,7 @@ function MessagesRouter() {
 
   if (profile?.role === "admin") {
     return (
-      <Box className="flex h-[calc(100dvh-3.5rem)] items-center justify-center text-gray-500">
+      <Box className="flex h-dvh items-center justify-center text-gray-500">
         正在进入客服工作台…
       </Box>
     );
@@ -40,7 +40,7 @@ export default function MessagesPage() {
   return (
     <Suspense
       fallback={
-        <Box className="mx-auto h-[calc(100dvh-3.5rem)] max-w-3xl p-4">
+        <Box className="flex h-dvh items-center justify-center bg-white p-4">
           <ChatListSkeleton />
         </Box>
       }

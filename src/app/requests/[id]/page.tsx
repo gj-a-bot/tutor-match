@@ -7,6 +7,7 @@ import { formatDistanceToNow } from "date-fns";
 import { zhCN } from "date-fns/locale";
 import { Box } from "@/components/ui/box";
 import { RequestDetailActions } from "@/components/request/request-detail-actions";
+import { MobileBackLink } from "@/components/layout/mobile-top-bar";
 
 interface PageProps {
   params: { id: string };
@@ -45,11 +46,12 @@ export default async function RequestDetailPage({ params }: PageProps) {
   const isOwner = user?.id === request.user_id;
 
   return (
-    <Box className="mx-auto max-w-3xl px-4 py-8 lg:px-8">
-      <Box className="rounded-2xl border bg-white p-8 shadow-card">
-        <Box className="flex flex-wrap items-start justify-between gap-4">
-          <Box>
-            <h1 className="text-2xl font-bold text-boss-dark">
+    <Box className="page-container max-w-3xl">
+      <MobileBackLink href="/requests" label="返回需求" />
+      <Box className="card-mobile">
+        <Box className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-4">
+          <Box className="min-w-0 flex-1">
+            <h1 className="text-xl font-bold text-boss-dark sm:text-2xl break-words">
               {request.subject} · {request.grade}
             </h1>
             <Box className="mt-3 flex flex-wrap items-center gap-3 text-sm text-gray-500">
@@ -67,7 +69,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
               </span>
             </Box>
           </Box>
-          <p className="text-2xl font-bold text-[#00BE6E]">{budget}</p>
+          <p className="text-xl font-bold text-[#00BE6E] sm:text-2xl shrink-0">{budget}</p>
         </Box>
 
         {request.schedule && (

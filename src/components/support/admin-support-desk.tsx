@@ -6,6 +6,7 @@ import { zhCN } from "date-fns/locale";
 import Image from "next/image";
 import { useUser } from "@/hooks/use-user";
 import { SupportChatPanel } from "@/components/support/support-chat-panel";
+import { MobileTopBar } from "@/components/layout/mobile-top-bar";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -69,11 +70,14 @@ export function AdminSupportDesk() {
 
   useEffect(() => {
     void load();
-    const t = setInterval(() => void load(), 8000);
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 12000);
     return () => clearInterval(t);
   }, [load]);
 
   const active = list.find((c) => c.id === activeId);
+  const showMobileChat = Boolean(active?.chat_id && user);
 
   const setStatus = async (id: string, csStatus: CsQueueStatus) => {
     await fetch(`/api/admin/support/conversations/${id}`, {
@@ -84,44 +88,85 @@ export function AdminSupportDesk() {
     void load();
   };
 
+  const statusToolbar = active ? (
+    <Box className="flex shrink-0 flex-wrap gap-1 border-b bg-white px-2 py-2 sm:px-4">
+      {(["pending", "replied", "completed"] as CsQueueStatus[]).map((s) => (
+        <button
+          key={s}
+          type="button"
+          onClick={() => void setStatus(active.id, s)}
+          className={cn(
+            "min-h-[36px] rounded-lg px-3 py-1.5 text-xs sm:min-h-0",
+            active.cs_status === s
+              ? "bg-[#00BE6E] text-white"
+              : "bg-gray-100 text-gray-600 active:bg-gray-200"
+          )}
+        >
+          {STATUS_LABEL[s]}
+        </button>
+      ))}
+    </Box>
+  ) : null;
+
+  const chatPanel =
+    active?.chat_id && user ? (
+      <SupportChatPanel
+        key={active.chat_id}
+        chatId={active.chat_id}
+        conversationId={active.id}
+        currentUserId={user.id}
+        currentUserRole={profile?.role ?? "admin"}
+        isAdminDesk
+        headerTitle={active.profiles?.display_name || "用户咨询"}
+        headerSubtitle={`${ROLE_LABEL[active.profiles?.role ?? ""]} · ${active.intent}`}
+        hideHeaderOnMobile
+        fixedComposer
+      />
+    ) : null;
+
   return (
-    <Box className="flex h-[calc(100vh-8rem)] min-h-[480px] overflow-hidden rounded-xl border bg-white shadow-card">
-      {/* 左侧会话列表 */}
-      <Box className="flex w-full flex-col border-r md:w-80 lg:w-96 shrink-0">
-        <Box className="border-b px-3 py-3">
+    <Box className="flex h-dvh min-h-0 overflow-hidden bg-white md:h-[calc(100vh-10rem)] md:min-h-[480px] md:rounded-xl md:border md:shadow-card">
+      {/* 左侧会话列表：移动端未选会话时全屏 */}
+      <Box
+        className={cn(
+          "flex w-full flex-col border-r md:w-80 lg:w-96 shrink-0",
+          showMobileChat && "hidden md:flex"
+        )}
+      >
+        <Box className="border-b px-3 py-3 safe-area-pt md:safe-area-pt-0">
           <h2 className="font-bold text-boss-dark">客服工作台</h2>
           <p className="text-xs text-gray-400">用户 ↔ 平台客服</p>
           <Input
-            className="mt-2 h-9 text-sm"
+            className="mt-2 min-h-[44px] text-base sm:min-h-0 sm:text-sm"
             placeholder="搜索昵称 / 邮箱"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && void load()}
           />
-          <Box className="mt-2 flex flex-wrap gap-1">
+          <Box className="mt-2 flex flex-wrap gap-1.5">
             {(["all", "parent", "tutor"] as const).map((r) => (
               <button
                 key={r}
                 type="button"
                 onClick={() => setRoleFilter(r)}
                 className={cn(
-                  "rounded px-2 py-0.5 text-xs",
-                  roleFilter === r ? "bg-[#E8FFF3] text-[#00A35C]" : "text-gray-500 hover:bg-gray-50"
+                  "min-h-[32px] rounded-lg px-2.5 py-1 text-xs",
+                  roleFilter === r ? "bg-[#E8FFF3] text-[#00A35C]" : "text-gray-500 active:bg-gray-50"
                 )}
               >
                 {r === "all" ? "全部" : ROLE_LABEL[r]}
               </button>
             ))}
           </Box>
-          <Box className="mt-1 flex flex-wrap gap-1">
+          <Box className="mt-1.5 flex flex-wrap gap-1.5">
             {(["all", "pending", "replied", "completed"] as const).map((s) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => setStatusFilter(s)}
                 className={cn(
-                  "rounded px-2 py-0.5 text-xs",
-                  statusFilter === s ? "bg-slate-200 text-slate-800" : "text-gray-500 hover:bg-gray-50"
+                  "min-h-[32px] rounded-lg px-2.5 py-1 text-xs",
+                  statusFilter === s ? "bg-slate-200 text-slate-800" : "text-gray-500 active:bg-gray-50"
                 )}
               >
                 {s === "all" ? "全部状态" : STATUS_LABEL[s]}
@@ -130,7 +175,7 @@ export function AdminSupportDesk() {
           </Box>
         </Box>
 
-        <Box className="flex-1 overflow-y-auto">
+        <Box className="flex-1 overflow-y-auto overscroll-contain">
           {loading && (
             <p className="p-4 text-center text-sm text-gray-400">加载中…</p>
           )}
@@ -149,14 +194,14 @@ export function AdminSupportDesk() {
                 type="button"
                 onClick={() => setActiveId(conv.id)}
                 className={cn(
-                  "flex w-full gap-3 border-b px-3 py-3 text-left transition-colors hover:bg-gray-50",
+                  "flex w-full gap-3 border-b px-3 py-3.5 text-left transition-colors active:bg-gray-100",
                   isActive && "bg-[#E8FFF3]/60",
                   unread > 0 && !isActive && "bg-amber-50/50"
                 )}
               >
-                <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-gray-100">
+                <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-gray-100">
                   {p?.avatar_url ? (
-                    <Image src={p.avatar_url} alt="" fill className="object-cover" sizes="40px" />
+                    <Image src={p.avatar_url} alt="" fill className="object-cover" sizes="44px" />
                   ) : (
                     <span className="flex h-full w-full items-center justify-center text-sm font-medium text-[#00A35C]">
                       {name.slice(0, 1)}
@@ -182,7 +227,7 @@ export function AdminSupportDesk() {
                       </span>
                     )}
                   </Box>
-                  <Box className="mt-0.5 flex items-center gap-1">
+                  <Box className="mt-0.5 flex flex-wrap items-center gap-1">
                     <Badge variant="outline" className="text-[10px] px-1 py-0">
                       {ROLE_LABEL[p?.role ?? ""] ?? "用户"}
                     </Badge>
@@ -200,11 +245,11 @@ export function AdminSupportDesk() {
         </Box>
       </Box>
 
-      {/* 右侧聊天 */}
+      {/* 桌面端右侧聊天 */}
       <Box className="hidden min-w-0 flex-1 flex-col md:flex">
         {active?.chat_id && user ? (
           <>
-            <Box className="flex items-center justify-between border-b px-4 py-2 bg-white">
+            <Box className="hidden items-center justify-between border-b px-4 py-2 bg-white md:flex">
               <Box>
                 <p className="font-medium text-sm">
                   {active.profiles?.display_name || active.user_id}
@@ -229,18 +274,7 @@ export function AdminSupportDesk() {
                 ))}
               </Box>
             </Box>
-            <Box className="flex-1 min-h-0">
-              <SupportChatPanel
-                key={active.chat_id}
-                chatId={active.chat_id}
-                conversationId={active.id}
-                currentUserId={user.id}
-                currentUserRole={profile?.role ?? "admin"}
-                isAdminDesk
-                headerTitle={active.profiles?.display_name || "用户咨询"}
-                headerSubtitle={`${ROLE_LABEL[active.profiles?.role ?? ""]} · ${active.intent}`}
-              />
-            </Box>
+            <Box className="flex-1 min-h-0">{chatPanel}</Box>
           </>
         ) : (
           <Box className="flex flex-1 items-center justify-center text-gray-400 text-sm">
@@ -249,26 +283,16 @@ export function AdminSupportDesk() {
         )}
       </Box>
 
-      {/* 移动端：选中后全屏聊天 */}
-      {active?.chat_id && user && (
-        <Box className="fixed inset-0 z-50 flex flex-col bg-white md:hidden">
-          <button
-            type="button"
-            className="border-b px-4 py-3 text-left text-sm text-[#00BE6E]"
-            onClick={() => setActiveId(null)}
-          >
-            ← 返回会话列表
-          </button>
-          <Box className="flex-1 min-h-0">
-            <SupportChatPanel
-              key={`m-${active.chat_id}`}
-              chatId={active.chat_id}
-              conversationId={active.id}
-              currentUserId={user.id}
-              currentUserRole="admin"
-              isAdminDesk
-            />
-          </Box>
+      {/* 移动端：全屏聊天（类微信） */}
+      {showMobileChat && active && (
+        <Box className="fixed inset-0 z-50 flex min-h-0 flex-col bg-[#f5f6f8] md:hidden">
+          <MobileTopBar
+            title={active.profiles?.display_name || "用户咨询"}
+            subtitle={ROLE_LABEL[active.profiles?.role ?? ""]}
+            onBack={() => setActiveId(null)}
+          />
+          {statusToolbar}
+          <Box className="flex min-h-0 flex-1 flex-col">{chatPanel}</Box>
         </Box>
       )}
     </Box>

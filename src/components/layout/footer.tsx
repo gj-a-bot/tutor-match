@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { SupportLink } from "@/components/layout/support-link";
+import { cn } from "@/lib/utils";
 
-export function Footer() {
+export function Footer({ className }: { className?: string }) {
   return (
-    <footer className="border-t bg-white py-12">
+    <footer className={cn("border-t bg-white py-12", className)}>
       <div className="mx-auto max-w-7xl px-4 lg:px-8">
         <div className="grid gap-8 md:grid-cols-4">
           <div>

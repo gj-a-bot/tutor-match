@@ -7,6 +7,7 @@ import { MapPin, GraduationCap, Clock } from "lucide-react";
 import { Box } from "@/components/ui/box";
 import { TutorStats } from "@/components/platform/tutor-stats";
 import { TutorDetailActions } from "@/components/tutor/tutor-detail-actions";
+import { MobileBackLink } from "@/components/layout/mobile-top-bar";
 import { isVipParent } from "@/lib/platform/membership";
 import type { Profile, TutorProfile } from "@/types/database";
 
@@ -56,9 +57,10 @@ export default async function TutorDetailPage({ params }: PageProps) {
   const t = tutor as TutorProfile;
 
   return (
-    <Box className="mx-auto max-w-4xl px-4 py-8 lg:px-8">
-      <Box className="rounded-2xl border bg-white p-8 shadow-card">
-        <Box className="flex flex-col gap-6 sm:flex-row">
+    <Box className="page-container">
+      <MobileBackLink href="/tutors" label="返回列表" />
+      <Box className="card-mobile">
+        <Box className="flex flex-col gap-4 sm:flex-row sm:gap-6">
           <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border-4 border-[#E8FFF3] bg-[#E8FFF3]">
             {tutor.avatar_url ? (
               <Image
@@ -77,7 +79,7 @@ export default async function TutorDetailPage({ params }: PageProps) {
             )}
           </div>
           <Box className="flex-1">
-            <h1 className="text-2xl font-bold text-boss-dark">{tutor.name}</h1>
+            <h1 className="text-xl font-bold text-boss-dark sm:text-2xl break-words">{tutor.name}</h1>
             <Box className="mt-2 flex flex-wrap items-center gap-3 text-sm text-gray-500">
               <span className="flex items-center gap-1">
                 <GraduationCap className="h-4 w-4" />
@@ -105,8 +107,8 @@ export default async function TutorDetailPage({ params }: PageProps) {
               <Badge variant="gray">{TEACHING_MODE_LABELS[tutor.teaching_mode]}</Badge>
             </Box>
           </Box>
-          <Box className="text-right shrink-0">
-            <p className="text-3xl font-bold text-[#00BE6E]">¥{tutor.hourly_rate}</p>
+          <Box className="text-left sm:text-right shrink-0">
+            <p className="text-2xl font-bold text-[#00BE6E] sm:text-3xl">¥{tutor.hourly_rate}</p>
             <p className="text-sm text-gray-400">/ 小时</p>
           </Box>
         </Box>
@@ -125,7 +127,7 @@ export default async function TutorDetailPage({ params }: PageProps) {
           </Box>
         )}
 
-        <Box className="mt-8 flex gap-3 border-t pt-8 relative">
+        <Box className="mt-6 flex flex-col gap-3 border-t pt-6 sm:mt-8 sm:pt-8">
           <TutorDetailActions
             tutorUserId={tutor.user_id}
             tutorProfileId={tutor.id}

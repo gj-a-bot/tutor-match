@@ -48,9 +48,33 @@
   .safe-area-pb {
     padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
   }
+  .safe-area-pt {
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+  }
   .contain-content {
     content-visibility: auto;
     contain-intrinsic-size: auto 180px;
+  }
+  .page-container {
+    @apply mx-auto w-full max-w-7xl overflow-x-hidden px-4 py-4 sm:py-6 md:py-8 lg:px-8;
+  }
+  .card-mobile {
+    @apply w-full max-w-full overflow-hidden rounded-xl border bg-white p-4 shadow-card sm:rounded-2xl sm:p-6 md:p-8;
+  }
+  .touch-target {
+    @apply min-h-[44px] min-w-[44px];
+  }
+  .mobile-composer {
+    @apply sticky bottom-0 z-20 shrink-0 border-t bg-white safe-area-pb;
+  }
+}
+
+@supports (height: 100dvh) {
+  .min-h-dvh {
+    min-height: 100dvh;
+  }
+  .h-dvh {
+    height: 100dvh;
   }
 }
 

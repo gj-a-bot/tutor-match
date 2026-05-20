@@ -1,16 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useUser } from "@/hooks/use-user";
 import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { SupportChatPanel } from "@/components/support/support-chat-panel";
+import { MobileTopBar } from "@/components/layout/mobile-top-bar";
 import { ChatWindowSkeleton } from "@/components/ui/skeleton";
 import { Box } from "@/components/ui/box";
-import { Headphones } from "lucide-react";
 
 export function UserSupportDesk() {
-  const router = useRouter();
   const { user, profile, authLoading } = useUser();
   const { refreshUnread } = useUnreadMessages();
   const [chatId, setChatId] = useState<string | null>(null);
@@ -33,12 +31,11 @@ export function UserSupportDesk() {
       }
       setChatId(data.chatId);
       setConversationId(data.conversation?.id ?? null);
-      router.replace(`/messages?chat=${data.chatId}`, { scroll: false });
     } catch {
       setError("网络错误");
     }
     setLoading(false);
-  }, [user, profile, router]);
+  }, [user, profile]);
 
   useEffect(() => {
     if (!authLoading && user && profile) {
@@ -51,15 +48,18 @@ export function UserSupportDesk() {
 
   if (authLoading || loading) {
     return (
-      <Box className="mx-auto h-[calc(100dvh-3.5rem)] max-w-3xl p-4">
-        <ChatWindowSkeleton />
+      <Box className="flex h-dvh flex-col bg-white">
+        <MobileTopBar title="平台客服" backHref="/" />
+        <Box className="flex-1 p-4">
+          <ChatWindowSkeleton />
+        </Box>
       </Box>
     );
   }
 
   if (!user) {
     return (
-      <Box className="flex h-[calc(100dvh-3.5rem)] items-center justify-center text-gray-500">
+      <Box className="flex h-dvh items-center justify-center text-gray-500">
         请先登录
       </Box>
     );
@@ -67,35 +67,40 @@ export function UserSupportDesk() {
 
   if (error || !chatId) {
     return (
-      <Box className="flex h-[calc(100dvh-3.5rem)] flex-col items-center justify-center gap-3 px-4">
-        <p className="text-gray-500">{error || "暂无客服会话"}</p>
-        <button
-          type="button"
-          className="text-sm text-[#00BE6E] hover:underline"
-          onClick={() => void initSession()}
-        >
-          重试
-        </button>
+      <Box className="flex h-dvh flex-col bg-white">
+        <MobileTopBar title="平台客服" backHref="/" />
+        <Box className="flex flex-1 flex-col items-center justify-center gap-3 px-4">
+          <p className="text-gray-500">{error || "暂无客服会话"}</p>
+          <button
+            type="button"
+            className="min-h-[44px] rounded-lg bg-[#00BE6E] px-6 text-sm font-medium text-white"
+            onClick={() => void initSession()}
+          >
+            重试
+          </button>
+        </Box>
       </Box>
     );
   }
 
   return (
-    <Box className="mx-auto flex h-[calc(100dvh-3.5rem)] max-w-3xl flex-col overflow-hidden border-x bg-white">
-      <Box className="flex items-center gap-2 border-b px-4 py-2.5 bg-[#E8FFF3]/40">
-        <Headphones className="h-4 w-4 text-[#00BE6E]" />
-        <span className="text-sm font-medium text-boss-dark">平台客服</span>
-        <span className="text-xs text-gray-400">（唯一会话）</span>
-      </Box>
-      <Box className="flex-1 min-h-0">
+    <Box className="flex h-dvh min-h-0 flex-col overflow-hidden bg-[#f5f6f8]">
+      <MobileTopBar
+        title="平台客服"
+        subtitle="学习互助 · 平台撮合"
+        backHref="/"
+      />
+      <Box className="flex min-h-0 flex-1 flex-col md:mx-auto md:max-w-3xl md:w-full md:border-x md:bg-white">
         <SupportChatPanel
           chatId={chatId}
           conversationId={conversationId}
           currentUserId={user.id}
           currentUserRole={profile?.role ?? "parent"}
           headerTitle="平台客服"
-          headerSubtitle="一对一客服中台 · 请勿私下联系"
+          headerSubtitle="请勿私下交换联系方式"
           onRead={refreshUnread}
+          hideHeaderOnMobile
+          fixedComposer
         />
       </Box>
     </Box>

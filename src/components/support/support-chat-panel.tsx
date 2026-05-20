@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ChatWindowSkeleton } from "@/components/ui/skeleton";
 import type { Message, UserRole } from "@/types/database";
+import { cn } from "@/lib/utils";
 import { Box } from "@/components/ui/box";
 
 interface SupportChatPanelProps {
@@ -31,6 +32,10 @@ interface SupportChatPanelProps {
   headerTitle?: string;
   headerSubtitle?: string;
   onRead?: () => void;
+  /** 移动端由外层 MobileTopBar 展示标题 */
+  hideHeaderOnMobile?: boolean;
+  /** 输入区固定底部，避免键盘遮挡 */
+  fixedComposer?: boolean;
 }
 
 export function SupportChatPanel({
@@ -42,6 +47,8 @@ export function SupportChatPanel({
   headerTitle = "平台客服",
   headerSubtitle = "客服中台 · 禁止私下联系",
   onRead,
+  hideHeaderOnMobile = false,
+  fixedComposer = false,
 }: SupportChatPanelProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
@@ -215,41 +222,38 @@ export function SupportChatPanel({
     return <ChatWindowSkeleton />;
   }
 
-  return (
-    <Box className="flex h-full min-h-0 flex-col bg-[#f5f6f8]">
-      <Box className="shrink-0 border-b bg-white px-4 py-3">
-        <p className="font-semibold text-boss-dark">{headerTitle}</p>
-        <p className="text-xs text-gray-400">{headerSubtitle}</p>
-      </Box>
-
-      {!isAdminDesk && currentUserRole === "parent" && (
-        <PaymentStatusBar chatId={chatId} isParent />
+  const messageList = (
+    <Box
+      className={cn(
+        "flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4",
+        fixedComposer && "pb-2"
       )}
+    >
+      <Box className="space-y-3">
+        {messages.length === 0 && (
+          <p className="py-8 text-center text-sm text-gray-400">
+            发送消息开始咨询，客服将尽快回复
+          </p>
+        )}
+        {messages.map((msg) => (
+          <SupportMessageBubble
+            key={msg.id}
+            msg={msg}
+            isMine={msg.sender_id === currentUserId}
+          />
+        ))}
+        <div ref={bottomRef} />
+      </Box>
+    </Box>
+  );
 
-      <ScrollArea className="flex-1 min-h-0 px-3 py-4 sm:px-4">
-        <Box className="space-y-3">
-          {messages.length === 0 && (
-            <p className="py-8 text-center text-sm text-gray-400">
-              发送消息开始咨询，客服将尽快回复
-            </p>
-          )}
-          {messages.map((msg) => (
-            <SupportMessageBubble
-              key={msg.id}
-              msg={msg}
-              isMine={msg.sender_id === currentUserId}
-            />
-          ))}
-          <div ref={bottomRef} />
-        </Box>
-      </ScrollArea>
-
+  const composerBlock = (
+    <>
       {warn && (
         <Box className="shrink-0 border-t bg-amber-50 px-4 py-2 text-xs text-amber-700">
           {warn}
         </Box>
       )}
-
       {!isAdminDesk && userPhrases.length > 0 && (
         <QuickPhrasesBar
           phrases={userPhrases}
@@ -257,7 +261,6 @@ export function SupportChatPanel({
           onPick={(p) => void sendText(p)}
         />
       )}
-
       {isAdminDesk && (
         <>
           <QuickPhrasesBar
@@ -266,14 +269,14 @@ export function SupportChatPanel({
             disabled={sending}
             onPick={(p) => void sendText(p)}
           />
-          <Box className="flex flex-wrap gap-2 border-t bg-white px-3 py-2">
+          <Box className="flex flex-wrap gap-2 border-t bg-white px-2 py-2 sm:px-3">
             {adminActions.map((a) => (
               <Button
                 key={a.id}
                 type="button"
                 variant="outline"
                 size="sm"
-                className="text-xs"
+                className="min-h-[40px] text-xs sm:min-h-0"
                 disabled={sending}
                 onClick={() => void sendText(a.content)}
               >
@@ -283,13 +286,17 @@ export function SupportChatPanel({
           </Box>
         </>
       )}
-
-      <Box className="shrink-0 flex gap-2 border-t bg-white p-3 safe-area-pb">
+      <Box
+        className={cn(
+          "flex gap-2 border-t bg-white p-3 safe-area-pb",
+          fixedComposer && "mobile-composer shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
+        )}
+      >
         <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="输入消息，Enter 发送"
-          className="flex-1 bg-gray-50"
+          placeholder="输入消息…"
+          className="min-h-[44px] flex-1 bg-gray-50 text-base sm:min-h-0 sm:text-sm"
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
@@ -297,10 +304,46 @@ export function SupportChatPanel({
             }
           }}
         />
-        <Button variant="boss" size="icon" onClick={send} disabled={sending || !input.trim()}>
-          <Send className="h-4 w-4" />
+        <Button
+          variant="boss"
+          size="icon"
+          className="shrink-0"
+          onClick={send}
+          disabled={sending || !input.trim()}
+        >
+          <Send className="h-5 w-5" />
         </Button>
       </Box>
+    </>
+  );
+
+  return (
+    <Box className="flex h-full min-h-0 flex-col bg-[#f5f6f8]">
+      <Box
+        className={cn(
+          "shrink-0 border-b bg-white px-4 py-3",
+          hideHeaderOnMobile && "hidden md:block"
+        )}
+      >
+        <p className="font-semibold text-boss-dark">{headerTitle}</p>
+        <p className="text-xs text-gray-400">{headerSubtitle}</p>
+      </Box>
+
+      {!isAdminDesk && currentUserRole === "parent" && (
+        <PaymentStatusBar chatId={chatId} isParent />
+      )}
+
+      {fixedComposer ? (
+        <>
+          {messageList}
+          <Box className="shrink-0">{composerBlock}</Box>
+        </>
+      ) : (
+        <>
+          <ScrollArea className="flex-1 min-h-0">{messageList}</ScrollArea>
+          {composerBlock}
+        </>
+      )}
     </Box>
   );
 }
