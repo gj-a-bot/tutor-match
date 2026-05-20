@@ -26,6 +26,9 @@ export default async function HomePage() {
             <p className="mt-3 text-sm text-gray-600 sm:mt-4 sm:text-lg">
               功课答疑、技能分享、习惯陪伴——平台客服撮合，安全有保障。
             </p>
+            <p className="text-sm md:text-base font-semibold text-[#00BE6E] mt-3">
+              💡 优学承诺：只要找家教，每位家长均可免费试听一节课。
+            </p>
           </Box>
           <Box className="mt-4 max-w-2xl sm:mt-8">
             <Suspense fallback={<SearchBarSkeleton />}>
