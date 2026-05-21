@@ -47,11 +47,11 @@ export default async function HomePage() {
       </div>
 
       <div className="page-container hidden md:block">
-<<<<<<< HEAD
+
         <div className="grid gap-3 sm:gap-6 md:grid-cols-3">
-=======
-        <div className="grid gap-6 md:grid-cols-3">
->>>>>>> 4ffc4c5a86e64887a9e3869c4bafe6b4e1fb1140
+
+        
+
           {[
             { icon: Shield, title: "联系方式脱敏", desc: "聊天自动屏蔽手机号、微信，需审核解锁" },
             { icon: Users, title: "实名大学生", desc: "个人主页经平台审核，学校信息可验证" },
