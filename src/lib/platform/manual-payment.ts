@@ -2,7 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ManualPaymentStatus, PaymentQrSettings } from "@/types/platform";
 import type { TeachingMode } from "@/types/database";
 import { createEscrowOrder } from "@/lib/platform/orders";
-import { completeOrder } from "@/lib/platform/orders";
+import { dispatchTutorToRequest } from "@/lib/platform/dispatch";
+import { markRequestInProgress } from "@/lib/platform/order-lifecycle";
+import { completeOrderLifecycle } from "@/lib/platform/order-lifecycle";
 import { getSupportAdminId } from "@/lib/chat/support";
 import { KEFU_WECHAT_CARD_URL } from "@/lib/constants/support-assets";
 import { safeQuery } from "@/lib/supabase/safe-query";
@@ -65,6 +67,26 @@ export async function confirmMatchDetails(
         .eq("id", input.conversationId);
 
       if (error) return { ok: false, error: error.message };
+
+      const { data: conv } = await supabase
+        .from("support_conversations")
+        .select("id,related_request_id,related_application_id")
+        .eq("id", input.conversationId)
+        .single();
+
+      if (conv?.related_request_id) {
+        const dispatch = await dispatchTutorToRequest(supabase, {
+          requestId: conv.related_request_id,
+          tutorUserId: input.tutorId,
+          applicationId: conv.related_application_id,
+          adminId: input.adminId,
+          conversationId: input.conversationId,
+        });
+        if (!dispatch.ok) {
+          return { ok: false, error: dispatch.error };
+        }
+      }
+
       return { ok: true, error: undefined };
     },
     { ok: false, error: "确认撮合信息失败" }
@@ -288,6 +310,10 @@ export async function confirmPaymentAndCreateOrder(
         .update({ order_id: order.id, status: "completed", updated_at: now })
         .eq("conversation_id", conversationId);
 
+      if (conv.related_request_id) {
+        await markRequestInProgress(supabase, conv.related_request_id, order.id);
+      }
+
       const adminSupportId = await getSupportAdminId(supabase);
       if (adminSupportId && conv.user_id) {
         await supabase
@@ -323,8 +349,8 @@ export async function settleOrderManually(
         return { ok: true, error: undefined };
       }
 
-      const { ok, error } = await completeOrder(supabase, orderId);
-      if (!ok) return { ok: false, error };
+      const lifecycle = await completeOrderLifecycle(supabase, orderId);
+      if (!lifecycle.ok) return { ok: false, error: lifecycle.error };
 
       const now = new Date().toISOString();
       await supabase
@@ -336,22 +362,6 @@ export async function settleOrderManually(
           updated_at: now,
         })
         .eq("id", orderId);
-
-      const { data: tutorProfile } = await supabase
-        .from("tutor_profiles")
-        .select("order_count")
-        .eq("user_id", order.tutor_id)
-        .maybeSingle();
-
-      if (tutorProfile) {
-        await supabase
-          .from("tutor_profiles")
-          .update({
-            order_count: (tutorProfile.order_count ?? 0) + 1,
-            updated_at: now,
-          })
-          .eq("user_id", order.tutor_id);
-      }
 
       return { ok: true, error: undefined };
     },

@@ -9,14 +9,23 @@ interface TutorCardContactProps {
   tutorUserId: string;
   tutorName: string;
   isVip?: boolean;
+  disabled?: boolean;
+  disabledReason?: string;
 }
 
-function TutorCardContactComponent({ tutorUserId, tutorName, isVip = true }: TutorCardContactProps) {
+function TutorCardContactComponent({
+  tutorUserId,
+  tutorName,
+  isVip = true,
+  disabled = false,
+  disabledReason,
+}: TutorCardContactProps) {
   const router = useRouter();
 
   const handleContact = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (disabled) return;
     if (!isVip) {
       router.push("/membership");
       return;
@@ -43,16 +52,19 @@ function TutorCardContactComponent({ tutorUserId, tutorName, isVip = true }: Tut
   };
 
   return (
-    <Button
-      type="button"
-      variant="boss"
-      size="sm"
-      className="mt-3 h-10 w-full text-sm font-semibold sm:mt-0 sm:w-auto sm:min-w-[100px]"
-      onClick={handleContact}
-    >
-      <Headphones className="mr-1.5 h-4 w-4" />
-      {isVip ? "联系 TA" : "升级联系"}
-    </Button>
+    <div className="mt-3 w-full sm:mt-0">
+      <Button
+        type="button"
+        variant="boss"
+        size="sm"
+        className="h-10 w-full text-sm font-semibold sm:w-auto sm:min-w-[100px]"
+        onClick={handleContact}
+        disabled={disabled}
+      >
+        <Headphones className="mr-1.5 h-4 w-4" />
+        {disabled ? disabledReason ?? "暂不可联系" : isVip ? "联系 TA" : "升级联系"}
+      </Button>
+    </div>
   );
 }
 

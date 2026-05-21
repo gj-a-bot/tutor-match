@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { REGIONS, GRADES, TAGS } from "@/lib/constants";
 import { SubjectSelectOptions } from "@/components/search/subject-select-options";
 import { useFilterSearch } from "@/hooks/use-filter-search";
+import { REQUEST_LIFECYCLE_FILTER_TABS } from "@/lib/platform/request-lifecycle";
 import type { FilterMode } from "@/components/search/filter-types";
 
 interface FilterFormProps {
@@ -53,6 +54,28 @@ function FilterFormComponent({ mode, onApplied }: FilterFormProps) {
           </SelectContent>
         </Select>
       </div>
+
+      {mode === "requests" && (
+        <div className="space-y-2">
+          <Label>需求状态</Label>
+          <Select
+            {...FILTER_SELECT_PROPS}
+            value={searchParams.get("lifecycle") || "all"}
+            onValueChange={(v) => updateParam("lifecycle", v === "all" ? "" : v)}
+          >
+            <SelectTrigger className="min-h-[44px] sm:min-h-10">
+              <SelectValue placeholder="可报名" />
+            </SelectTrigger>
+            <SelectContent className="z-[200]">
+              {REQUEST_LIFECYCLE_FILTER_TABS.map((tab) => (
+                <SelectItem key={tab.value} value={tab.value}>
+                  {tab.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
 
       {mode === "requests" && (
         <div className="space-y-2">

@@ -9,6 +9,7 @@ import { ListSkeleton } from "@/components/ui/skeleton";
 import type { TutorProfile, ParentRequest, UnlockRequest } from "@/types/database";
 import { Box } from "@/components/ui/box";
 import { PlatformOpsPanel } from "@/components/admin/platform-ops-panel";
+import { AdminRequestsWithdrawPanel } from "@/components/admin/admin-requests-withdraw-panel";
 
 export default function AdminPage() {
   const [stats, setStats] = useState({ tutors: 0, requests: 0, users: 0, unlocks: 0 });
@@ -141,6 +142,7 @@ export default function AdminPage() {
       <Tabs defaultValue="platform">
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="platform">撮合收款</TabsTrigger>
+          <TabsTrigger value="withdraw">需求撤单</TabsTrigger>
           <TabsTrigger value="tutors">待审资料</TabsTrigger>
           <TabsTrigger value="requests">待审需求</TabsTrigger>
           <TabsTrigger value="unlock">解锁申请</TabsTrigger>
@@ -148,6 +150,10 @@ export default function AdminPage() {
 
         <TabsContent value="platform" className="mt-6">
           <PlatformOpsPanel />
+        </TabsContent>
+
+        <TabsContent value="withdraw" className="mt-6">
+          <AdminRequestsWithdrawPanel />
         </TabsContent>
 
         <TabsContent value="tutors" className="mt-6 space-y-4">

@@ -16,7 +16,7 @@ async function fetchHomeData(): Promise<{
       supabase
         .from("tutor_profiles")
         .select(
-          "id,user_id,name,school,major,subjects,hourly_rate,regions,teaching_mode,tags,avatar_url,status,view_count,created_at"
+          "id,user_id,name,school,major,subjects,hourly_rate,regions,teaching_mode,tags,avatar_url,status,view_count,created_at,current_status,active_order_count,completed_order_count,max_concurrent_orders,response_speed_label,school_verified,completion_rate"
         )
         .eq("status", "approved")
         .order("view_count", { ascending: false })
@@ -24,9 +24,10 @@ async function fetchHomeData(): Promise<{
       supabase
         .from("parent_requests")
         .select(
-          "id,user_id,subject,grade,region,teaching_mode,budget_min,budget_max,description,status,created_at"
+          "id,user_id,subject,grade,region,teaching_mode,budget_min,budget_max,description,status,lifecycle_status,applicant_count,view_count,created_at"
         )
         .eq("status", "approved")
+        .eq("lifecycle_status", "open")
         .order("created_at", { ascending: false })
         .limit(HOME_REQUESTS_LIMIT),
     ]);

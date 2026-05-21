@@ -39,13 +39,17 @@ export async function GET() {
       tutorUserIds.length
         ? db
             .from("tutor_profiles")
-            .select("id,user_id,name,school,major,subjects,hourly_rate")
+            .select(
+              "id,user_id,name,school,major,subjects,hourly_rate,current_status,active_order_count,max_concurrent_orders"
+            )
             .in("user_id", tutorUserIds)
         : Promise.resolve({ data: [] }),
       requestIds.length
         ? db
             .from("parent_requests")
-            .select("id,subject,grade,region,budget_min,budget_max,schedule,teaching_mode")
+            .select(
+              "id,subject,grade,region,budget_min,budget_max,schedule,teaching_mode,lifecycle_status,assigned_tutor_user_id,admin_withdrawn_at"
+            )
             .in("id", requestIds)
         : Promise.resolve({ data: [] }),
     ]);

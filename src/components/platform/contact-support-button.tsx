@@ -16,6 +16,8 @@ interface ContactSupportButtonProps {
   label?: string;
   size?: "default" | "sm" | "lg";
   className?: string;
+  disabled?: boolean;
+  disabledReason?: string;
 }
 
 export function ContactSupportButton({
@@ -27,12 +29,15 @@ export function ContactSupportButton({
   label = "联系平台客服撮合",
   size = "lg",
   className,
+  disabled = false,
+  disabledReason,
 }: ContactSupportButtonProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const handleClick = async () => {
+    if (disabled) return;
     setLoading(true);
     setError("");
     try {
@@ -71,11 +76,14 @@ export function ContactSupportButton({
         size={size}
         className={cn("w-full sm:w-auto", className)}
         onClick={handleClick}
-        disabled={loading}
+        disabled={loading || disabled}
       >
         <Headphones className="mr-2 h-5 w-5" />
         {loading ? "正在接入客服…" : label}
       </Button>
+      {disabled && disabledReason && (
+        <p className="mt-2 text-sm text-amber-700">{disabledReason}</p>
+      )}
       {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
       <p className="mt-2 text-xs text-gray-500">
         为保障学习交流安全，联系将由平台客服审核后撮合，不支持私下交换联系方式。

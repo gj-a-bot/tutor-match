@@ -24,6 +24,9 @@ interface TutorProfileSnippet {
   major: string | null;
   subjects: string[];
   hourly_rate: number;
+  current_status?: string | null;
+  active_order_count?: number | null;
+  max_concurrent_orders?: number | null;
 }
 
 interface RequestSnippet {
@@ -35,7 +38,19 @@ interface RequestSnippet {
   budget_max: number | null;
   schedule: string | null;
   teaching_mode: string;
+  lifecycle_status?: string | null;
+  assigned_tutor_user_id?: string | null;
+  admin_withdrawn_at?: string | null;
 }
+
+const LIFECYCLE_LABELS: Record<string, string> = {
+  open: "可接单",
+  matching: "客服匹配中",
+  assigned: "已派遣",
+  in_progress: "上课中",
+  completed: "已完成",
+  cancelled: "已取消",
+};
 
 interface ConversationRow {
   id: string;
@@ -206,6 +221,38 @@ export function PlatformOpsPanel() {
     load();
   };
 
+  const withdrawRequest = async (requestId: string) => {
+    if (!confirm("确认撤单下架该需求？将从公开列表移除。")) return;
+    const res = await fetch(`/api/admin/requests/${requestId}/withdraw`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ note: "客服撮合面板撤单" }),
+    });
+    if (!res.ok) {
+      const d = await res.json();
+      alert(d.error || "撤单失败");
+      return;
+    }
+    alert("需求已撤单下架");
+    load();
+  };
+
+  const withdrawOrder = async (orderId: string) => {
+    if (!confirm("确认撤销该托管订单？关联需求将一并撤单下架（若尚未撤）。")) return;
+    const res = await fetch(`/api/admin/orders/${orderId}/withdraw`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ note: "客服撮合面板撤单", withdrawRequest: true }),
+    });
+    if (!res.ok) {
+      const d = await res.json();
+      alert(d.error || "撤单失败");
+      return;
+    }
+    alert("订单已撤销");
+    load();
+  };
+
   const settleOrder = async (orderId: string) => {
     if (!confirm("确认学习伙伴已完成任务，向学生结算？")) return;
     const res = await fetch(`/api/admin/orders/${orderId}/settle`, {
@@ -258,6 +305,7 @@ export function PlatformOpsPanel() {
               const tutor = c.tutor_profile;
               const req = c.related_request;
               const hasTutor = Boolean(c.matched_tutor_id ?? c.related_tutor_id);
+              const requestAlreadyAssigned = Boolean(req?.assigned_tutor_user_id);
 
               return (
                 <Box key={c.id} className="rounded-xl border bg-white p-4 shadow-card">
@@ -303,6 +351,13 @@ export function PlatformOpsPanel() {
                         <p className="mt-1 text-[10px] text-gray-400">
                           科目：{tutor.subjects?.join("、") || "—"}
                         </p>
+                        {tutor.current_status && (
+                          <p className="mt-1 text-xs text-gray-500">
+                            状态：{tutor.current_status}
+                            {tutor.active_order_count != null &&
+                              ` · 进行中 ${tutor.active_order_count}/${tutor.max_concurrent_orders ?? 3}`}
+                          </p>
+                        )}
                       </Box>
                     ) : (
                       <Box className="rounded-lg border border-amber-200 bg-amber-50 p-3 sm:col-span-2 text-sm text-amber-800">
@@ -316,6 +371,28 @@ export function PlatformOpsPanel() {
                         <p className="mt-0.5 text-sm font-medium">
                           {req.subject} · {req.grade} · {req.region}
                         </p>
+                        {req.lifecycle_status && (
+                          <Badge variant="gray" className="mt-1">
+                            {LIFECYCLE_LABELS[req.lifecycle_status] ?? req.lifecycle_status}
+                          </Badge>
+                        )}
+                        {req.assigned_tutor_user_id && (
+                          <p className="mt-1 text-xs text-amber-700">已派遣，不可重复确认撮合</p>
+                        )}
+                        {req.admin_withdrawn_at ? (
+                          <Badge variant="gray" className="mt-2">
+                            已撤单下架
+                          </Badge>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-2 border-red-200 text-red-600 hover:bg-red-50"
+                            onClick={() => withdrawRequest(req.id)}
+                          >
+                            撤单下架
+                          </Button>
+                        )}
                         {(req.budget_min != null || req.budget_max != null) && (
                           <p className="text-xs text-gray-500">
                             预算 ¥{req.budget_min ?? "?"}-{req.budget_max ?? "?"}/时
@@ -370,7 +447,7 @@ export function PlatformOpsPanel() {
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={!hasTutor}
+                      disabled={!hasTutor || requestAlreadyAssigned}
                       onClick={() => confirmMatch(c.id)}
                     >
                       1. 确认撮合
@@ -442,11 +519,23 @@ export function PlatformOpsPanel() {
                     {o.settled_at && " · 已结算"}
                   </p>
                 </Box>
-                {o.status !== "completed" && o.escrow_status === "held" && (
-                  <Button size="sm" variant="outline" onClick={() => settleOrder(o.id)}>
-                    确认结算给学生
-                  </Button>
-                )}
+                <Box className="flex flex-wrap gap-2">
+                  {o.status !== "completed" && o.escrow_status === "held" && (
+                    <Button size="sm" variant="outline" onClick={() => settleOrder(o.id)}>
+                      确认结算给学生
+                    </Button>
+                  )}
+                  {o.status !== "completed" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-red-200 text-red-600 hover:bg-red-50"
+                      onClick={() => withdrawOrder(o.id)}
+                    >
+                      撤单
+                    </Button>
+                  )}
+                </Box>
               </Box>
             ))}
           </Box>

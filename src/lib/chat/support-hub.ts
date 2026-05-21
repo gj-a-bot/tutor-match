@@ -4,6 +4,7 @@ import type { SupportIntent } from "@/types/platform";
 import { ensureSupportChat, getSupportAdminId } from "@/lib/chat/support";
 import { safeQuery } from "@/lib/supabase/safe-query";
 import { maskMessageContent } from "@/lib/contact-mask";
+import { setRequestMatching } from "@/lib/platform/dispatch";
 
 export interface OpenSupportSessionInput {
   userId: string;
@@ -97,6 +98,11 @@ export async function getOrCreateSupportSession(
             updated_at: new Date().toISOString(),
           })
           .eq("id", conv.id);
+
+        const reqId = input.relatedRequestId ?? conv.related_request_id;
+        if (reqId && (input.intent === "match_request" || input.intent === "contact_tutor")) {
+          await setRequestMatching(supabase, reqId);
+        }
       }
 
       if (!conv?.id) {

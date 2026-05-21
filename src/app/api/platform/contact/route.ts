@@ -5,6 +5,8 @@ import { isVipParent } from "@/lib/platform/membership";
 import { openSupportSession } from "@/lib/platform/support-flow";
 import { getSupportMessagesPath } from "@/lib/chat/support-hub";
 import { buildContactTutorSystemMessage } from "@/lib/chat/contact-intent";
+import { assertRequestAllowsContact } from "@/lib/platform/dispatch";
+import { isContactDisabledForTutor } from "@/lib/platform/tutor-status";
 import type { SupportIntent } from "@/types/platform";
 
 export async function POST(request: Request) {
@@ -56,7 +58,29 @@ export async function POST(request: Request) {
 
     let systemMessage: { content: string; messageType: string; metadata?: Record<string, unknown> } | undefined;
 
+    if (relatedRequestId) {
+      const check = await assertRequestAllowsContact(supabase, relatedRequestId);
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error }, { status: 400 });
+      }
+    }
+
     if (intent === "contact_tutor" && relatedTutorId && profile.role === "parent") {
+      const { data: tutorRow } = await supabase
+        .from("tutor_profiles")
+        .select(
+          "current_status,active_order_count,max_concurrent_orders,is_suspended"
+        )
+        .eq("user_id", relatedTutorId)
+        .maybeSingle();
+
+      if (tutorRow && isContactDisabledForTutor(tutorRow as never)) {
+        return NextResponse.json(
+          { error: "该学习伙伴当前忙碌，暂无法联系，请选择其他伙伴或由客服推荐" },
+          { status: 400 }
+        );
+      }
+
       const built = await buildContactTutorSystemMessage(supabase, {
         parentId: user.id,
         tutorUserId: relatedTutorId,

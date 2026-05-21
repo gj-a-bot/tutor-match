@@ -21,7 +21,15 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const table = type === "tutor" ? "tutor_profiles" : "parent_requests";
 
-  const { error } = await admin.from(table).update({ status: action }).eq("id", id);
+  const patch: Record<string, unknown> = { status: action };
+  if (type === "request" && action === "approved") {
+    patch.lifecycle_status = "open";
+  }
+  if (type === "request" && action === "rejected") {
+    patch.lifecycle_status = "cancelled";
+  }
+
+  const { error } = await admin.from(table).update(patch).eq("id", id);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

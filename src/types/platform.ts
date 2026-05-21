@@ -9,6 +9,16 @@ export type ManualPaymentStatus =
   | "payment_confirmed";
 
 export type ParentMembership = "free" | "vip";
+
+export type RequestLifecycleStatus =
+  | "open"
+  | "matching"
+  | "assigned"
+  | "in_progress"
+  | "completed"
+  | "cancelled";
+
+export type TutorCurrentStatus = "available" | "assigned" | "busy" | "offline";
 export type OrderStatus = "pending" | "in_progress" | "completed" | "cancelled" | "disputed";
 export type EscrowStatus = "pending" | "held" | "released" | "refunded";
 export type ApplicationStatus = "pending" | "reviewing" | "accepted" | "rejected" | "withdrawn";
@@ -136,6 +146,17 @@ export interface Penalty {
   reason: string | null;
   expires_at: string | null;
   created_by: string | null;
+  created_at: string;
+}
+
+export interface TutorReview {
+  id: string;
+  order_id: string;
+  parent_id: string;
+  tutor_user_id: string;
+  tutor_profile_id: string | null;
+  rating: number;
+  comment: string | null;
   created_at: string;
 }
 

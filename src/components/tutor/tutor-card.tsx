@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { OptimizedAvatar } from "@/components/common/optimized-avatar";
 import { TutorCardContact } from "@/components/tutor/tutor-card-contact";
+import { TutorStatusBadge } from "@/components/tutor/tutor-status-badge";
+import { isContactDisabledForTutor } from "@/lib/platform/tutor-status";
 import { TEACHING_MODE_LABELS } from "@/lib/constants";
 import type { TutorProfile } from "@/types/database";
 
@@ -16,6 +18,8 @@ interface TutorCardProps {
 
 function TutorCardComponent({ tutor, showContact = false, isVip = false }: TutorCardProps) {
   const region = tutor.regions?.[0] || "全省/线上";
+  const completed = tutor.completed_order_count ?? tutor.order_count ?? 0;
+  const contactDisabled = isContactDisabledForTutor(tutor);
 
   return (
     <Card className="w-full max-w-full overflow-hidden transition-shadow duration-200 hover:shadow-card-hover hover:border-[#00BE6E]/30 contain-content">
@@ -55,6 +59,16 @@ function TutorCardComponent({ tutor, showContact = false, isVip = false }: Tutor
                 <span className="text-gray-300">·</span>
                 <span>{TEACHING_MODE_LABELS[tutor.teaching_mode]}</span>
               </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <TutorStatusBadge status={tutor.current_status} />
+                <span className="text-xs text-gray-500">已完成 {completed} 单</span>
+                {tutor.school_verified && (
+                  <span className="text-xs text-[#00A35C]">学校认证</span>
+                )}
+                {tutor.response_speed_label && (
+                  <span className="text-xs text-gray-400">回复{tutor.response_speed_label}</span>
+                )}
+              </div>
             </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
@@ -75,6 +89,12 @@ function TutorCardComponent({ tutor, showContact = false, isVip = false }: Tutor
             tutorUserId={tutor.user_id}
             tutorName={tutor.name}
             isVip={isVip}
+            disabled={contactDisabled}
+            disabledReason={
+              tutor.current_status === "busy"
+                ? "当前忙碌，暂无法联系"
+                : undefined
+            }
           />
         )}
       </CardContent>

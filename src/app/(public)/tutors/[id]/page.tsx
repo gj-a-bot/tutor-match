@@ -7,8 +7,10 @@ import { MapPin, GraduationCap, Clock } from "lucide-react";
 import { Box } from "@/components/ui/box";
 import { TutorStats } from "@/components/platform/tutor-stats";
 import { TutorDetailActions } from "@/components/tutor/tutor-detail-actions";
+import { TutorReputationPanel } from "@/components/tutor/tutor-reputation-panel";
 import { MobileBackLink } from "@/components/layout/mobile-top-bar";
 import { isVipParent } from "@/lib/platform/membership";
+import { isContactDisabledForTutor } from "@/lib/platform/tutor-status";
 import type { Profile, TutorProfile } from "@/types/database";
 
 export const revalidate = 60;
@@ -48,6 +50,7 @@ export default async function TutorDetailPage({ params }: PageProps) {
   const isParent = viewerProfile?.role === "parent";
   const isVip = isVipParent(viewerProfile);
   const showFullDetail = !isParent || isVip;
+  const contactDisabled = isContactDisabledForTutor(tutor as TutorProfile);
 
   await supabase
     .from("tutor_profiles")
@@ -127,6 +130,8 @@ export default async function TutorDetailPage({ params }: PageProps) {
           </Box>
         )}
 
+        <TutorReputationPanel tutor={tutor as TutorProfile} viewerProfile={viewerProfile} />
+
         <Box className="mt-6 flex flex-col gap-3 border-t pt-6 sm:mt-8 sm:pt-8">
           <TutorDetailActions
             tutorUserId={tutor.user_id}
@@ -134,6 +139,8 @@ export default async function TutorDetailPage({ params }: PageProps) {
             tutorName={tutor.name}
             isParent={isParent}
             isVip={isVip}
+            contactDisabled={contactDisabled}
+            tutorStatus={tutor.current_status}
           />
         </Box>
       </Box>
