@@ -12,6 +12,12 @@ export interface CreateOrderInput {
   requestId?: string;
   applicationId?: string;
   supportConversationId?: string;
+  /** 周期制订单快照 */
+  lessonFrequency?: number;
+  lessonHours?: number;
+  durationWeeks?: number;
+  expectedDuration?: string;
+  hourlyRate?: number;
 }
 
 /** 创建托管订单（家长付款至平台托管） */
@@ -36,6 +42,11 @@ export async function createEscrowOrder(
           platform_fee: platformFee,
           tutor_income: tutorIncome,
           lesson_count: input.lessonCount ?? 1,
+          lesson_frequency: input.lessonFrequency ?? null,
+          lesson_hours: input.lessonHours ?? null,
+          duration_weeks: input.durationWeeks ?? null,
+          expected_duration: input.expectedDuration ?? null,
+          hourly_rate: input.hourlyRate ?? null,
           is_trial: input.isTrial ?? false,
           status: "pending" as OrderStatus,
           escrow_status: "pending" as EscrowStatus,

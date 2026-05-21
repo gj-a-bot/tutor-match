@@ -32,7 +32,7 @@ export async function buildContactTutorSystemMessage(
     ctx.requestId
       ? supabase
           .from("parent_requests")
-          .select("id,subject,grade,region,budget_min,budget_max,description")
+          .select("id,subject,grade,region,budget_min,budget_max,lesson_frequency,lesson_hours,expected_duration,estimated_total_price,tutor_expected_income,description")
           .eq("id", ctx.requestId)
           .single()
       : Promise.resolve({ data: null }),
@@ -50,13 +50,19 @@ export async function buildContactTutorSystemMessage(
   const school = tutorProfile?.school || "—";
   const subjects = (tutorProfile?.subjects || []).join("、") || "—";
   const budget =
-    request?.budget_min != null && request?.budget_max != null
-      ? `${request.budget_min}-${request.budget_max}/时`
-      : request?.budget_min != null
-        ? `${request.budget_min}/时起`
-        : tutorProfile?.hourly_rate
-          ? `约 ¥${tutorProfile.hourly_rate}/时`
-          : "—";
+    request?.estimated_total_price != null
+      ? `预计总费用 ¥${request.estimated_total_price}${
+          request.tutor_expected_income != null
+            ? `（大学生到手 ¥${request.tutor_expected_income}）`
+            : ""
+        }`
+      : request?.budget_min != null && request?.budget_max != null
+        ? `${request.budget_min}-${request.budget_max}/时`
+        : request?.budget_min != null
+          ? `${request.budget_min}/时起`
+          : tutorProfile?.hourly_rate
+            ? `约 ¥${tutorProfile.hourly_rate}/时`
+            : "—";
 
   const lines = [
     "【家长想联系学习伙伴】",
@@ -95,6 +101,8 @@ export async function buildContactTutorSystemMessage(
           region: request.region,
           budgetMin: request.budget_min,
           budgetMax: request.budget_max,
+          estimatedTotalPrice: request.estimated_total_price,
+          tutorExpectedIncome: request.tutor_expected_income,
         }
       : null,
     applicationId: ctx.applicationId ?? null,

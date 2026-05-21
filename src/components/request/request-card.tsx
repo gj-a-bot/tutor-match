@@ -4,7 +4,12 @@ import { Clock, Eye, MapPin, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { RequestLifecycleBadge } from "@/components/request/request-lifecycle-badge";
+import { RequestPricingDisplay } from "@/components/request/request-pricing-display";
 import { TEACHING_MODE_LABELS } from "@/lib/constants";
+import {
+  formatLessonSchedule,
+  hasCyclePricing,
+} from "@/lib/platform/request-pricing";
 import {
   getRequestClosedListHint,
   isRequestGrayedInList,
@@ -16,15 +21,16 @@ import { zhCN } from "date-fns/locale";
 
 interface RequestCardProps {
   request: ParentRequest;
+  /** 大学生浏览列表时展示预计到手 */
+  showTutorIncome?: boolean;
 }
 
-function RequestCardComponent({ request }: RequestCardProps) {
-  const budget =
-    request.budget_min && request.budget_max
-      ? `¥${request.budget_min}-${request.budget_max}`
-      : request.budget_max
-        ? `¥${request.budget_max}以内`
-        : "面议";
+function RequestCardComponent({ request, showTutorIncome = false }: RequestCardProps) {
+  const cyclePricing = hasCyclePricing(request);
+  const scheduleLine = formatLessonSchedule(
+    request.lesson_frequency,
+    Number(request.lesson_hours)
+  );
 
   const lifecycle = request.lifecycle_status ?? "open";
   const grayed = isRequestGrayedInList(lifecycle);
@@ -70,14 +76,20 @@ function RequestCardComponent({ request }: RequestCardProps) {
                 <span className="text-gray-300">·</span>
                 <span>{TEACHING_MODE_LABELS[request.teaching_mode]}</span>
               </div>
+              {cyclePricing && scheduleLine && (
+                <p className={`mt-1 text-xs ${grayed ? "text-gray-400" : "text-gray-600"}`}>
+                  {scheduleLine}
+                  {request.expected_duration && (
+                    <span className="text-gray-400"> · 预计{request.expected_duration}</span>
+                  )}
+                </p>
+              )}
             </div>
-            <span
-              className={`shrink-0 text-base font-bold sm:text-lg ${
-                grayed ? "text-gray-400" : "text-[#00BE6E]"
-              }`}
-            >
-              {budget}
-            </span>
+            <RequestPricingDisplay
+              request={request}
+              showTutorIncome={showTutorIncome}
+              compact
+            />
           </div>
 
           <p
@@ -87,6 +99,12 @@ function RequestCardComponent({ request }: RequestCardProps) {
           >
             {request.description}
           </p>
+
+          {cyclePricing && !showTutorIncome && (
+            <p className="mt-1.5 text-[11px] text-gray-400">
+              含平台服务保障费 ¥{Math.round(Number(request.platform_service_fee ?? 0))}
+            </p>
+          )}
 
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-400">
             <span className="inline-flex items-center gap-0.5">

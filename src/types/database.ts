@@ -73,6 +73,15 @@ export interface ParentRequest {
   teaching_mode: TeachingMode;
   budget_min: number | null;
   budget_max: number | null;
+  lesson_frequency?: number | null;
+  lesson_hours?: number | null;
+  expected_duration?: string | null;
+  duration_weeks?: number | null;
+  duration_type?: "short_term" | "long_term" | null;
+  hourly_rate?: number | null;
+  estimated_total_price?: number | null;
+  platform_service_fee?: number | null;
+  tutor_expected_income?: number | null;
   schedule: string | null;
   description: string;
   status: ContentStatus;

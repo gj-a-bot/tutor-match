@@ -48,7 +48,7 @@ export async function GET() {
         ? db
             .from("parent_requests")
             .select(
-              "id,subject,grade,region,budget_min,budget_max,schedule,teaching_mode,lifecycle_status,assigned_tutor_user_id,admin_withdrawn_at"
+              "id,subject,grade,region,budget_min,budget_max,lesson_frequency,lesson_hours,expected_duration,estimated_total_price,platform_service_fee,tutor_expected_income,schedule,teaching_mode,lifecycle_status,assigned_tutor_user_id,admin_withdrawn_at"
             )
             .in("id", requestIds)
         : Promise.resolve({ data: [] }),

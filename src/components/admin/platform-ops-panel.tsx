@@ -36,6 +36,12 @@ interface RequestSnippet {
   region: string;
   budget_min: number | null;
   budget_max: number | null;
+  estimated_total_price?: number | null;
+  platform_service_fee?: number | null;
+  tutor_expected_income?: number | null;
+  lesson_frequency?: number | null;
+  lesson_hours?: number | null;
+  expected_duration?: string | null;
   schedule: string | null;
   teaching_mode: string;
   lifecycle_status?: string | null;
@@ -89,6 +95,7 @@ interface OrderRow {
 function defaultAmount(c: ConversationRow): string {
   if (c.match_amount != null) return String(c.match_amount);
   const req = c.related_request;
+  if (req?.estimated_total_price != null) return String(req.estimated_total_price);
   if (req?.budget_max != null) return String(req.budget_max);
   if (req?.budget_min != null) return String(req.budget_min);
   if (c.tutor_profile?.hourly_rate != null) return String(c.tutor_profile.hourly_rate);
@@ -393,11 +400,18 @@ export function PlatformOpsPanel() {
                             撤单下架
                           </Button>
                         )}
-                        {(req.budget_min != null || req.budget_max != null) && (
+                        {req.estimated_total_price != null ? (
+                          <p className="text-xs text-gray-500">
+                            预计总费用 ¥{req.estimated_total_price}
+                            {req.tutor_expected_income != null &&
+                              ` · 大学生到手 ¥${req.tutor_expected_income}`}
+                            {req.expected_duration && ` · ${req.expected_duration}`}
+                          </p>
+                        ) : (req.budget_min != null || req.budget_max != null) ? (
                           <p className="text-xs text-gray-500">
                             预算 ¥{req.budget_min ?? "?"}-{req.budget_max ?? "?"}/时
                           </p>
-                        )}
+                        ) : null}
                       </Box>
                     )}
                   </Box>

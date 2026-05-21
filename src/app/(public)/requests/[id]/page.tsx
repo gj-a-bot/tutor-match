@@ -22,6 +22,8 @@ import { RequestLifecycleBanner } from "@/components/request/request-lifecycle-b
 
 import { RequestLifecycleBadge } from "@/components/request/request-lifecycle-badge";
 
+import { RequestPricingDisplay } from "@/components/request/request-pricing-display";
+
 import { RelatedOpenRequests } from "@/components/request/related-open-requests";
 
 import { MobileBackLink } from "@/components/layout/mobile-top-bar";
@@ -73,6 +75,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
   } = await supabase.auth.getUser();
 
   let isAdmin = false;
+  let isTutor = false;
   if (user) {
     const { data: viewer } = await supabase
       .from("profiles")
@@ -80,6 +83,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
       .eq("id", user.id)
       .maybeSingle();
     isAdmin = viewer?.role === "admin";
+    isTutor = viewer?.role === "tutor";
   }
 
   const isOwner = user?.id === request.user_id;
@@ -96,20 +100,6 @@ export default async function RequestDetailPage({ params }: PageProps) {
     .update({ view_count: (request.view_count || 0) + 1 })
 
     .eq("id", id);
-
-
-
-  const budget =
-
-    request.budget_min && request.budget_max
-
-      ? `¥${request.budget_min} - ${request.budget_max} / 时`
-
-      : request.budget_max
-
-        ? `¥${request.budget_max} / 时以内`
-
-        : "面议";
 
 
 
@@ -212,11 +202,11 @@ export default async function RequestDetailPage({ params }: PageProps) {
 
           </Box>
 
-          <p className="text-xl font-bold text-[#00BE6E] sm:text-2xl shrink-0">{budget}</p>
-
         </Box>
 
-
+        <Box className="mt-6">
+          <RequestPricingDisplay request={request} showTutorIncome={isTutor && !isOwner} />
+        </Box>
 
         {request.schedule && (
 

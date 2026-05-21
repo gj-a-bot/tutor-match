@@ -10,12 +10,14 @@ interface RequestsBrowseListProps {
   initialRequests: ParentRequest[];
   initialPage: number;
   hasMore: boolean;
+  showTutorIncome?: boolean;
 }
 
 function RequestsBrowseListInner({
   initialRequests,
   initialPage,
   hasMore,
+  showTutorIncome = false,
 }: RequestsBrowseListProps) {
   const searchParams = useSearchParams();
   const listKey = searchParams.toString();
@@ -30,7 +32,9 @@ function RequestsBrowseListInner({
       keyExtractor={(r) => r.id}
       layout="single"
       emptyText="暂无符合条件的需求"
-      renderItem={(req) => <RequestCard request={req} />}
+      renderItem={(req) => (
+        <RequestCard request={req} showTutorIncome={showTutorIncome} />
+      )}
     />
   );
 }

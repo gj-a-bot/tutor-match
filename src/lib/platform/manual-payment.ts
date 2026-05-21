@@ -258,7 +258,41 @@ export async function confirmPaymentAndCreateOrder(
         return { orderId: null, error: "未指定学习伙伴，无法创建订单" };
       }
 
-      const amount = Number(conv.match_amount || 0);
+      let amount = Number(conv.match_amount || 0);
+      let orderSnapshot: {
+        lessonFrequency?: number;
+        lessonHours?: number;
+        durationWeeks?: number;
+        expectedDuration?: string;
+        hourlyRate?: number;
+        lessonCount?: number;
+      } = { lessonCount: conv.match_lesson_count ?? 1 };
+
+      if (conv.related_request_id) {
+        const { data: req } = await supabase
+          .from("parent_requests")
+          .select(
+            "estimated_total_price,lesson_frequency,lesson_hours,duration_weeks,expected_duration,hourly_rate"
+          )
+          .eq("id", conv.related_request_id)
+          .maybeSingle();
+
+        if (req?.estimated_total_price != null && Number(req.estimated_total_price) > 0) {
+          if (amount <= 0) amount = Number(req.estimated_total_price);
+          orderSnapshot = {
+            lessonFrequency: req.lesson_frequency ?? undefined,
+            lessonHours: req.lesson_hours != null ? Number(req.lesson_hours) : undefined,
+            durationWeeks: req.duration_weeks ?? undefined,
+            expectedDuration: req.expected_duration ?? undefined,
+            hourlyRate: req.hourly_rate ?? undefined,
+            lessonCount:
+              (req.lesson_frequency ?? 1) * (req.duration_weeks ?? 1) ||
+              conv.match_lesson_count ||
+              1,
+          };
+        }
+      }
+
       if (amount <= 0) {
         return { orderId: null, error: "金额无效" };
       }
@@ -267,7 +301,12 @@ export async function confirmPaymentAndCreateOrder(
         parentId: conv.user_id,
         tutorId,
         amount,
-        lessonCount: conv.match_lesson_count ?? 1,
+        lessonCount: orderSnapshot.lessonCount,
+        lessonFrequency: orderSnapshot.lessonFrequency,
+        lessonHours: orderSnapshot.lessonHours,
+        durationWeeks: orderSnapshot.durationWeeks,
+        expectedDuration: orderSnapshot.expectedDuration,
+        hourlyRate: orderSnapshot.hourlyRate,
         requestId: conv.related_request_id ?? undefined,
         applicationId: conv.related_application_id ?? undefined,
         supportConversationId: conv.id,
