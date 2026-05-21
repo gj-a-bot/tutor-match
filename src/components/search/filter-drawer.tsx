@@ -27,7 +27,11 @@ function FilterDrawerInner({ mode }: { mode: FilterMode }) {
               筛选
             </Button>
           </DialogTrigger>
-          <DialogContent sheet className="overflow-y-auto">
+          <DialogContent
+            sheet
+            className="overflow-y-auto"
+            onCloseAutoFocus={(e) => e.preventDefault()}
+          >
             <DialogHeader>
               <DialogTitle>筛选条件</DialogTitle>
             </DialogHeader>

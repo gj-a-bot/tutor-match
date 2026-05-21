@@ -1,7 +1,7 @@
 "use client";
 
-import { memo, useCallback } from "react";
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { memo } from "react";
+import { useSearchParams } from "next/navigation";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { REGIONS, GRADES, TAGS } from "@/lib/constants";
 import { SubjectSelectOptions } from "@/components/search/subject-select-options";
+import { useFilterSearch } from "@/hooks/use-filter-search";
 import type { FilterMode } from "@/components/search/filter-types";
 
 interface FilterFormProps {
@@ -21,35 +22,12 @@ interface FilterFormProps {
   onApplied?: () => void;
 }
 
+/** 避免 Select 嵌套在 Dialog 内时与焦点陷阱冲突，导致选项需点两次 */
+const FILTER_SELECT_PROPS = { modal: false as const };
+
 function FilterFormComponent({ mode, onApplied }: FilterFormProps) {
-  const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
-
-  const update = useCallback(
-    (key: string, value: string) => {
-      const params = new URLSearchParams(searchParams.toString());
-      if (value && value !== "all") {
-        params.set(key, value);
-      } else {
-        params.delete(key);
-      }
-      params.delete("page");
-      router.push(`${pathname}?${params.toString()}`);
-      onApplied?.();
-    },
-    [router, pathname, searchParams, onApplied]
-  );
-
-  const reset = useCallback(() => {
-    router.push(pathname);
-    onApplied?.();
-  }, [router, pathname, onApplied]);
-
-  const current = useCallback(
-    (key: string) => searchParams.get(key) || "all",
-    [searchParams]
-  );
+  const { values, update, updateParam, reset, regionKey } = useFilterSearch(mode, onApplied);
 
   return (
     <div className="space-y-4">
@@ -62,11 +40,15 @@ function FilterFormComponent({ mode, onApplied }: FilterFormProps) {
 
       <div className="space-y-2">
         <Label>科目 / 方向</Label>
-        <Select value={current("subject")} onValueChange={(v) => update("subject", v)}>
+        <Select
+          {...FILTER_SELECT_PROPS}
+          value={values.subject}
+          onValueChange={(v) => update("subject", v)}
+        >
           <SelectTrigger className="min-h-[44px] sm:min-h-10">
             <SelectValue placeholder="全部方向" />
           </SelectTrigger>
-          <SelectContent className="max-h-72">
+          <SelectContent className="z-[200] max-h-72">
             <SubjectSelectOptions includeAll />
           </SelectContent>
         </Select>
@@ -75,11 +57,15 @@ function FilterFormComponent({ mode, onApplied }: FilterFormProps) {
       {mode === "requests" && (
         <div className="space-y-2">
           <Label>年级</Label>
-          <Select value={current("grade")} onValueChange={(v) => update("grade", v)}>
+          <Select
+            {...FILTER_SELECT_PROPS}
+            value={values.grade}
+            onValueChange={(v) => update("grade", v)}
+          >
             <SelectTrigger className="min-h-[44px] sm:min-h-10">
               <SelectValue placeholder="全部年级" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="z-[200]">
               <SelectItem value="all">全部年级</SelectItem>
               {GRADES.map((g) => (
                 <SelectItem key={g} value={g}>
@@ -94,13 +80,14 @@ function FilterFormComponent({ mode, onApplied }: FilterFormProps) {
       <div className="space-y-2">
         <Label>{mode === "tutors" ? "地区" : "区域"}</Label>
         <Select
-          value={current(mode === "tutors" ? "city" : "region")}
-          onValueChange={(v) => update(mode === "tutors" ? "city" : "region", v)}
+          {...FILTER_SELECT_PROPS}
+          value={values[regionKey]}
+          onValueChange={(v) => update(regionKey, v)}
         >
           <SelectTrigger className="min-h-[44px] sm:min-h-10">
             <SelectValue placeholder="全部地区" />
           </SelectTrigger>
-          <SelectContent className="max-h-72">
+          <SelectContent className="z-[200] max-h-72">
             <SelectItem value="all">全部地区</SelectItem>
             {REGIONS.map((c) => (
               <SelectItem key={c} value={c}>
@@ -113,11 +100,15 @@ function FilterFormComponent({ mode, onApplied }: FilterFormProps) {
 
       <div className="space-y-2">
         <Label>授课方式</Label>
-        <Select value={current("mode")} onValueChange={(v) => update("mode", v)}>
+        <Select
+          {...FILTER_SELECT_PROPS}
+          value={values.mode}
+          onValueChange={(v) => update("mode", v)}
+        >
           <SelectTrigger className="min-h-[44px] sm:min-h-10">
             <SelectValue placeholder="全部" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="z-[200]">
             <SelectItem value="all">全部</SelectItem>
             <SelectItem value="online">线上</SelectItem>
             <SelectItem value="offline">线下</SelectItem>
@@ -136,7 +127,7 @@ function FilterFormComponent({ mode, onApplied }: FilterFormProps) {
                 placeholder="0"
                 className="min-h-[44px] sm:min-h-10"
                 defaultValue={searchParams.get("minRate") || ""}
-                onBlur={(e) => update("minRate", e.target.value)}
+                onBlur={(e) => updateParam("minRate", e.target.value)}
               />
             </div>
             <div className="space-y-2">
@@ -146,17 +137,21 @@ function FilterFormComponent({ mode, onApplied }: FilterFormProps) {
                 placeholder="500"
                 className="min-h-[44px] sm:min-h-10"
                 defaultValue={searchParams.get("maxRate") || ""}
-                onBlur={(e) => update("maxRate", e.target.value)}
+                onBlur={(e) => updateParam("maxRate", e.target.value)}
               />
             </div>
           </div>
           <div className="space-y-2">
             <Label>标签</Label>
-            <Select value={current("tag")} onValueChange={(v) => update("tag", v)}>
+            <Select
+              {...FILTER_SELECT_PROPS}
+              value={values.tag}
+              onValueChange={(v) => update("tag", v)}
+            >
               <SelectTrigger className="min-h-[44px] sm:min-h-10">
                 <SelectValue placeholder="全部标签" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="z-[200]">
                 <SelectItem value="all">全部标签</SelectItem>
                 {TAGS.map((t) => (
                   <SelectItem key={t} value={t}>
