@@ -21,7 +21,7 @@ function buildNavItems(profile: Profile | null | undefined) {
   if (profile?.role === "tutor") {
     items.push({ href: "/tutor/edit", label: "我的简历" });
   } else if (profile?.role === "admin" || isVipParent(profile)) {
-    items.push({ href: "/tutors", label: "找学长" });
+    items.push({ href: "/parent", label: "找学长" });
   }
 
   items.push(
