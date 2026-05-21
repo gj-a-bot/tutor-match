@@ -24,6 +24,8 @@ import { RequestLifecycleBadge } from "@/components/request/request-lifecycle-ba
 
 import { RequestPricingDisplay } from "@/components/request/request-pricing-display";
 
+import { RequestViewTracker } from "@/components/request/request-view-tracker";
+
 import { RelatedOpenRequests } from "@/components/request/related-open-requests";
 
 import { MobileBackLink } from "@/components/layout/mobile-top-bar";
@@ -119,6 +121,8 @@ export default async function RequestDetailPage({ params }: PageProps) {
   return (
 
     <Box className="page-container max-w-3xl">
+
+      <RequestViewTracker requestId={id} />
 
       <MobileBackLink href="/requests" label="返回需求" />
 

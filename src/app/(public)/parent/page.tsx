@@ -10,6 +10,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { Button } from "@/components/ui/button";
 import { PAGE_SIZE } from "@/lib/constants/pagination";
 import { SearchBarSkeleton } from "@/components/ui/skeleton";
+import { redirect } from "next/navigation";
 import { checkTutorsBrowseAccess } from "@/lib/platform/tutors-access";
 import { isVipParent } from "@/lib/platform/membership";
 import { VipTutorsBlocked } from "@/components/platform/vip-tutors-blocked";
@@ -28,6 +29,9 @@ export default async function ParentHubPage({ searchParams: params }: PageProps)
 
   const access = await checkTutorsBrowseAccess(supabase);
   if (!access.allowed) {
+    if (access.reason === "not_vip") {
+      redirect("/my-interested-tutors");
+    }
     return <VipTutorsBlocked reason={access.reason} parentHub />;
   }
 

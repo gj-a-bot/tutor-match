@@ -24,7 +24,7 @@ async function fetchHomeData(): Promise<{
       supabase
         .from("parent_requests")
         .select(
-          "id,user_id,subject,grade,region,teaching_mode,budget_min,budget_max,lesson_frequency,lesson_hours,expected_duration,duration_weeks,hourly_rate,estimated_total_price,platform_service_fee,tutor_expected_income,description,status,lifecycle_status,applicant_count,view_count,created_at"
+          "id,user_id,subject,grade,region,teaching_mode,budget_min,budget_max,lesson_frequency_text,expected_duration_text,detailed_address,hourly_rate,estimated_total_price,platform_service_fee,tutor_expected_income,description,status,lifecycle_status,applicant_count,view_count,created_at"
         )
         .eq("status", "approved")
         .eq("lifecycle_status", "open")

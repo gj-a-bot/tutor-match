@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SearchBar } from "@/components/search/search-bar";
 import { FilterPanel } from "@/components/search/filter-panel";
@@ -33,6 +34,9 @@ export default async function RequestsPage({ searchParams: params }: PageProps) 
       .select("role")
       .eq("id", user.id)
       .maybeSingle();
+    if (viewer?.role === "parent") {
+      redirect("/my-interested-tutors");
+    }
     showTutorIncome = viewer?.role === "tutor";
   }
 

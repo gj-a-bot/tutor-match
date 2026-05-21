@@ -1,6 +1,7 @@
 import {
   calcRequestPricing,
   formatCurrency,
+  formatExpectedDuration,
   formatLessonSchedule,
   hasCyclePricing,
   PLATFORM_FEE_RATE,
@@ -59,10 +60,13 @@ export function RequestPricingDisplay({
     tutorIncome = calc.tutorExpectedIncome;
   }
 
-  const scheduleLine = formatLessonSchedule(request.lesson_frequency, Number(request.lesson_hours));
-  const durationLine = request.expected_duration
-    ? `预计持续：${request.expected_duration}`
-    : null;
+  const scheduleLine = formatLessonSchedule(
+    request.lesson_frequency,
+    Number(request.lesson_hours),
+    request.lesson_frequency_text
+  );
+  const durationText = formatExpectedDuration(request);
+  const durationLine = durationText ? `预计持续：${durationText}` : null;
 
   if (compact) {
     return (
@@ -81,6 +85,9 @@ export function RequestPricingDisplay({
         <p className="text-sm font-medium text-boss-dark">{scheduleLine}</p>
       )}
       {durationLine && <p className="text-sm text-gray-600">{durationLine}</p>}
+      {request.detailed_address && (
+        <p className="text-sm text-gray-600">地点：{request.detailed_address}</p>
+      )}
       {request.hourly_rate != null && request.hourly_rate > 0 && (
         <p className="text-xs text-gray-500">时薪 {formatCurrency(request.hourly_rate)}</p>
       )}

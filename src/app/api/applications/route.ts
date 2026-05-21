@@ -9,6 +9,7 @@ import {
   getTutorApplyBlockMessage,
 } from "@/lib/tutor/resume";
 import { isRequestOpenForApplications } from "@/lib/platform/request-lifecycle";
+import { recordRequestView } from "@/lib/platform/request-views";
 import { canTutorAcceptMoreOrders } from "@/lib/platform/tutor-status";
 
 export async function POST(request: Request) {
@@ -110,6 +111,8 @@ export async function POST(request: Request) {
     if (result.error) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }
+
+    await recordRequestView(supabase, requestId, user.id, { applied: true });
 
     return NextResponse.json({ id: result.id });
   } catch (err) {

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useUser } from "@/hooks/use-user";
 import { ApplyButton } from "@/components/platform/apply-button";
+import { RequestInterestButton } from "@/components/request/request-interest-button";
 import { ContactSupportButton } from "@/components/platform/contact-support-button";
 import {
   TutorResumeGate,
@@ -58,8 +59,9 @@ export function RequestDetailActions({
             return <TutorResumeRequiredPrompt tutorProfile={tutorProfile} />;
           }
           return (
-            <div className="space-y-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <ApplyButton requestId={requestId} tutorProfileId={tutorProfile.id} />
+              <RequestInterestButton requestId={requestId} />
             </div>
           );
         }}

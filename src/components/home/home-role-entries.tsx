@@ -103,14 +103,15 @@ export function HomeRoleEntries() {
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
             <HomeEntryCard
               icon={Search}
-              title="找学长学姐"
-              description="浏览已认证大学生，VIP 可主动联系撮合"
-              href={canFindTutors ? "/parent" : undefined}
-              disabled={!canFindTutors}
-              locked={!canFindTutors}
-              highlight={canFindTutors}
-              badge={isVip ? "VIP" : "会员"}
-              onDisabledClick={openVipDialog}
+              title={canFindTutors ? "找学长学姐" : "辅导"}
+              description={
+                canFindTutors
+                  ? "浏览全平台大学生，VIP 可主动联系撮合"
+                  : "查看对您需求感兴趣的大学生"
+              }
+              href={canFindTutors ? "/tutors" : "/my-interested-tutors"}
+              highlight
+              badge={isVip ? "VIP" : undefined}
             />
             <HomeEntryCard
               icon={FilePlus}

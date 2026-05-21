@@ -75,6 +75,9 @@ export interface ParentRequest {
   budget_max: number | null;
   lesson_frequency?: number | null;
   lesson_hours?: number | null;
+  lesson_frequency_text?: string | null;
+  expected_duration_text?: string | null;
+  detailed_address?: string | null;
   expected_duration?: string | null;
   duration_weeks?: number | null;
   duration_type?: "short_term" | "long_term" | null;

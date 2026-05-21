@@ -97,7 +97,7 @@ export function ProfileHub() {
         icon: FileText,
       },
       {
-        href: "/requests",
+        href: "/my-requests",
         label: "我的需求",
         desc: "查看已发布的需求",
         icon: ClipboardList,
@@ -110,14 +110,13 @@ export function ProfileHub() {
         highlight: !isVip,
       }
     );
-    if (isVip) {
-      serviceItems.push({
-        href: "/tutors",
-        label: "找学长学姐",
-        desc: "主动搜索学习伙伴",
-        icon: Search,
-      });
-    }
+    serviceItems.push({
+      href: isVip ? "/tutors" : "/my-interested-tutors",
+      label: "辅导",
+      desc: isVip ? "浏览全平台大学生" : "查看对您感兴趣的人",
+      icon: Search,
+      highlight: !isVip,
+    });
   }
 
   if (profile.role === "tutor") {

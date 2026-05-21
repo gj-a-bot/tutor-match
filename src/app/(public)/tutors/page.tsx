@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SearchBar } from "@/components/search/search-bar";
 import { FilterPanel } from "@/components/search/filter-panel";
@@ -24,6 +25,9 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
 
   const access = await checkTutorsBrowseAccess(supabase);
   if (!access.allowed) {
+    if (access.reason === "not_vip") {
+      redirect("/my-interested-tutors");
+    }
     return <VipTutorsBlocked reason={access.reason} />;
   }
 
@@ -92,8 +96,8 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
   return (
     <div className="page-container">
       <div className="mb-4">
-        <h1 className="text-xl font-bold text-boss-dark sm:text-2xl">找学长学姐</h1>
-        <p className="mt-1 text-sm text-gray-500">功课答疑、技能兴趣，按需筛选</p>
+        <h1 className="text-xl font-bold text-boss-dark sm:text-2xl">辅导</h1>
+        <p className="mt-1 text-sm text-gray-500">学长学姐 · VIP 可浏览全平台大学生</p>
       </div>
 
       <div className="lg:grid lg:grid-cols-[240px_1fr] lg:gap-8">

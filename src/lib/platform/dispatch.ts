@@ -4,6 +4,7 @@ import {
   canContactForRequest,
   isRequestOpenForApplications,
 } from "@/lib/platform/request-lifecycle";
+import { recordRequestRecommended } from "@/lib/platform/request-views";
 import { adjustTutorActiveOrders, canTutorAcceptMoreOrders } from "@/lib/platform/tutor-status";
 
 export interface DispatchTutorInput {
@@ -111,6 +112,8 @@ export async function dispatchTutorToRequest(
           .eq("tutor_id", input.tutorUserId)
           .in("status", ["pending", "reviewing"]);
       }
+
+      await recordRequestRecommended(supabase, input.requestId, input.tutorUserId);
 
       const activeRes = await adjustTutorActiveOrders(supabase, input.tutorUserId, 1);
       if (!activeRes.ok) {

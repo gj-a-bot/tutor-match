@@ -7,6 +7,7 @@ import { RequestCard } from "@/components/request/request-card";
 import { SearchBar } from "@/components/search/search-bar";
 import { SearchBarSkeleton } from "@/components/ui/skeleton";
 import { HomeRoleEntries } from "@/components/home/home-role-entries";
+import { MobileHomeBrief } from "@/components/home/mobile-home-brief";
 
 export const revalidate = 60;
 
@@ -15,7 +16,7 @@ export default async function HomePage() {
 
   return (
     <div className="overflow-x-hidden">
-      <div className="bg-gradient-to-b from-[#E8FFF3] to-white py-8 sm:py-16 lg:py-24">
+      <div className="bg-gradient-to-b from-[#E8FFF3] to-white py-6 sm:py-16 lg:py-24">
         <div className="page-container !py-0">
           <div className="max-w-2xl">
             <h1 className="text-2xl font-bold tracking-tight text-boss-dark sm:text-4xl lg:text-5xl">
@@ -25,7 +26,7 @@ export default async function HomePage() {
             <p className="mt-3 text-sm text-gray-600 sm:mt-4 sm:text-lg">
               功课答疑、技能分享、习惯陪伴——平台客服撮合，安全有保障。
             </p>
-            <p className="text-sm md:text-base font-semibold text-[#00BE6E] mt-3">
+            <p className="text-sm md:text-base font-semibold text-[#00BE6E] mt-3 hidden sm:block">
               💡 优学承诺：只要找家教，每位家长均可免费试听一节课。
             </p>
           </div>
@@ -34,13 +35,18 @@ export default async function HomePage() {
               <SearchBar />
             </Suspense>
           </div>
-          <Suspense fallback={<div className="mt-4 h-40 animate-pulse rounded-2xl bg-white/60 sm:mt-6" />}>
-            <HomeRoleEntries />
+          <Suspense fallback={<div className="mt-4 h-12 animate-pulse rounded-xl bg-white/60 md:hidden" />}>
+            <MobileHomeBrief />
           </Suspense>
+          <div className="hidden md:block">
+            <Suspense fallback={<div className="mt-6 h-40 animate-pulse rounded-2xl bg-white/60" />}>
+              <HomeRoleEntries />
+            </Suspense>
+          </div>
         </div>
       </div>
 
-      <div className="page-container">
+      <div className="page-container hidden md:block">
         <div className="grid gap-3 sm:gap-6 md:grid-cols-3">
           {[
             { icon: Shield, title: "联系方式脱敏", desc: "聊天自动屏蔽手机号、微信，需审核解锁" },
@@ -58,7 +64,7 @@ export default async function HomePage() {
         </div>
       </div>
 
-      <div className="bg-boss-light py-8 sm:py-12">
+      <div className="bg-boss-light py-8 sm:py-12 hidden md:block">
         <div className="page-container !py-0">
           <div className="mb-4 flex items-center justify-between sm:mb-8">
             <h2 className="text-lg font-bold text-boss-dark sm:text-2xl">推荐学长学姐</h2>
@@ -82,7 +88,7 @@ export default async function HomePage() {
         </div>
       </div>
 
-      <div className="page-container">
+      <div className="page-container hidden md:block">
         <div className="mb-4 flex items-center justify-between sm:mb-8">
           <h2 className="text-lg font-bold text-boss-dark sm:text-2xl">最新需求</h2>
           <Link

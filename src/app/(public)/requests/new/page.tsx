@@ -20,13 +20,8 @@ import { SubjectSelectOptions } from "@/components/search/subject-select-options
 import type { TeachingMode } from "@/types/database";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { Box } from "@/components/ui/box";
-import {
-  calcRequestPricing,
-  EXPECTED_DURATION_OPTIONS,
-  LESSON_FREQUENCY_OPTIONS,
-  LESSON_HOURS_OPTIONS,
-  PLATFORM_FEE_RATE,
-} from "@/lib/platform/request-pricing";
+import { PLATFORM_FEE_RATE } from "@/lib/platform/request-pricing";
+import { isVipParent } from "@/lib/platform/membership";
 
 export default function NewRequestPage() {
   const router = useRouter();
@@ -41,46 +36,45 @@ export default function NewRequestPage() {
     region: "",
     teaching_mode: "both" as TeachingMode,
     hourly_rate: "",
-    lesson_frequency: "2",
-    lesson_hours: "2",
-    duration_weeks: "8",
+    lesson_frequency_text: "",
+    expected_duration_text: "",
+    detailed_address: "",
+    estimated_total: "",
     schedule: "",
     description: "",
   });
 
-  const durationOption = EXPECTED_DURATION_OPTIONS.find(
-    (o) => String(o.weeks) === form.duration_weeks
-  );
-
-  const pricing = useMemo(() => {
-    const hourlyRate = parseInt(form.hourly_rate, 10);
-    const lessonHours = parseFloat(form.lesson_hours);
-    const lessonFrequency = parseInt(form.lesson_frequency, 10);
-    const durationWeeks = parseInt(form.duration_weeks, 10);
-    if (
-      !hourlyRate ||
-      hourlyRate <= 0 ||
-      !lessonHours ||
-      !lessonFrequency ||
-      !durationWeeks
-    ) {
-      return null;
-    }
-    return calcRequestPricing({
-      hourlyRate,
-      lessonHours,
-      lessonFrequency,
-      durationWeeks,
-    });
-  }, [form.hourly_rate, form.lesson_hours, form.lesson_frequency, form.duration_weeks]);
+  const feePreview = useMemo(() => {
+    const total = parseInt(form.estimated_total, 10);
+    if (!total || total <= 0) return null;
+    const platformServiceFee = Math.round(total * PLATFORM_FEE_RATE);
+    return {
+      estimatedTotalPrice: total,
+      platformServiceFee,
+      tutorExpectedIncome: total - platformServiceFee,
+    };
+  }, [form.estimated_total]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !pricing || !durationOption) return;
+    if (!user) return;
     setSaving(true);
     setError("");
 
     const hourlyRate = parseInt(form.hourly_rate, 10);
+    const estimatedTotal = form.estimated_total
+      ? parseInt(form.estimated_total, 10)
+      : null;
+
+    const split =
+      estimatedTotal && estimatedTotal > 0
+        ? {
+            estimatedTotalPrice: estimatedTotal,
+            platformServiceFee: Math.round(estimatedTotal * PLATFORM_FEE_RATE),
+            tutorExpectedIncome:
+              estimatedTotal - Math.round(estimatedTotal * PLATFORM_FEE_RATE),
+          }
+        : null;
 
     const { error: insertError } = await supabase.from("parent_requests").insert({
       user_id: user.id,
@@ -91,14 +85,12 @@ export default function NewRequestPage() {
       budget_min: hourlyRate,
       budget_max: hourlyRate,
       hourly_rate: hourlyRate,
-      lesson_frequency: parseInt(form.lesson_frequency, 10),
-      lesson_hours: parseFloat(form.lesson_hours),
-      expected_duration: durationOption.label,
-      duration_weeks: durationOption.weeks,
-      duration_type: durationOption.durationType,
-      estimated_total_price: pricing.estimatedTotalPrice,
-      platform_service_fee: pricing.platformServiceFee,
-      tutor_expected_income: pricing.tutorExpectedIncome,
+      lesson_frequency_text: form.lesson_frequency_text.trim(),
+      expected_duration_text: form.expected_duration_text.trim(),
+      detailed_address: form.detailed_address.trim(),
+      estimated_total_price: split?.estimatedTotalPrice ?? null,
+      platform_service_fee: split?.platformServiceFee ?? null,
+      tutor_expected_income: split?.tutorExpectedIncome ?? null,
       schedule: form.schedule || null,
       description: form.description,
       status: "pending",
@@ -109,7 +101,7 @@ export default function NewRequestPage() {
       setError(insertError.message);
       return;
     }
-    router.push("/requests");
+    router.push(isVipParent(profile ?? null) ? "/requests" : "/my-interested-tutors");
     router.refresh();
   };
 
@@ -185,7 +177,7 @@ export default function NewRequestPage() {
         </Box>
 
         <Box className="rounded-lg border border-gray-100 bg-gray-50/80 p-4 space-y-4">
-          <h2 className="text-sm font-semibold text-boss-dark">学习周期与预算</h2>
+          <h2 className="text-sm font-semibold text-boss-dark">学习周期与地点</h2>
           <Box className="space-y-2">
             <Label>时薪 (元/时) *</Label>
             <Input
@@ -197,81 +189,53 @@ export default function NewRequestPage() {
               placeholder="例如：60"
             />
           </Box>
-          <Box className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Box className="space-y-2">
-              <Label>上课频率 *</Label>
-              <Select
-                value={form.lesson_frequency}
-                onValueChange={(v) => setForm({ ...form, lesson_frequency: v })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {LESSON_FREQUENCY_OPTIONS.map((o) => (
-                    <SelectItem key={o.value} value={String(o.value)}>
-                      {o.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Box>
-            <Box className="space-y-2">
-              <Label>每次课时 *</Label>
-              <Select
-                value={form.lesson_hours}
-                onValueChange={(v) => setForm({ ...form, lesson_hours: v })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {LESSON_HOURS_OPTIONS.map((o) => (
-                    <SelectItem key={o.value} value={String(o.value)}>
-                      {o.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Box>
+          <Box className="space-y-2">
+            <Label>上课频率 *</Label>
+            <Input
+              required
+              value={form.lesson_frequency_text}
+              onChange={(e) => setForm({ ...form, lesson_frequency_text: e.target.value })}
+              placeholder="例如：每周一三五晚上、周末全天、考前集中辅导"
+            />
           </Box>
           <Box className="space-y-2">
             <Label>预计持续时间 *</Label>
-            <Select
-              value={form.duration_weeks}
-              onValueChange={(v) => setForm({ ...form, duration_weeks: v })}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {EXPECTED_DURATION_OPTIONS.map((o) => (
-                  <SelectItem key={o.weeks} value={String(o.weeks)}>
-                    {o.label}
-                    {o.durationType === "long_term" ? "（长期）" : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Input
+              required
+              value={form.expected_duration_text}
+              onChange={(e) => setForm({ ...form, expected_duration_text: e.target.value })}
+              placeholder="例如：持续到期末、一个暑假、长期"
+            />
           </Box>
-
-          {pricing && (
+          <Box className="space-y-2">
+            <Label>具体地点 *</Label>
+            <Input
+              required
+              value={form.detailed_address}
+              onChange={(e) => setForm({ ...form, detailed_address: e.target.value })}
+              placeholder="例如：杭州市西湖区xx小区、凯里学院附近、线上"
+            />
+          </Box>
+          <Box className="space-y-2">
+            <Label>预计总预算 (元，选填)</Label>
+            <Input
+              type="number"
+              min={1}
+              value={form.estimated_total}
+              onChange={(e) => setForm({ ...form, estimated_total: e.target.value })}
+              placeholder="可填写您的心理总价，便于大学生评估"
+            />
+          </Box>
+          {feePreview && (
             <Box className="rounded-lg border border-[#00BE6E]/25 bg-white p-3 space-y-1.5">
-              <p className="text-sm text-gray-600">
-                每周{form.lesson_frequency}次 · 每次{form.lesson_hours}小时 · 预计
-                {durationOption?.label}
-              </p>
               <p className="text-base font-bold text-boss-dark">
-                预计总费用：<span className="text-[#00BE6E]">¥{pricing.estimatedTotalPrice}</span>
+                预计总费用：<span className="text-[#00BE6E]">¥{feePreview.estimatedTotalPrice}</span>
               </p>
               <p className="text-sm text-gray-600">
-                平台服务保障费：¥{pricing.platformServiceFee}
+                平台服务保障费：¥{feePreview.platformServiceFee}
               </p>
               <p className="text-[11px] text-gray-400 leading-relaxed">
                 平台将抽取总费用的 {Math.round(PLATFORM_FEE_RATE * 100)}% 作为信息匹配、平台保障与客服撮合服务费
-              </p>
-              <p className="text-sm font-medium text-gray-700">
-                大学生预计到手：¥{pricing.tutorExpectedIncome}
               </p>
             </Box>
           )}
@@ -306,7 +270,9 @@ export default function NewRequestPage() {
             !form.region ||
             !form.description ||
             !form.hourly_rate ||
-            !pricing
+            !form.lesson_frequency_text.trim() ||
+            !form.expected_duration_text.trim() ||
+            !form.detailed_address.trim()
           }
         >
           {saving ? "提交中…" : "提交审核"}

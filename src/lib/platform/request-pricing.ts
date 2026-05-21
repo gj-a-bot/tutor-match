@@ -62,8 +62,10 @@ export function formatLessonFrequency(freq: number | null | undefined): string {
 
 export function formatLessonSchedule(
   frequency: number | null | undefined,
-  hours: number | null | undefined
+  hours: number | null | undefined,
+  frequencyText?: string | null
 ): string {
+  if (frequencyText?.trim()) return frequencyText.trim();
   if (!frequency && !hours) return "";
   const freqLabel = frequency ? formatLessonFrequency(frequency) : "";
   const hoursLabel = hours ? `每次${hours}小时` : "";
@@ -71,13 +73,24 @@ export function formatLessonSchedule(
   return freqLabel || hoursLabel;
 }
 
+export function formatExpectedDuration(request: {
+  expected_duration_text?: string | null;
+  expected_duration?: string | null;
+}): string {
+  return request.expected_duration_text?.trim() || request.expected_duration?.trim() || "";
+}
+
 export function hasCyclePricing(request: {
   estimated_total_price?: number | null;
   lesson_frequency?: number | null;
+  lesson_frequency_text?: string | null;
+  hourly_rate?: number | null;
 }): boolean {
   return (
     (request.estimated_total_price != null && request.estimated_total_price > 0) ||
-    (request.lesson_frequency != null && request.lesson_frequency > 0)
+    (request.lesson_frequency != null && request.lesson_frequency > 0) ||
+    Boolean(request.lesson_frequency_text?.trim()) ||
+    (request.hourly_rate != null && request.hourly_rate > 0)
   );
 }
 

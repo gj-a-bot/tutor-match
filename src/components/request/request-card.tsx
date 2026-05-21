@@ -7,6 +7,7 @@ import { RequestLifecycleBadge } from "@/components/request/request-lifecycle-ba
 import { RequestPricingDisplay } from "@/components/request/request-pricing-display";
 import { TEACHING_MODE_LABELS } from "@/lib/constants";
 import {
+  formatExpectedDuration,
   formatLessonSchedule,
   hasCyclePricing,
 } from "@/lib/platform/request-pricing";
@@ -29,8 +30,10 @@ function RequestCardComponent({ request, showTutorIncome = false }: RequestCardP
   const cyclePricing = hasCyclePricing(request);
   const scheduleLine = formatLessonSchedule(
     request.lesson_frequency,
-    Number(request.lesson_hours)
+    Number(request.lesson_hours),
+    request.lesson_frequency_text
   );
+  const durationLabel = formatExpectedDuration(request);
 
   const lifecycle = request.lifecycle_status ?? "open";
   const grayed = isRequestGrayedInList(lifecycle);
@@ -79,8 +82,11 @@ function RequestCardComponent({ request, showTutorIncome = false }: RequestCardP
               {cyclePricing && scheduleLine && (
                 <p className={`mt-1 text-xs ${grayed ? "text-gray-400" : "text-gray-600"}`}>
                   {scheduleLine}
-                  {request.expected_duration && (
-                    <span className="text-gray-400"> · 预计{request.expected_duration}</span>
+                  {durationLabel && (
+                    <span className="text-gray-400"> · {durationLabel}</span>
+                  )}
+                  {request.detailed_address && (
+                    <span className="text-gray-400"> · {request.detailed_address}</span>
                   )}
                 </p>
               )}
