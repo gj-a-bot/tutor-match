@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/clean-trace.mjs && next dev",
+    "dev:turbo": "node scripts/clean-trace.mjs && next dev --turbo",
     "dev:clean": "node scripts/clean-next.mjs && next dev",
+    "dev:clean:turbo": "node scripts/clean-next.mjs && next dev --turbo",
     "dev:kill": "powershell -Command \"Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force\"",
     "build": "next build",
     "start": "next start",

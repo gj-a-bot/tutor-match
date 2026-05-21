@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
-import { useUser } from "@/hooks/use-user";
+import { useUserContext } from "@/contexts/user-context";
 import { withTimeout } from "@/lib/async/with-timeout";
 import { fetchUnreadByChat } from "@/lib/chat/unread";
 import { bindRealtimeChannel } from "@/lib/supabase/realtime";
@@ -36,7 +36,7 @@ function mapsEqual(a: Map<string, number>, b: Map<string, number>) {
 
 export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { user, authLoading, supabase } = useUser();
+  const { user, authLoading, supabase } = useUserContext();
   const [totalUnread, setTotalUnread] = useState(0);
   const [unreadByChat, setUnreadByChat] = useState<Map<string, number>>(EMPTY_MAP);
   const fetchingRef = useRef(false);

@@ -7,10 +7,27 @@ const nextConfig = {
     ],
     formats: ["image/avif", "image/webp"],
   },
-  webpack(config, { dev }) {
-    // Windows 下 webpack 持久缓存易触发 Unable to snapshot resolve dependencies
-    if (dev && process.platform === "win32") {
-      config.cache = false;
+  experimental: {
+    optimizePackageImports: ["lucide-react", "date-fns"],
+  },
+  webpack(config, { dev, isServer }) {
+    if (dev) {
+      // Windows 下持久缓存易损坏导致 ChunkLoadError
+      if (process.platform === "win32") {
+        config.cache = false;
+      }
+      config.watchOptions = {
+        poll: 2000,
+        aggregateTimeout: 500,
+        ignored: ["**/node_modules/**", "**/.git/**"],
+      };
+      if (!isServer) {
+        config.optimization = {
+          ...config.optimization,
+          moduleIds: "named",
+          chunkIds: "named",
+        };
+      }
     }
     return config;
   },

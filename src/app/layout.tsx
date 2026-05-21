@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { SiteShell } from "@/components/layout/site-shell";
-import { AppProviders } from "@/components/providers/app-providers";
-import { LocalhostProtocolFix } from "@/components/dev/localhost-protocol-fix";
+import { ProviderShell } from "@/components/providers/provider-shell";
 
 export const metadata: Metadata = {
   title: "优学家教 - 大学生学习陪伴平台",
@@ -17,12 +15,18 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" suppressHydrationWarning>
+      <head>
+        {process.env.NODE_ENV === "development" && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `(function(){try{var h=location.hostname;if(location.protocol==='https:'&&(h==='localhost'||h==='127.0.0.1')){location.replace('http://'+location.host+location.pathname+location.search+location.hash);}}catch(e){}})();`,
+            }}
+          />
+        )}
+      </head>
       <body className="min-h-screen bg-background font-sans antialiased">
-        <LocalhostProtocolFix />
-        <AppProviders>
-          <SiteShell>{children}</SiteShell>
-        </AppProviders>
+        <ProviderShell>{children}</ProviderShell>
       </body>
     </html>
   );

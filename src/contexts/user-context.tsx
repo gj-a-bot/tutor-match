@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { fetchProfileOnce, invalidateProfileCache } from "@/lib/profile/fetch-profile";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { Profile } from "@/types/database";
@@ -31,7 +32,13 @@ interface UserContextValue {
 
 const UserContext = createContext<UserContextValue | null>(null);
 
+function isAuthRoute(pathname: string | null) {
+  return pathname?.startsWith("/auth/") ?? false;
+}
+
 export function UserProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const authRoute = isAuthRoute(pathname);
   const supabase = useMemo(() => getSupabaseBrowserClient(), []);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -119,6 +126,10 @@ export function UserProvider({ children }: { children: ReactNode }) {
     };
 
     const init = async () => {
+      if (authRoute) {
+        if (mounted) setAuthLoading(false);
+        return;
+      }
       try {
         const {
           data: { session },
@@ -138,6 +149,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
+      if (authRoute && event !== "SIGNED_IN" && event !== "SIGNED_OUT") return;
       if (event === "TOKEN_REFRESHED") return;
 
       const authUser = session?.user ?? null;
@@ -159,7 +171,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [supabase, loadProfile]);
+  }, [supabase, loadProfile, authRoute]);
 
   const value = useMemo(
     () => ({

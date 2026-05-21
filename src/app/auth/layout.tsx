@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** 登录/注册页：无额外壳层，避免与根 layout 重复 padding */
+/** 登录/注册：无 SiteShell，仅根 ProviderShell */
 export default function AuthLayout({ children }: { children: ReactNode }) {
-  return <>{children}</>;
+  return <main className="min-h-dvh overflow-x-hidden">{children}</main>;
 }

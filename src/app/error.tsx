@@ -13,6 +13,19 @@ export default function Error({
 }) {
   useEffect(() => {
     console.error(error);
+    const msg = error?.message ?? "";
+    const isChunk =
+      msg.includes("ChunkLoadError") ||
+      msg.includes("Loading chunk") ||
+      msg.includes("Failed to fetch dynamically imported module");
+    if (
+      isChunk &&
+      process.env.NODE_ENV === "development" &&
+      !sessionStorage.getItem("tutor-match-chunk-reload")
+    ) {
+      sessionStorage.setItem("tutor-match-chunk-reload", "1");
+      window.location.reload();
+    }
   }, [error]);
 
   return (
