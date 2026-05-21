@@ -30,7 +30,12 @@ export const ADMIN_QUICK_REPLIES = [
 
 export const ADMIN_QUICK_ACTIONS = [
   { id: "rules", label: "平台规则", content: "【平台规则】学习交流须在平台内进行，禁止私下交换联系方式；撮合与收款由平台客服审核。" },
-  { id: "payment", label: "收款说明", content: "【收款说明】请先与客服确认金额与课时，线下付款后由客服人工确认到账，再创建托管订单。" },
+  {
+    id: "payment",
+    label: "收款说明",
+    content:
+      "【收款说明】请先与客服确认金额与课时，添加企业微信客服付款，付款后点击「我已付款」等待核实。",
+  },
 ] as const;
 
 export function getQuickPhrasesForRole(role: UserRole | undefined) {

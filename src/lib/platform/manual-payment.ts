@@ -4,6 +4,7 @@ import type { TeachingMode } from "@/types/database";
 import { createEscrowOrder } from "@/lib/platform/orders";
 import { completeOrder } from "@/lib/platform/orders";
 import { getSupportAdminId } from "@/lib/chat/support";
+import { KEFU_WECHAT_CARD_URL } from "@/lib/constants/support-assets";
 import { safeQuery } from "@/lib/supabase/safe-query";
 
 export interface ConfirmMatchInput {
@@ -99,9 +100,8 @@ export async function requestOfflinePayment(
         "【平台收款通知】",
         `应付金额：¥${amount.toFixed(2)}`,
         qr.instructions,
-        qr.wechatUrl ? `微信收款码：${qr.wechatUrl}` : "（微信收款码待管理员配置）",
-        qr.alipayUrl ? `支付宝收款码：${qr.alipayUrl}` : "（支付宝收款码待管理员配置）",
-        "付款后请在会话中回复「我已付款」，等待客服人工确认到账。",
+        "请长按识别下方企业微信名片，添加平台客服完成付款。",
+        "付款后请在会话中点击「我已付款」，等待客服人工确认到账。",
       ];
 
       const { error: msgError } = await supabase.from("messages").insert({
@@ -109,9 +109,25 @@ export async function requestOfflinePayment(
         sender_id: adminId,
         content: lines.join("\n"),
         content_masked: lines.join("\n"),
+        message_type: "system",
       });
 
       if (msgError) return { ok: false, error: msgError.message };
+
+      const { error: cardError } = await supabase.from("messages").insert({
+        chat_id: conv.chat_id,
+        sender_id: adminId,
+        content: "【企业微信客服名片】请添加客服微信",
+        content_masked: "【企业微信客服名片】请添加客服微信",
+        message_type: "image",
+        metadata: {
+          type: "kefu_wechat_card",
+          imageUrl: KEFU_WECHAT_CARD_URL,
+          alt: "优学平台企业微信客服",
+        },
+      });
+
+      if (cardError) return { ok: false, error: cardError.message };
 
       await supabase
         .from("chats")

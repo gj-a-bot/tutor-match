@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Box } from "@/components/ui/box";
+import { KefuCardDialog } from "@/components/admin/kefu-card-dialog";
 import type { ManualPaymentStatus } from "@/types/platform";
 
 const PAYMENT_LABELS: Record<ManualPaymentStatus, string> = {
@@ -15,6 +16,27 @@ const PAYMENT_LABELS: Record<ManualPaymentStatus, string> = {
   payment_confirmed: "已到账",
 };
 
+interface TutorProfileSnippet {
+  id: string;
+  user_id: string;
+  name: string;
+  school: string;
+  major: string | null;
+  subjects: string[];
+  hourly_rate: number;
+}
+
+interface RequestSnippet {
+  id: string;
+  subject: string;
+  grade: string;
+  region: string;
+  budget_min: number | null;
+  budget_max: number | null;
+  schedule: string | null;
+  teaching_mode: string;
+}
+
 interface ConversationRow {
   id: string;
   user_id: string;
@@ -23,12 +45,17 @@ interface ConversationRow {
   payment_status: ManualPaymentStatus;
   match_amount: number | null;
   match_schedule: string | null;
+  match_lesson_count: number | null;
+  match_teaching_mode: string | null;
   matched_tutor_id: string | null;
   related_tutor_id: string | null;
+  related_request_id: string | null;
   chat_id: string | null;
   order_id: string | null;
   summary: string | null;
   profiles?: { display_name: string | null; email: string | null };
+  tutor_profile?: TutorProfileSnippet | null;
+  related_request?: RequestSnippet | null;
 }
 
 interface OrderRow {
@@ -44,12 +71,32 @@ interface OrderRow {
   settled_at: string | null;
 }
 
+function defaultAmount(c: ConversationRow): string {
+  if (c.match_amount != null) return String(c.match_amount);
+  const req = c.related_request;
+  if (req?.budget_max != null) return String(req.budget_max);
+  if (req?.budget_min != null) return String(req.budget_min);
+  if (c.tutor_profile?.hourly_rate != null) return String(c.tutor_profile.hourly_rate);
+  return "";
+}
+
+function defaultSchedule(c: ConversationRow): string {
+  if (c.match_schedule) return c.match_schedule;
+  return c.related_request?.schedule ?? "";
+}
+
+function defaultMode(c: ConversationRow): string {
+  return c.match_teaching_mode ?? c.related_request?.teaching_mode ?? "both";
+}
+
 export function PlatformOpsPanel() {
   const [conversations, setConversations] = useState<ConversationRow[]>([]);
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [matchForm, setMatchForm] = useState<Record<string, string>>({});
+  const [kefuDialogConvId, setKefuDialogConvId] = useState<string | null>(null);
+  const [sendingKefu, setSendingKefu] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -66,8 +113,19 @@ export function PlatformOpsPanel() {
       }
       const cData = await cRes.json();
       const oData = await oRes.json();
-      setConversations(cData.conversations ?? []);
+      const convs: ConversationRow[] = cData.conversations ?? [];
+      setConversations(convs);
       setOrders(oData.orders ?? []);
+
+      const next: Record<string, string> = {};
+      for (const c of convs) {
+        next[`amount-${c.id}`] = defaultAmount(c);
+        next[`schedule-${c.id}`] = defaultSchedule(c);
+        next[`mode-${c.id}`] = defaultMode(c);
+        next[`lessons-${c.id}`] = String(c.match_lesson_count ?? 1);
+        next[`notes-${c.id}`] = "";
+      }
+      setMatchForm((prev) => ({ ...next, ...prev }));
     } catch {
       setError("加载失败");
     }
@@ -79,13 +137,18 @@ export function PlatformOpsPanel() {
   }, [load]);
 
   const confirmMatch = async (convId: string) => {
-    const tutorId = matchForm[`tutor-${convId}`];
+    const conv = conversations.find((x) => x.id === convId);
+    const tutorUserId = conv?.matched_tutor_id ?? conv?.related_tutor_id;
     const amount = matchForm[`amount-${convId}`];
     const schedule = matchForm[`schedule-${convId}`];
     const teachingMode = matchForm[`mode-${convId}`] || "both";
 
-    if (!tutorId || !amount || !schedule) {
-      alert("请填写学习伙伴 ID、金额、时间安排");
+    if (!tutorUserId) {
+      alert("该会话尚未关联学习伙伴，请确认家长已从「联系 TA」入口发起咨询。");
+      return;
+    }
+    if (!amount || !schedule) {
+      alert("请填写金额与上课时间");
       return;
     }
 
@@ -93,7 +156,6 @@ export function PlatformOpsPanel() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        tutorId,
         amount: Number(amount),
         schedule,
         teachingMode,
@@ -110,9 +172,12 @@ export function PlatformOpsPanel() {
   };
 
   const sendPayment = async (convId: string) => {
+    setSendingKefu(true);
     const res = await fetch(`/api/admin/conversations/${convId}/request-payment`, {
       method: "POST",
     });
+    setSendingKefu(false);
+    setKefuDialogConvId(null);
     if (!res.ok) {
       const d = await res.json();
       alert(d.error || "发送失败");
@@ -126,7 +191,7 @@ export function PlatformOpsPanel() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        paymentMethod: matchForm[`paymethod-${convId}`] || "offline",
+        paymentMethod: matchForm[`paymethod-${convId}`] || "wechat",
         paymentReference: matchForm[`payref-${convId}`],
         adminNote: matchForm[`paynote-${convId}`],
       }),
@@ -156,6 +221,8 @@ export function PlatformOpsPanel() {
     load();
   };
 
+  const kefuConv = conversations.find((c) => c.id === kefuDialogConvId);
+
   if (loading) {
     return <p className="text-sm text-gray-500">加载平台操作中…</p>;
   }
@@ -166,129 +233,193 @@ export function PlatformOpsPanel() {
 
   return (
     <Box className="space-y-8">
+      <KefuCardDialog
+        open={Boolean(kefuDialogConvId)}
+        onOpenChange={(open) => !open && setKefuDialogConvId(null)}
+        amount={
+          kefuConv?.match_amount ??
+          (Number(matchForm[`amount-${kefuDialogConvId ?? ""}`]) || null)
+        }
+        onConfirmSend={() => kefuDialogConvId && void sendPayment(kefuDialogConvId)}
+        sending={sendingKefu}
+      />
+
       <Box>
         <h3 className="mb-3 font-semibold text-boss-dark">客服撮合 · 人工收款</h3>
         <p className="mb-4 text-xs text-gray-500">
-          流程：确认撮合信息 → 发送收款码 → 家长线下付款 → 人工确认到账 → 创建托管订单
+          家长通过「联系 TA」发起咨询后，学习伙伴与家长信息会自动带入，无需手填 ID。流程：确认撮合 →
+          发送企业微信名片 → 家长付款 → 确认到账。
         </p>
         {conversations.length === 0 ? (
           <p className="text-sm text-gray-400">暂无待处理客服会话</p>
         ) : (
           <Box className="space-y-4">
-            {conversations.map((c) => (
-              <Box key={c.id} className="rounded-xl border bg-white p-4 shadow-card">
-                <Box className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">
-                    {c.profiles?.display_name || c.profiles?.email || c.user_id.slice(0, 8)}
-                  </span>
-                  <Badge variant="outline">{c.intent}</Badge>
-                  <Badge>
-                    {PAYMENT_LABELS[c.payment_status] ?? c.payment_status}
-                  </Badge>
-                  {c.chat_id && (
-                    <a
-                      href={`/messages?chat=${c.chat_id}`}
-                      className="text-xs text-[#00A35C] hover:underline"
-                    >
-                      打开会话
-                    </a>
+            {conversations.map((c) => {
+              const tutor = c.tutor_profile;
+              const req = c.related_request;
+              const hasTutor = Boolean(c.matched_tutor_id ?? c.related_tutor_id);
+
+              return (
+                <Box key={c.id} className="rounded-xl border bg-white p-4 shadow-card">
+                  <Box className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">
+                      {c.profiles?.display_name || c.profiles?.email || "家长"}
+                    </span>
+                    <Badge variant="outline">{c.intent}</Badge>
+                    <Badge>{PAYMENT_LABELS[c.payment_status] ?? c.payment_status}</Badge>
+                    {c.chat_id && (
+                      <a
+                        href="/admin/support"
+                        className="text-xs text-[#00BE6E] hover:underline"
+                      >
+                        打开客服会话
+                      </a>
+                    )}
+                  </Box>
+                  {c.summary && (
+                    <p className="mt-2 text-sm text-gray-600">{c.summary}</p>
                   )}
-                </Box>
-                {c.summary && (
-                  <p className="mt-2 text-sm text-gray-600">{c.summary}</p>
-                )}
 
-                <Box className="mt-3 grid gap-2 sm:grid-cols-2">
-                  <Input
-                    placeholder="学习伙伴 user_id"
-                    value={matchForm[`tutor-${c.id}`] ?? c.matched_tutor_id ?? c.related_tutor_id ?? ""}
-                    onChange={(e) =>
-                      setMatchForm((f) => ({ ...f, [`tutor-${c.id}`]: e.target.value }))
-                    }
-                  />
-                  <Input
-                    placeholder="金额（元）"
-                    type="number"
-                    value={matchForm[`amount-${c.id}`] ?? String(c.match_amount ?? "")}
-                    onChange={(e) =>
-                      setMatchForm((f) => ({ ...f, [`amount-${c.id}`]: e.target.value }))
-                    }
-                  />
-                  <Input
-                    placeholder="上课时间"
-                    value={matchForm[`schedule-${c.id}`] ?? c.match_schedule ?? ""}
-                    onChange={(e) =>
-                      setMatchForm((f) => ({ ...f, [`schedule-${c.id}`]: e.target.value }))
-                    }
-                  />
-                  <Input
-                    placeholder="课时数"
-                    type="number"
-                    value={matchForm[`lessons-${c.id}`] ?? "1"}
-                    onChange={(e) =>
-                      setMatchForm((f) => ({ ...f, [`lessons-${c.id}`]: e.target.value }))
-                    }
-                  />
-                  <Input
-                    placeholder="online / offline / both"
-                    value={matchForm[`mode-${c.id}`] ?? "both"}
-                    onChange={(e) =>
-                      setMatchForm((f) => ({ ...f, [`mode-${c.id}`]: e.target.value }))
-                    }
-                  />
-                  <Input
-                    placeholder="备注"
-                    value={matchForm[`notes-${c.id}`] ?? ""}
-                    onChange={(e) =>
-                      setMatchForm((f) => ({ ...f, [`notes-${c.id}`]: e.target.value }))
-                    }
-                  />
-                </Box>
-
-                <Box className="mt-3 flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" onClick={() => confirmMatch(c.id)}>
-                    1. 确认撮合
-                  </Button>
-                  <Button size="sm" variant="boss" onClick={() => sendPayment(c.id)}>
-                    2. 发送收款码
-                  </Button>
-                </Box>
-
-                {(c.payment_status === "payment_submitted" ||
-                  c.payment_status === "awaiting_payment") && (
-                  <Box className="mt-3 border-t pt-3">
-                    <p className="mb-2 text-xs font-medium text-gray-600">3. 人工确认到账</p>
-                    <Box className="grid gap-2 sm:grid-cols-2">
-                      <Input
-                        placeholder="付款方式 wechat/alipay"
-                        value={matchForm[`paymethod-${c.id}`] ?? "wechat"}
-                        onChange={(e) =>
-                          setMatchForm((f) => ({
-                            ...f,
-                            [`paymethod-${c.id}`]: e.target.value,
-                          }))
-                        }
-                      />
-                      <Input
-                        placeholder="转账备注/单号"
-                        value={matchForm[`payref-${c.id}`] ?? ""}
-                        onChange={(e) =>
-                          setMatchForm((f) => ({ ...f, [`payref-${c.id}`]: e.target.value }))
-                        }
-                      />
+                  <Box className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <Box className="rounded-lg border border-[#E8FFF3] bg-[#E8FFF3]/40 p-3 sm:col-span-2">
+                      <p className="text-xs font-medium text-gray-500">家长</p>
+                      <p className="mt-0.5 text-sm font-semibold text-boss-dark">
+                        {c.profiles?.display_name || c.profiles?.email || c.user_id.slice(0, 8)}
+                      </p>
                     </Box>
+
+                    {tutor ? (
+                      <Box className="rounded-lg border bg-gray-50 p-3 sm:col-span-2">
+                        <p className="text-xs font-medium text-gray-500">学习伙伴（已自动关联）</p>
+                        <p className="mt-0.5 font-semibold text-boss-dark">
+                          {tutor.name} · {tutor.school}
+                        </p>
+                        {tutor.major && (
+                          <p className="text-xs text-gray-500">{tutor.major}</p>
+                        )}
+                        <p className="mt-1 text-sm text-[#00BE6E]">
+                          参考时薪 ¥{tutor.hourly_rate}/时
+                        </p>
+                        <p className="mt-1 text-[10px] text-gray-400">
+                          科目：{tutor.subjects?.join("、") || "—"}
+                        </p>
+                      </Box>
+                    ) : (
+                      <Box className="rounded-lg border border-amber-200 bg-amber-50 p-3 sm:col-span-2 text-sm text-amber-800">
+                        未关联学习伙伴，请让家长从学长详情页「联系 TA」发起咨询。
+                      </Box>
+                    )}
+
+                    {req && (
+                      <Box className="rounded-lg border bg-gray-50 p-3 sm:col-span-2">
+                        <p className="text-xs font-medium text-gray-500">关联需求</p>
+                        <p className="mt-0.5 text-sm font-medium">
+                          {req.subject} · {req.grade} · {req.region}
+                        </p>
+                        {(req.budget_min != null || req.budget_max != null) && (
+                          <p className="text-xs text-gray-500">
+                            预算 ¥{req.budget_min ?? "?"}-{req.budget_max ?? "?"}/时
+                          </p>
+                        )}
+                      </Box>
+                    )}
+                  </Box>
+
+                  <Box className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <Input
+                      placeholder="成交金额（元）"
+                      type="number"
+                      value={matchForm[`amount-${c.id}`] ?? ""}
+                      onChange={(e) =>
+                        setMatchForm((f) => ({ ...f, [`amount-${c.id}`]: e.target.value }))
+                      }
+                    />
+                    <Input
+                      placeholder="上课时间"
+                      value={matchForm[`schedule-${c.id}`] ?? ""}
+                      onChange={(e) =>
+                        setMatchForm((f) => ({ ...f, [`schedule-${c.id}`]: e.target.value }))
+                      }
+                    />
+                    <Input
+                      placeholder="课时数"
+                      type="number"
+                      value={matchForm[`lessons-${c.id}`] ?? "1"}
+                      onChange={(e) =>
+                        setMatchForm((f) => ({ ...f, [`lessons-${c.id}`]: e.target.value }))
+                      }
+                    />
+                    <Input
+                      placeholder="online / offline / both"
+                      value={matchForm[`mode-${c.id}`] ?? "both"}
+                      onChange={(e) =>
+                        setMatchForm((f) => ({ ...f, [`mode-${c.id}`]: e.target.value }))
+                      }
+                    />
+                    <Input
+                      className="sm:col-span-2"
+                      placeholder="备注（选填）"
+                      value={matchForm[`notes-${c.id}`] ?? ""}
+                      onChange={(e) =>
+                        setMatchForm((f) => ({ ...f, [`notes-${c.id}`]: e.target.value }))
+                      }
+                    />
+                  </Box>
+
+                  <Box className="mt-3 flex flex-wrap gap-2">
                     <Button
                       size="sm"
-                      className="mt-2"
-                      variant="boss"
-                      onClick={() => confirmPayment(c.id)}
+                      variant="outline"
+                      disabled={!hasTutor}
+                      onClick={() => confirmMatch(c.id)}
                     >
-                      确认到账并创建订单
+                      1. 确认撮合
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="boss"
+                      onClick={() => setKefuDialogConvId(c.id)}
+                    >
+                      2. 发送收款码 / 客服名片
                     </Button>
                   </Box>
-                )}
-              </Box>
-            ))}
+
+                  {(c.payment_status === "payment_submitted" ||
+                    c.payment_status === "awaiting_payment") && (
+                    <Box className="mt-3 border-t pt-3">
+                      <p className="mb-2 text-xs font-medium text-gray-600">3. 人工确认到账</p>
+                      <Box className="grid gap-2 sm:grid-cols-2">
+                        <Input
+                          placeholder="付款方式 wechat/alipay"
+                          value={matchForm[`paymethod-${c.id}`] ?? "wechat"}
+                          onChange={(e) =>
+                            setMatchForm((f) => ({
+                              ...f,
+                              [`paymethod-${c.id}`]: e.target.value,
+                            }))
+                          }
+                        />
+                        <Input
+                          placeholder="转账备注/单号（选填）"
+                          value={matchForm[`payref-${c.id}`] ?? ""}
+                          onChange={(e) =>
+                            setMatchForm((f) => ({ ...f, [`payref-${c.id}`]: e.target.value }))
+                          }
+                        />
+                      </Box>
+                      <Button
+                        size="sm"
+                        className="mt-2"
+                        variant="boss"
+                        onClick={() => confirmPayment(c.id)}
+                      >
+                        确认到账并创建订单
+                      </Button>
+                    </Box>
+                  )}
+                </Box>
+              );
+            })}
           </Box>
         )}
       </Box>

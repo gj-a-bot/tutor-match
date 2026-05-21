@@ -36,7 +36,7 @@ interface SupportChatPanelProps {
 }
 
 const MESSAGE_SELECT =
-  "id,chat_id,sender_id,content,content_masked,is_read,message_type,metadata,created_at";
+  "id,chat_id,sender_id,content,content_masked,is_read,message_type,metadata,created_at" as const;
 
 export function SupportChatPanel({
   chatId,

@@ -24,15 +24,28 @@ export async function POST(
       notes?: string;
     };
 
-    if (!tutorId || !amount || !schedule || !teachingMode) {
-      return NextResponse.json({ error: "请填写完整撮合信息" }, { status: 400 });
+    const db = createAdminClient();
+
+    const { data: conv } = await db
+      .from("support_conversations")
+      .select("related_tutor_id,matched_tutor_id")
+      .eq("id", id)
+      .single();
+
+    const resolvedTutorId =
+      tutorId || conv?.matched_tutor_id || conv?.related_tutor_id;
+
+    if (!resolvedTutorId || !amount || !schedule || !teachingMode) {
+      return NextResponse.json(
+        { error: "请填写金额与时间安排；会话需已关联学习伙伴（家长联系时已自动带入）" },
+        { status: 400 }
+      );
     }
 
-    const db = createAdminClient();
     const result = await confirmMatchDetails(db, {
       conversationId: id,
       adminId: user.id,
-      tutorId,
+      tutorId: resolvedTutorId,
       amount: Number(amount),
       lessonCount,
       schedule,
@@ -49,7 +62,7 @@ export async function POST(
       action: "confirm_match",
       target_type: "support_conversations",
       target_id: id,
-      details: { tutorId, amount, schedule, teachingMode },
+      details: { tutorId: resolvedTutorId, amount, schedule, teachingMode },
     });
 
     return NextResponse.json({ success: true });
