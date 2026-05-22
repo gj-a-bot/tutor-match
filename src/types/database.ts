@@ -18,6 +18,7 @@ export interface Profile {
   is_banned: boolean;
   contact_unlocked: boolean;
   parent_membership?: ParentMembership;
+  parent_contact_quota?: number;
   vip_expires_at?: string | null;
   trial_lesson_used?: boolean;
   replacement_count?: number;

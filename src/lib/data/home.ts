@@ -3,11 +3,17 @@ import { createPublicClient } from "@/lib/supabase/server";
 import { HOME_REQUESTS_LIMIT, HOME_TUTORS_LIMIT } from "@/lib/constants/pagination";
 import type { ParentRequest, TutorProfile } from "@/types/database";
 
-const EMPTY_HOME = { tutors: [] as TutorProfile[], requests: [] as ParentRequest[] };
+const EMPTY_HOME = {
+  tutors: [] as TutorProfile[],
+  requests: [] as ParentRequest[],
+  registeredTutorCount: 0,
+};
 
 async function fetchHomeData(): Promise<{
   tutors: TutorProfile[];
   requests: ParentRequest[];
+  /** 已创建简历的大学生总数（tutor_profiles 行数） */
+  registeredTutorCount: number;
 }> {
   try {
     const supabase = createPublicClient();
@@ -21,6 +27,9 @@ async function fetchHomeData(): Promise<{
         .eq("status", "approved")
         .order("view_count", { ascending: false })
         .limit(HOME_TUTORS_LIMIT),
+      supabase
+        .from("tutor_profiles")
+        .select("id", { count: "exact", head: true }),
       supabase
         .from("parent_requests")
         .select(
@@ -42,11 +51,12 @@ async function fetchHomeData(): Promise<{
       return EMPTY_HOME;
     }
 
-    const [{ data: tutors }, { data: requests }] = raced;
+    const [tutorListRes, registeredRes, requestRes] = raced;
 
     return {
-      tutors: (tutors || []) as TutorProfile[],
-      requests: (requests || []) as ParentRequest[],
+      tutors: (tutorListRes.data || []) as TutorProfile[],
+      requests: (requestRes.data || []) as ParentRequest[],
+      registeredTutorCount: registeredRes.count ?? 0,
     };
   } catch (err) {
     console.warn("fetchHomeData:", err);

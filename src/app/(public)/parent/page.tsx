@@ -29,8 +29,8 @@ export default async function ParentHubPage({ searchParams: params }: PageProps)
 
   const access = await checkTutorsBrowseAccess(supabase);
   if (!access.allowed) {
-    if (access.reason === "not_vip") {
-      redirect("/my-interested-tutors");
+    if (access.reason === "guest") {
+      redirect(`/auth/login?redirect=${encodeURIComponent("/parent")}`);
     }
     return <VipTutorsBlocked reason={access.reason} parentHub />;
   }

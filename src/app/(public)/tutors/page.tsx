@@ -25,8 +25,8 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
 
   const access = await checkTutorsBrowseAccess(supabase);
   if (!access.allowed) {
-    if (access.reason === "not_vip") {
-      redirect("/my-interested-tutors");
+    if (access.reason === "guest") {
+      redirect(`/auth/login?redirect=${encodeURIComponent("/tutors")}`);
     }
     return <VipTutorsBlocked reason={access.reason} />;
   }

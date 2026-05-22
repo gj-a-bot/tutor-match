@@ -13,6 +13,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const authPage = isAuthPath(pathname);
   const immersive = isImmersivePath(pathname);
   const tabBar = showMobileTabBar(pathname);
+  const mobileHome = pathname === "/" && !immersive;
 
   if (authPage) {
     return <main className="min-h-dvh overflow-x-hidden">{children}</main>;
@@ -27,8 +28,8 @@ export function SiteShell({ children }: { children: ReactNode }) {
           immersive
             ? "fixed inset-0 z-0 flex flex-col pt-0"
             : cn(
-                "pt-12 md:pt-16",
-                tabBar && "pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] md:pb-0"
+                mobileHome ? "pt-0 md:pt-16" : "pt-12 md:pt-16",
+                tabBar && "pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0"
               )
         )}
       >

@@ -2,8 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 
-/** 未登录可访问：认证页、政策页 */
+/** 未登录可访问：首页、认证页、政策页 */
 function isPublicPath(pathname: string) {
+  if (pathname === "/") return true;
   return pathname.startsWith("/auth/") || pathname.startsWith("/policies/");
 }
 

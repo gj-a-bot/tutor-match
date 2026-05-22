@@ -1,15 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import {
   Search,
   FilePlus,
   GraduationCap,
   ClipboardList,
-  Crown,
-  Users,
 } from "lucide-react";
 import { useUser } from "@/hooks/use-user";
 import { isVipParent } from "@/lib/platform/membership";
@@ -24,34 +23,24 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import type { UserRole } from "@/types/database";
 
-export function HomeRoleEntries() {
+interface HomeRoleEntriesProps {
+  role: UserRole | null;
+}
+
+export function HomeRoleEntries({ role }: HomeRoleEntriesProps) {
   const router = useRouter();
-  const { user, profile, authLoading, profileLoading, supabase } = useUser();
-  const [vipDialogOpen, setVipDialogOpen] = useState(false);
+  const { user, profile, profileLoading, supabase } = useUser();
   const [resumeDialogOpen, setResumeDialogOpen] = useState(false);
   const [resumeComplete, setResumeComplete] = useState<boolean | null>(null);
 
   const isVip = isVipParent(profile);
-  const isParent = profile?.role === "parent" || profile?.role === "admin";
-  const isTutor = profile?.role === "tutor";
-  const canFindTutors = isVip || profile?.role === "admin";
+  const isParent = role === "parent" || role === "admin";
+  const isTutor = role === "tutor";
 
-  const publishHref = useMemo(() => {
-    if (!user) {
-      return `/auth/login?redirect=${encodeURIComponent("/requests/new")}`;
-    }
-    if (isParent || profile?.role === "admin") {
-      return "/requests/new";
-    }
-    return `/auth/login?redirect=${encodeURIComponent("/requests/new")}`;
-  }, [user, isParent, profile?.role]);
-
-  const resumeHref = useMemo(() => {
-    if (!user) return "/auth/register";
-    if (isTutor) return "/tutor/edit";
-    return "/auth/register";
-  }, [user, isTutor]);
+  const publishHref = "/requests/new";
+  const resumeHref = "/tutor/edit";
 
   useEffect(() => {
     if (!user || !isTutor) {
@@ -82,80 +71,76 @@ export function HomeRoleEntries() {
     router.push("/requests");
   }, [isTutor, resumeComplete, router]);
 
-  const loading = authLoading || (isTutor && profileLoading);
+  const loading = isTutor && profileLoading;
 
-  return (
-    <>
-      <div className="mt-4 space-y-3 sm:mt-6">
-        {/* 家长端 */}
-        <section className="rounded-2xl border border-[#00BE6E]/15 bg-white/90 p-3 shadow-sm sm:p-4">
-          <div className="mb-3 flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8FFF3] text-[#00A35C]">
-              <Users className="h-4 w-4" />
-            </span>
-            <div>
-              <h2 className="text-sm font-semibold text-boss-dark">我是家长</h2>
-              <p className="text-[11px] text-gray-500">发布需求 · 寻找大学生学习伙伴</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
-            <HomeEntryCard
-              icon={Search}
-              title={canFindTutors ? "找学长学姐" : "辅导"}
-              description={
-                canFindTutors
-                  ? "浏览全平台大学生，VIP 可主动联系撮合"
-                  : "查看对您需求感兴趣的大学生"
-              }
-              href={canFindTutors ? "/tutors" : "/my-interested-tutors"}
-              highlight
-              badge={isVip ? "VIP" : undefined}
-            />
+  if (isParent) {
+    return (
+      <>
+        <motion.section
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-2xl border border-[#FFD54F]/40 bg-white p-3 shadow-local sm:p-4"
+        >
+          <h2 className="mb-3 text-base font-bold text-[#1a1a1a]">家长功能区</h2>
+          <div className="grid grid-cols-2 gap-2.5">
             <HomeEntryCard
               icon={FilePlus}
               title="发布需求"
-              description="免费发布，等待学习伙伴投递简历"
+              description="免费发布，等大学生投递"
               href={publishHref}
-              highlight={!canFindTutors}
+              highlight
+            />
+            <HomeEntryCard
+              icon={Search}
+              title="辅导"
+              description="浏览大学生学习伙伴"
+              href="/tutors"
             />
           </div>
-        </section>
+          {!isVip && (
+            <p className="mt-2.5 text-center text-[11px] text-gray-500">
+              普通家长可浏览全部大学生；主动联系客服限 1 次，
+              <Link href="/membership" className="mx-0.5 font-medium text-amber-800 underline">
+                升级 VIP
+              </Link>
+              无限撮合
+            </p>
+          )}
+        </motion.section>
 
-        {/* 大学生端 */}
-        <section className="rounded-2xl border border-gray-200 bg-white/90 p-3 shadow-sm sm:p-4">
-          <div className="mb-3 flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
-              <GraduationCap className="h-4 w-4" />
-            </span>
-            <div>
-              <h2 className="text-sm font-semibold text-boss-dark">我是大学生</h2>
-              <p className="text-[11px] text-gray-500">完善简历 · 接单赚钱</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+      </>
+    );
+  }
+
+  if (isTutor) {
+    return (
+      <>
+        <motion.section
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-2xl border border-gray-200 bg-white p-3 shadow-local sm:p-4"
+        >
+          <h2 className="mb-3 text-base font-bold text-[#1a1a1a]">大学生功能区</h2>
+          <div className="grid grid-cols-2 gap-2.5">
             <HomeEntryCard
               icon={GraduationCap}
               title={
-                !user
-                  ? "完善简历"
-                  : isTutor && resumeComplete
-                    ? "编辑简历"
-                    : "完善简历"
+                resumeComplete ? "编辑简历" : "完善简历"
               }
               description={
-                isTutor && resumeComplete === false
-                  ? "请先完善简历才能投递接单"
-                  : "填写学校与擅长方向，通过审核后即可投递"
+                resumeComplete === false
+                  ? "先完善才能投递"
+                  : "展示学校与擅长方向"
               }
               href={loading ? undefined : resumeHref}
-              badge={isTutor && resumeComplete === false ? "待完善" : undefined}
-              highlight={isTutor && resumeComplete === false}
+              badge={resumeComplete === false ? "待完善" : undefined}
+              highlight={resumeComplete === false}
             />
-            {isTutor && resumeComplete === false && !loading ? (
+            {resumeComplete === false && !loading ? (
               <HomeEntryCard
                 icon={ClipboardList}
                 title="需求市场"
-                description="浏览家长发布的学习需求并投递"
+                description="浏览家长需求并投递"
                 disabled
                 onDisabledClick={handleMarketClick}
               />
@@ -163,85 +148,43 @@ export function HomeRoleEntries() {
               <HomeEntryCard
                 icon={ClipboardList}
                 title="需求市场"
-                description="浏览家长发布的学习需求并投递"
+                description="浏览家长需求并投递"
                 href="/requests"
               />
             )}
           </div>
-          {isTutor && resumeComplete === false && !loading && (
-            <p className="mt-2 text-center text-[11px] text-amber-700">
-              建议先
-              <Link href="/tutor/edit" className="mx-0.5 font-medium underline">
-                完善简历
-              </Link>
-              再浏览需求市场投递
-            </p>
-          )}
-        </section>
-      </div>
+        </motion.section>
 
-      <Dialog open={vipDialogOpen} onOpenChange={setVipDialogOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Crown className="h-5 w-5 text-amber-500" />
-              VIP 专属功能
-            </DialogTitle>
-            <DialogDescription>
-              开通会员后可使用「找学长学姐」功能，主动搜索并联系已认证大学生，由平台客服安全撮合。
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="flex-col gap-2 sm:flex-col">
-            <Link href="/membership" className="w-full" onClick={() => setVipDialogOpen(false)}>
-              <Button variant="boss" className="w-full">
-                了解 VIP 会员
-              </Button>
-            </Link>
-            {!user && (
-              <Link
-                href={`/auth/login?redirect=${encodeURIComponent("/tutors")}`}
-                className="w-full"
-                onClick={() => setVipDialogOpen(false)}
-              >
-                <Button variant="outline" className="w-full">
-                  登录后开通
+        <Dialog open={resumeDialogOpen} onOpenChange={setResumeDialogOpen}>
+          <DialogContent sheet className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle>先完善简历</DialogTitle>
+              <DialogDescription>
+                投递前请补全简历必填项，通过审核后家长才能看到完整资料。
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="flex-col gap-2 sm:flex-col">
+              <Link href="/tutor/edit" className="w-full" onClick={() => setResumeDialogOpen(false)}>
+                <Button variant="brand" className="w-full h-11">
+                  去完善简历
                 </Button>
               </Link>
-            )}
-            <Button variant="ghost" className="w-full" onClick={() => setVipDialogOpen(false)}>
-              暂不升级
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={resumeDialogOpen} onOpenChange={setResumeDialogOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>先完善简历</DialogTitle>
-            <DialogDescription>
-              投递需求前请补全简历必填项，通过审核后家长才能看到您的完整资料。
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="flex-col gap-2 sm:flex-col">
-            <Link href="/tutor/edit" className="w-full" onClick={() => setResumeDialogOpen(false)}>
-              <Button variant="boss" className="w-full">
-                去完善简历
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => {
+                  setResumeDialogOpen(false);
+                  router.push("/requests");
+                }}
+              >
+                仍要浏览需求
               </Button>
-            </Link>
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => {
-                setResumeDialogOpen(false);
-                router.push("/requests");
-              }}
-            >
-              仍要浏览需求
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+  }
+
+  return null;
 }

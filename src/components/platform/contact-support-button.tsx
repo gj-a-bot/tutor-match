@@ -54,7 +54,7 @@ export function ContactSupportButton({
       });
       const data = await res.json();
       if (!res.ok) {
-        if (data.code === "VIP_REQUIRED") {
+        if (data.code === "VIP_REQUIRED" || data.code === "QUOTA_EXCEEDED") {
           router.push("/membership");
           return;
         }

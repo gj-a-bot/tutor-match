@@ -10,20 +10,20 @@
     --card-foreground: 222 20% 12%;
     --popover: 0 0% 100%;
     --popover-foreground: 222 20% 12%;
-    --primary: 158 100% 37%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 48 100% 65%;
+    --primary-foreground: 0 0% 10%;
     --secondary: 210 20% 96%;
     --secondary-foreground: 222 20% 20%;
     --muted: 210 20% 96%;
     --muted-foreground: 215 14% 45%;
-    --accent: 158 60% 95%;
-    --accent-foreground: 158 100% 30%;
+    --accent: 48 100% 94%;
+    --accent-foreground: 45 100% 25%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
     --border: 214 20% 90%;
     --input: 214 20% 90%;
-    --ring: 158 100% 37%;
-    --radius: 0.75rem;
+    --ring: 48 96% 55%;
+    --radius: 1rem;
   }
 }
 
@@ -40,7 +40,10 @@
 
 @layer utilities {
   .text-gradient {
-    @apply bg-gradient-to-r from-[#00BE6E] to-[#00A35C] bg-clip-text text-transparent;
+    @apply bg-gradient-to-r from-[#F9A825] to-[#FFD54F] bg-clip-text text-transparent;
+  }
+  .shadow-local {
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
   }
   .glass-nav {
     @apply bg-white/90 backdrop-blur-md border-b border-gray-100;
@@ -56,10 +59,10 @@
     contain-intrinsic-size: auto 180px;
   }
   .page-container {
-    @apply mx-auto w-full max-w-7xl overflow-x-hidden px-4 py-4 sm:py-6 md:py-8 lg:px-8;
+    @apply mx-auto w-full max-w-lg overflow-x-hidden px-3 py-3 sm:max-w-2xl sm:px-4 sm:py-5 md:max-w-4xl lg:max-w-5xl lg:px-6;
   }
   .card-mobile {
-    @apply w-full max-w-full overflow-hidden rounded-xl border bg-white p-4 shadow-card sm:rounded-2xl sm:p-6 md:p-8;
+    @apply w-full max-w-full overflow-hidden rounded-2xl border border-gray-100 bg-white p-3.5 shadow-local sm:rounded-2xl sm:p-5;
   }
   .touch-target {
     @apply min-h-[44px] min-w-[44px];

@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Settings,
   Search,
+  Users,
 } from "lucide-react";
 import { useUser } from "@/hooks/use-user";
 import { isVipParent, getMembershipLabel } from "@/lib/platform/membership";
@@ -111,12 +112,19 @@ export function ProfileHub() {
       }
     );
     serviceItems.push({
-      href: isVip ? "/tutors" : "/my-interested-tutors",
+      href: "/tutors",
       label: "辅导",
-      desc: isVip ? "浏览全平台大学生" : "查看对您感兴趣的人",
+      desc: "浏览大学生学习伙伴",
       icon: Search,
-      highlight: !isVip,
     });
+    if (!isVip) {
+      serviceItems.push({
+        href: "/my-interested-tutors",
+        label: "对我感兴趣",
+        desc: "查看互动过的大学生",
+        icon: Users,
+      });
+    }
   }
 
   if (profile.role === "tutor") {

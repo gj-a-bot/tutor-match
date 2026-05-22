@@ -45,9 +45,14 @@ const config: Config = {
         },
         boss: {
           green: "#00BE6E",
-          dark: "#1D2129",
+          dark: "#1a1a1a",
           gray: "#86909C",
-          light: "#F7F8FA",
+          light: "#f5f5f5",
+        },
+        brand: {
+          yellow: "#FFD54F",
+          amber: "#FFF8E1",
+          dark: "#1a1a1a",
         },
       },
       borderRadius: {
@@ -56,8 +61,9 @@ const config: Config = {
         sm: "calc(var(--radius) - 4px)",
       },
       boxShadow: {
-        card: "0 4px 20px rgba(0, 0, 0, 0.06)",
-        "card-hover": "0 8px 30px rgba(0, 190, 110, 0.12)",
+        card: "0 2px 12px rgba(0, 0, 0, 0.06)",
+        "card-hover": "0 4px 16px rgba(0, 0, 0, 0.1)",
+        local: "0 2px 12px rgba(0, 0, 0, 0.06)",
       },
       keyframes: {
         "fade-in": {

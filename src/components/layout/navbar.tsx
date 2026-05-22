@@ -46,8 +46,16 @@ function NavbarComponent({ immersive = false }: { immersive?: boolean }) {
     return null;
   }
 
+  /** 移动端首页使用专属品牌栏，避免与 HomePageView 顶栏重叠 */
+  const hideOnMobileHome = pathname === "/";
+
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 glass-nav md:block">
+    <header
+      className={cn(
+        "fixed top-0 left-0 right-0 z-50 glass-nav",
+        hideOnMobileHome && "hidden md:block"
+      )}
+    >
       <div className="mx-auto flex h-12 sm:h-16 max-w-7xl items-center justify-between px-4 lg:px-8">
         <Link href="/" className="flex items-center gap-2 shrink-0">
           <div className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg bg-[#00BE6E] text-base sm:text-lg font-bold text-white">

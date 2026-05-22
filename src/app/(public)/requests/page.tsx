@@ -35,7 +35,7 @@ export default async function RequestsPage({ searchParams: params }: PageProps) 
       .eq("id", user.id)
       .maybeSingle();
     if (viewer?.role === "parent") {
-      redirect("/my-interested-tutors");
+      redirect("/tutors");
     }
     showTutorIncome = viewer?.role === "tutor";
   }

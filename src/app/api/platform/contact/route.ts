@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchProfileOnce } from "@/lib/profile/fetch-profile";
-import { isVipParent } from "@/lib/platform/membership";
+import {
+  checkParentContactTutor,
+  deductParentContactQuota,
+} from "@/lib/platform/parent-contact-quota";
 import { openSupportSession } from "@/lib/platform/support-flow";
 import { getSupportMessagesPath } from "@/lib/chat/support-hub";
 import { buildContactTutorSystemMessage } from "@/lib/chat/contact-intent";
@@ -46,17 +49,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "缺少联系意图" }, { status: 400 });
     }
 
-    if (intent === "contact_tutor" && profile.role === "parent" && !isVipParent(profile)) {
-      return NextResponse.json(
-        {
-          error: "普通会员仅可查看主动投递的学习伙伴。升级 VIP 后可主动联系并由客服撮合。",
-          code: "VIP_REQUIRED",
-        },
-        { status: 403 }
-      );
-    }
-
     let systemMessage: { content: string; messageType: string; metadata?: Record<string, unknown> } | undefined;
+    let contactDeduct = false;
 
     if (relatedRequestId) {
       const check = await assertRequestAllowsContact(supabase, relatedRequestId);
@@ -66,6 +60,19 @@ export async function POST(request: Request) {
     }
 
     if (intent === "contact_tutor" && relatedTutorId && profile.role === "parent") {
+      const contactCheck = await checkParentContactTutor(
+        supabase,
+        profile,
+        relatedTutorId
+      );
+      if (!contactCheck.ok) {
+        return NextResponse.json(
+          { error: contactCheck.message, code: contactCheck.code },
+          { status: 403 }
+        );
+      }
+      contactDeduct = contactCheck.deductQuota;
+
       const { data: tutorRow } = await supabase
         .from("tutor_profiles")
         .select(
@@ -108,6 +115,10 @@ export async function POST(request: Request) {
 
     if (result.error || !result.session?.chatId) {
       return NextResponse.json({ error: result.error ?? "接入客服失败" }, { status: 400 });
+    }
+
+    if (contactDeduct) {
+      await deductParentContactQuota(supabase, user.id);
     }
 
     return NextResponse.json({

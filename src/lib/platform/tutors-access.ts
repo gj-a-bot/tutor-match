@@ -1,12 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isVipParent } from "@/lib/platform/membership";
 import type { Profile } from "@/types/database";
 
 export type TutorsAccessResult =
   | { allowed: true; profile: Profile }
-  | { allowed: false; reason: "guest" | "tutor" | "not_vip" | "forbidden" };
+  | { allowed: false; reason: "guest" | "tutor" | "forbidden" };
 
-/** 是否可访问「找学长」列表（仅 VIP 家长与管理员） */
+/** 浏览大学生列表：已登录家长与管理员 */
 export async function checkTutorsBrowseAccess(
   supabase: SupabaseClient
 ): Promise<TutorsAccessResult> {
@@ -20,7 +19,9 @@ export async function checkTutorsBrowseAccess(
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id,role,parent_membership,vip_expires_at,is_banned,ban_until")
+    .select(
+      "id,role,parent_membership,vip_expires_at,is_banned,ban_until,parent_contact_quota"
+    )
     .eq("id", user.id)
     .single();
 
@@ -30,20 +31,12 @@ export async function checkTutorsBrowseAccess(
 
   const p = profile as Profile;
 
-  if (p.role === "admin") {
+  if (p.role === "admin" || p.role === "parent") {
     return { allowed: true, profile: p };
   }
 
   if (p.role === "tutor") {
     return { allowed: false, reason: "tutor" };
-  }
-
-  if (p.role === "parent" && isVipParent(p)) {
-    return { allowed: true, profile: p };
-  }
-
-  if (p.role === "parent") {
-    return { allowed: false, reason: "not_vip" };
   }
 
   return { allowed: false, reason: "forbidden" };

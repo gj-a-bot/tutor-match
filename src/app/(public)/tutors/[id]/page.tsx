@@ -41,7 +41,7 @@ export default async function TutorDetailPage({ params }: PageProps) {
   if (user) {
     const { data } = await supabase
       .from("profiles")
-      .select("id,role,parent_membership,vip_expires_at,is_banned,ban_until")
+      .select("id,role,parent_membership,parent_contact_quota,vip_expires_at,is_banned,ban_until")
       .eq("id", user.id)
       .maybeSingle();
     viewerProfile = data as Profile | null;
@@ -49,7 +49,7 @@ export default async function TutorDetailPage({ params }: PageProps) {
 
   const isParent = viewerProfile?.role === "parent";
   const isVip = isVipParent(viewerProfile);
-  const showFullDetail = !isParent || isVip;
+  const showFullDetail = true;
   const contactDisabled = isContactDisabledForTutor(tutor as TutorProfile);
 
   await supabase
@@ -92,7 +92,7 @@ export default async function TutorDetailPage({ params }: PageProps) {
                     {tutor.major && ` · ${tutor.major}`}
                   </>
                 ) : (
-                  "升级 VIP 查看学校详情"
+                  tutor.school
                 )}
               </span>
               <span className="flex items-center gap-1">
@@ -135,10 +135,10 @@ export default async function TutorDetailPage({ params }: PageProps) {
         <Box className="mt-6 flex flex-col gap-3 border-t pt-6 sm:mt-8 sm:pt-8">
           <TutorDetailActions
             tutorUserId={tutor.user_id}
-            tutorProfileId={tutor.id}
             tutorName={tutor.name}
             isParent={isParent}
             isVip={isVip}
+            contactQuota={viewerProfile?.parent_contact_quota ?? 1}
             contactDisabled={contactDisabled}
             tutorStatus={tutor.current_status}
           />

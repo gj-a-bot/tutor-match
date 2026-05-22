@@ -39,9 +39,6 @@ export default async function MyInterestedTutorsPage() {
   }
 
   const isVip = isVipParent(profile as Profile);
-  if (isVip) {
-    redirect("/tutors");
-  }
 
   const [tutors, stats] = await Promise.all([
     fetchInterestedTutorsForParent(supabase, user.id),

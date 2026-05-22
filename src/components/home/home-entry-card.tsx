@@ -10,6 +10,8 @@ export interface HomeEntryCardProps {
   title: string;
   description: string;
   href?: string;
+  /** 仅展示，由外层包裹链接/按钮 */
+  asStatic?: boolean;
   disabled?: boolean;
   locked?: boolean;
   highlight?: boolean;
@@ -27,6 +29,7 @@ export function HomeEntryCard({
   highlight = false,
   badge,
   onDisabledClick,
+  asStatic = false,
 }: HomeEntryCardProps) {
   const content = (
     <>
@@ -36,8 +39,8 @@ export function HomeEntryCard({
           disabled
             ? "bg-gray-100 text-gray-400"
             : highlight
-              ? "bg-[#00BE6E] text-white shadow-sm"
-              : "bg-[#E8FFF3] text-[#00A35C]"
+              ? "bg-[#FFD54F] text-[#1a1a1a] shadow-sm"
+              : "bg-[#FFF8E1] text-[#5c4d00]"
         )}
       >
         {locked ? <Lock className="h-5 w-5" /> : <Icon className="h-5 w-5" />}
@@ -70,9 +73,13 @@ export function HomeEntryCard({
     disabled
       ? "cursor-not-allowed border-gray-100 bg-gray-50/80 opacity-90"
       : highlight
-        ? "border-[#00BE6E]/35 bg-gradient-to-br from-[#E8FFF3] to-white shadow-card hover:border-[#00BE6E]/60 hover:shadow-card-hover active:scale-[0.99]"
-        : "border-gray-100 bg-white shadow-sm hover:border-[#00BE6E]/30 hover:shadow-card active:scale-[0.99]"
+        ? "border-[#FFD54F]/60 bg-gradient-to-br from-[#FFF8E1] to-white shadow-local active:scale-[0.98]"
+        : "border-gray-100 bg-white shadow-local active:scale-[0.98]"
   );
+
+  if (asStatic) {
+    return <div className={className}>{content}</div>;
+  }
 
   if (disabled || !href) {
     return (
