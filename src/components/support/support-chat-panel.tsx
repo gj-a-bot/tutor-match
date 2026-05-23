@@ -89,6 +89,7 @@ export function SupportChatPanel({
   const listRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const shouldScrollRef = useRef(true);
+  const sendingRef = useRef(false);
   const supabaseRef = useRef(getSupabaseBrowserClient());
   const onReadRef = useRef(onRead);
   onReadRef.current = onRead;
@@ -200,7 +201,15 @@ export function SupportChatPanel({
             const msg = payload.new as Message;
             setMessages((prev) => {
               if (prev.some((m) => m.id === msg.id)) return prev;
-              return [...prev, msg];
+              const withoutOptimistic = prev.filter(
+                (m) =>
+                  !(
+                    m.id.startsWith("local-") &&
+                    m.sender_id === msg.sender_id &&
+                    m.content_masked === msg.content_masked
+                  )
+              );
+              return [...withoutOptimistic, msg];
             });
             shouldScrollRef.current = true;
             if (msg.sender_id !== currentUserId) {
@@ -262,13 +271,14 @@ export function SupportChatPanel({
   const sendText = useCallback(
     async (text: string) => {
       const trimmed = text.trim();
-      if (!trimmed || sending) return;
+      if (!trimmed || sending || sendingRef.current) return;
 
       if (containsContactInfo(trimmed)) {
         setWarn("请勿发送联系方式，所有撮合由平台客服处理。");
         return;
       }
       setWarn("");
+      sendingRef.current = true;
       setSending(true);
 
       try {
@@ -280,35 +290,22 @@ export function SupportChatPanel({
         const data = await res.json();
         if (!res.ok) {
           setWarn(data.error || "发送失败，请重试");
-          setSending(false);
           return;
         }
         if (data.conversationId) {
           setResolvedConvId(data.conversationId);
         }
         shouldScrollRef.current = true;
-        setMessages((prev) => {
-          const optimistic: Message = {
-            id: `local-${Date.now()}`,
-            chat_id: chatId,
-            sender_id: currentUserId,
-            content: trimmed,
-            content_masked: trimmed,
-            is_read: true,
-            message_type: "text",
-            created_at: new Date().toISOString(),
-          };
-          if (prev.some((m) => m.id === optimistic.id)) return prev;
-          return [...prev, optimistic];
-        });
         setInput("");
       } catch (err) {
         console.warn("send:", err);
         setWarn("发送失败，请重试");
+      } finally {
+        sendingRef.current = false;
+        setSending(false);
       }
-      setSending(false);
     },
-    [chatId, currentUserId, sending]
+    [chatId, sending]
   );
 
   const send = () => void sendText(input);

@@ -59,16 +59,8 @@ export default async function MyRequestsPage() {
           const lifecycle = req.lifecycle_status ?? "open";
           const schedule = formatLessonSchedule(null, null, req.lesson_frequency_text);
           const duration = formatExpectedDuration(req);
-          return (
-            <Link
-              key={req.id}
-              href={
-                req.status === "approved"
-                  ? `/requests/${req.id}/applications`
-                  : `/requests/${req.id}`
-              }
-              className="block rounded-xl border bg-white p-4 shadow-card active:bg-gray-50"
-            >
+          const card = (
+            <div className="block rounded-xl border bg-white p-4 shadow-card active:bg-gray-50">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-semibold text-boss-dark">
@@ -90,7 +82,19 @@ export default async function MyRequestsPage() {
                   locale: zhCN,
                 })}
               </p>
+              {req.status === "approved" && (req.applicant_count ?? 0) > 0 && (
+                <p className="mt-2 text-xs font-semibold text-[#FF6F00]">
+                  点击查看新的家教申请 →
+                </p>
+              )}
+            </div>
+          );
+          return req.status === "approved" ? (
+            <Link key={req.id} href={`/requests/${req.id}/applications`}>
+              {card}
             </Link>
+          ) : (
+            <div key={req.id}>{card}</div>
           );
         })}
         {(!requests || requests.length === 0) && (

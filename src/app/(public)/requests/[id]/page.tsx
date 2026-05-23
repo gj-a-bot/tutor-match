@@ -41,16 +41,11 @@ import {
 
 
 interface PageProps {
-
-  params: { id: string };
-
+  params: Promise<{ id: string }>;
 }
 
-
-
 export default async function RequestDetailPage({ params }: PageProps) {
-
-  const { id } = params;
+  const { id } = await params;
 
   const supabase = await createClient();
 

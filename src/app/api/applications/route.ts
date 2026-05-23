@@ -11,6 +11,7 @@ import {
 import { isRequestOpenForApplications } from "@/lib/platform/request-lifecycle";
 import { recordRequestView } from "@/lib/platform/request-views";
 import { canTutorAcceptMoreOrders } from "@/lib/platform/tutor-status";
+import { buildAutoCoverMessage } from "@/lib/chat/build-auto-cover";
 
 export async function POST(request: Request) {
   try {
@@ -100,12 +101,14 @@ export async function POST(request: Request) {
       );
     }
 
+    const autoCover = buildAutoCoverMessage(tutorProfile);
+
     const result = await submitApplication(supabase, {
       requestId,
       tutorId: user.id,
       tutorProfileId,
       parentId: reqRow.user_id,
-      coverMessage,
+      coverMessage: coverMessage?.trim() || autoCover,
     });
 
     if (result.error) {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useUser } from "@/hooks/use-user";
-import { ApplyButton } from "@/components/platform/apply-button";
+import { ApplyRequestButton } from "@/components/application/apply-request-button";
 import { RequestInterestButton } from "@/components/request/request-interest-button";
 import { ContactSupportButton } from "@/components/platform/contact-support-button";
 import {
@@ -60,7 +60,11 @@ export function RequestDetailActions({
           }
           return (
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <ApplyButton requestId={requestId} tutorProfileId={tutorProfile.id} />
+              <ApplyRequestButton
+                requestId={requestId}
+                lifecycle={lifecycleStatus}
+                className="sm:max-w-xs"
+              />
               <RequestInterestButton requestId={requestId} />
             </div>
           );

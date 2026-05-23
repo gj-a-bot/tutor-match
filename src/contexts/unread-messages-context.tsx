@@ -41,9 +41,19 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
   const [unreadByChat, setUnreadByChat] = useState<Map<string, number>>(EMPTY_MAP);
   const fetchingRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onMessagesPageRef = useRef(false);
+
+  const onMessagesPage =
+    pathname?.startsWith("/messages") || pathname?.startsWith("/admin/support");
+  onMessagesPageRef.current = !!onMessagesPage;
 
   const refreshUnread = useCallback(async () => {
     if (!user) {
+      setTotalUnread(0);
+      setUnreadByChat(EMPTY_MAP);
+      return;
+    }
+    if (onMessagesPageRef.current) {
       setTotalUnread(0);
       setUnreadByChat(EMPTY_MAP);
       return;
@@ -87,11 +97,29 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
     }
 
     void refreshRef.current();
+  }, [user?.id, authLoading, supabase]);
 
-    const onMessagesPage = pathname?.startsWith("/messages");
-    if (!onMessagesPage) {
-      return;
-    }
+  /** 进入消息/客服页：立即清除 Tab 红点并同步服务端已读 */
+  useEffect(() => {
+    if (authLoading || !user || !onMessagesPage) return;
+
+    setTotalUnread(0);
+    setUnreadByChat(EMPTY_MAP);
+
+    const endpoint = pathname?.startsWith("/admin/support")
+      ? "/api/admin/support/mark-read"
+      : "/api/messages/mark-read";
+    void fetch(endpoint, { method: "POST" }).catch(() => {});
+  }, [user?.id, authLoading, onMessagesPage, pathname]);
+
+  /** 离开消息页后重新同步未读 */
+  useEffect(() => {
+    if (authLoading || !user || onMessagesPage) return;
+    void refreshRef.current();
+  }, [user?.id, authLoading, onMessagesPage]);
+
+  useEffect(() => {
+    if (authLoading || !user || onMessagesPage) return;
 
     let teardown: (() => void) | null = null;
 
@@ -121,15 +149,30 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
               },
               scheduleRefresh
             )
+            .on(
+              "postgres_changes",
+              {
+                event: "UPDATE",
+                schema: "public",
+                table: "support_conversations",
+                filter: `user_id=eq.${user.id}`,
+              },
+              scheduleRefresh
+            )
       );
-    }, 2000);
+    }, 800);
+
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshRef.current();
+    }, 30000);
 
     return () => {
       window.clearTimeout(subscribeTimer);
+      window.clearInterval(poll);
       if (debounceRef.current) clearTimeout(debounceRef.current);
       teardown?.();
     };
-  }, [user?.id, authLoading, supabase, pathname, scheduleRefresh]);
+  }, [user?.id, authLoading, supabase, onMessagesPage, scheduleRefresh]);
 
   const value = useMemo(
     () => ({ totalUnread, unreadByChat, refreshUnread }),

@@ -54,6 +54,7 @@ export interface Application {
   parent_id: string;
   cover_message: string | null;
   status: ApplicationStatus;
+  parent_viewed_at?: string | null;
   created_at: string;
   updated_at: string;
 }

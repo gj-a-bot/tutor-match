@@ -67,6 +67,40 @@ export async function fetchApplicationsForRequest(
   );
 }
 
+/** 家长打开申请列表时标记已查看 */
+function isMissingParentViewedColumn(error: { message?: string; code?: string } | null) {
+  const msg = (error?.message ?? "").toLowerCase();
+  return (
+    error?.code === "42703" ||
+    msg.includes("parent_viewed_at") ||
+    (msg.includes("column") && msg.includes("does not exist"))
+  );
+}
+
+export async function markApplicationsViewedByParent(
+  supabase: SupabaseClient,
+  requestId: string,
+  parentId: string
+) {
+  return safeQuery(
+    "markApplicationsViewedByParent",
+    async () => {
+      const now = new Date().toISOString();
+      const { error } = await supabase
+        .from("applications")
+        .update({ parent_viewed_at: now, updated_at: now })
+        .eq("request_id", requestId)
+        .eq("parent_id", parentId)
+        .in("status", ["pending", "reviewing"])
+        .is("parent_viewed_at", null);
+
+      if (error && !isMissingParentViewedColumn(error)) throw error;
+      return { ok: true as const };
+    },
+    { ok: false as const }
+  );
+}
+
 /** 家长接收或拒绝投递 */
 export async function reviewApplication(
   supabase: SupabaseClient,
@@ -77,17 +111,32 @@ export async function reviewApplication(
   return safeQuery(
     "reviewApplication",
     async () => {
-      const { data, error } = await supabase
+      const now = new Date().toISOString();
+      let { data, error } = await supabase
         .from("applications")
         .update({
           status: action,
-          updated_at: new Date().toISOString(),
+          updated_at: now,
+          parent_viewed_at: now,
         })
         .eq("id", applicationId)
         .eq("parent_id", parentId)
         .in("status", ["pending", "reviewing"])
         .select("id,status")
         .single();
+
+      if (error && isMissingParentViewedColumn(error)) {
+        const retry = await supabase
+          .from("applications")
+          .update({ status: action, updated_at: now })
+          .eq("id", applicationId)
+          .eq("parent_id", parentId)
+          .in("status", ["pending", "reviewing"])
+          .select("id,status")
+          .single();
+        data = retry.data;
+        error = retry.error;
+      }
 
       if (error) {
         return { ok: false, error: error.message };

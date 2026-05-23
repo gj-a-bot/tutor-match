@@ -38,7 +38,8 @@ const TUTOR_TABS: TabItem[] = [
     match: (p) =>
       p.startsWith("/profile") ||
       p.startsWith("/tutor/edit") ||
-      p.startsWith("/tutor/verify"),
+      p.startsWith("/tutor/verify") ||
+      p.startsWith("/my-applications"),
   },
 ];
 

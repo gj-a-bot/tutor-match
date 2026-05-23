@@ -84,3 +84,39 @@ export async function markChatAsRead(
     console.warn("markChatAsRead:", err);
   }
 }
+
+/** 进入消息页：标记用户全部会话已读，并清零客服会话未读计数 */
+export async function markAllChatsAsReadForUser(
+  supabase: SupabaseClient,
+  userId: string,
+  options?: { clearSupportUserUnread?: boolean }
+) {
+  const now = new Date().toISOString();
+
+  try {
+    const { data: chats } = await supabase
+      .from("chats")
+      .select("id")
+      .or(`parent_id.eq.${userId},tutor_id.eq.${userId}`);
+
+    if (chats?.length) {
+      await supabase.from("chat_participants").upsert(
+        chats.map((c) => ({
+          chat_id: c.id,
+          user_id: userId,
+          last_read_at: now,
+        })),
+        { onConflict: "chat_id,user_id" }
+      );
+    }
+
+    if (options?.clearSupportUserUnread !== false) {
+      await supabase
+        .from("support_conversations")
+        .update({ unread_count_user: 0 })
+        .eq("user_id", userId);
+    }
+  } catch (err) {
+    console.warn("markAllChatsAsReadForUser:", err);
+  }
+}

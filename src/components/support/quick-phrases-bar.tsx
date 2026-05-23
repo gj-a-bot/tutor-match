@@ -24,7 +24,10 @@ export function QuickPhrasesBar({
             key={phrase}
             type="button"
             disabled={disabled}
-            onClick={() => onPick(phrase)}
+            onClick={() => {
+              if (disabled) return;
+              onPick(phrase);
+            }}
             className="shrink-0 snap-start rounded-full border border-gray-200 bg-white px-3.5 py-2 text-xs text-gray-700 shadow-sm active:scale-[0.98] active:bg-[#E8FFF3] disabled:opacity-50"
           >
             {phrase}
