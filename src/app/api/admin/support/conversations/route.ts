@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     let query = db
       .from("support_conversations")
       .select(
-        "id,user_id,intent,status,cs_status,last_message,last_message_at,unread_count_admin,priority,related_tutor_id,related_request_id,chat_id,summary,profiles:user_id(id,display_name,avatar_url,role,email)"
+        "id,user_id,intent,status,cs_status,last_message,last_message_at,unread_count_admin,priority,related_tutor_id,related_request_id,chat_id,summary,payment_status,profiles:user_id(id,display_name,avatar_url,role,email,parent_membership,vip_expires_at)"
       )
       .order("last_message_at", { ascending: false, nullsFirst: false })
       .limit(80);
@@ -39,12 +39,44 @@ export async function GET(request: Request) {
       });
     }
 
+    const requestIds = [
+      ...new Set(
+        list
+          .map((r) => r.related_request_id as string | null)
+          .filter((id): id is string => Boolean(id))
+      ),
+    ];
+    const requestTitleById = new Map<string, string>();
+    if (requestIds.length > 0) {
+      const { data: reqs } = await db
+        .from("parent_requests")
+        .select("id,subject,grade")
+        .in("id", requestIds);
+      for (const r of reqs ?? []) {
+        requestTitleById.set(r.id, `${r.subject} · ${r.grade}`);
+      }
+    }
+
+    list = list.map((row) => ({
+      ...row,
+      request_title: row.related_request_id
+        ? requestTitleById.get(row.related_request_id as string) ?? null
+        : null,
+    }));
+
     if (q) {
       const lower = q.toLowerCase();
       list = list.filter((row) => {
         const p = row.profiles as { display_name?: string; email?: string } | null;
         const name = (p?.display_name || p?.email || "").toLowerCase();
-        return name.includes(lower) || row.user_id.includes(lower);
+        const title = ((row as { request_title?: string }).request_title || "").toLowerCase();
+        const summary = (row.summary || "").toLowerCase();
+        return (
+          name.includes(lower) ||
+          title.includes(lower) ||
+          summary.includes(lower) ||
+          row.user_id.includes(lower)
+        );
       });
     }
 

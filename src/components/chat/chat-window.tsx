@@ -9,7 +9,11 @@ import { maskMessageContent, containsContactInfo } from "@/lib/contact-mask";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { MessageBubble } from "@/components/chat/message-bubble";
+import { WechatMessageRow } from "@/components/chat/wechat-message-row";
+import {
+  profileToParticipant,
+  resolveMessageSender,
+} from "@/lib/chat/chat-participant";
 import { ChatWindowSkeleton } from "@/components/ui/skeleton";
 import type { Message, ParentContactInfo, Profile, UserRole } from "@/types/database";
 import type { ChatType } from "@/types/platform";
@@ -25,6 +29,7 @@ interface ChatWindowProps {
   chatType?: ChatType;
   currentUserId: string;
   currentUserRole: UserRole;
+  self?: Profile | null;
   peer?: Profile;
   onRead?: () => void;
 }
@@ -34,9 +39,22 @@ function ChatWindowComponent({
   chatType,
   currentUserId,
   currentUserRole,
+  self,
   peer,
   onRead,
 }: ChatWindowProps) {
+  const selfParticipant = profileToParticipant(
+    self ?? {
+      id: currentUserId,
+      role: currentUserRole,
+      display_name: null,
+      avatar_url: null,
+      email: null,
+      parent_membership: null,
+      vip_expires_at: null,
+    } as Profile
+  );
+  const peerParticipant = peer ? profileToParticipant(peer) : null;
   const hideUnlock = shouldHideContactUnlock(chatType) || peer?.role === "admin";
   const isParent = currentUserRole === "parent";
   const [messages, setMessages] = useState<Message[]>([]);
@@ -72,7 +90,9 @@ function ChatWindowComponent({
       setLoading(true);
       const { data } = await supabase
         .from("messages")
-        .select("id,chat_id,sender_id,content,content_masked,is_read,created_at")
+        .select(
+          "id,chat_id,sender_id,content,content_masked,is_read,message_type,metadata,created_at"
+        )
         .eq("chat_id", chatId)
         .order("created_at", { ascending: true })
         .limit(100);
@@ -240,15 +260,24 @@ function ChatWindowComponent({
           </Box>
         </Box>
       )}
-      <ScrollArea className="flex-1 bg-boss-light p-3 sm:p-4">
+      <ScrollArea className="flex-1 bg-[#f5f6f8] p-3 sm:p-4">
         <Box className="space-y-4">
-          {messages.map((msg) => (
-            <MessageBubble
-              key={msg.id}
-              msg={msg}
-              isMine={msg.sender_id === currentUserId}
-            />
-          ))}
+          {messages.map((msg) => {
+            const { isMine, sender } = resolveMessageSender(
+              msg,
+              currentUserId,
+              selfParticipant,
+              peerParticipant
+            );
+            return (
+              <WechatMessageRow
+                key={msg.id}
+                msg={msg}
+                isMine={isMine}
+                sender={sender}
+              />
+            );
+          })}
           <div ref={bottomRef} />
         </Box>
       </ScrollArea>

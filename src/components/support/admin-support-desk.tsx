@@ -1,83 +1,118 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { formatDistanceToNow } from "date-fns";
-import { zhCN } from "date-fns/locale";
-import Image from "next/image";
 import { useUser } from "@/hooks/use-user";
 import { SupportChatPanel } from "@/components/support/support-chat-panel";
+import {
+  adminSelfParticipant,
+  profileToParticipant,
+} from "@/lib/chat/chat-participant";
+import { CsStatsBar } from "@/components/support/admin/cs-stats-bar";
+import { CsConversationList } from "@/components/support/admin/cs-conversation-list";
+import type { CsConversationRow } from "@/components/support/admin/cs-conversation-item";
+import { CsChatHeader } from "@/components/support/admin/cs-chat-header";
+import {
+  CsOrderContextCard,
+  type CsContextPayload,
+} from "@/components/support/admin/cs-order-context-card";
 import { MobileTopBar } from "@/components/layout/mobile-top-bar";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { safeFetchJson } from "@/lib/api/request";
 import { cn } from "@/lib/utils";
 import type { CsQueueStatus } from "@/types/platform";
+import type { Profile } from "@/types/database";
 import { Box } from "@/components/ui/box";
-
-type ConvRow = {
-  id: string;
-  user_id: string;
-  chat_id: string | null;
-  cs_status: CsQueueStatus;
-  last_message: string | null;
-  last_message_at: string | null;
-  unread_count_admin: number;
-  intent: string;
-  profiles: {
-    id: string;
-    display_name: string | null;
-    avatar_url: string | null;
-    role: string;
-    email: string | null;
-  } | null;
-};
-
-const ROLE_LABEL: Record<string, string> = {
-  parent: "家长",
-  tutor: "大学生",
-};
-
-const STATUS_LABEL: Record<CsQueueStatus, string> = {
-  pending: "待处理",
-  replied: "已回复",
-  completed: "已完成",
-};
 
 export function AdminSupportDesk() {
   const { user, profile } = useUser();
-  const [list, setList] = useState<ConvRow[]>([]);
+  const [list, setList] = useState<CsConversationRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [ctx, setCtx] = useState<CsContextPayload | null>(null);
+  const [ctxLoading, setCtxLoading] = useState(false);
+  const [tutorProfileId, setTutorProfileId] = useState<string | null>(null);
 
-  const load = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setLoading(true);
+        setFailed(false);
+      }
       const params = new URLSearchParams();
       if (roleFilter !== "all") params.set("role", roleFilter);
       if (statusFilter !== "all") params.set("csStatus", statusFilter);
       if (search.trim()) params.set("q", search.trim());
 
-      const res = await fetch(`/api/admin/support/conversations?${params}`);
-      const data = await res.json();
-      setList(data.conversations ?? []);
-    } catch {
-      if (!silent) setList([]);
-    }
-    if (!silent) setLoading(false);
-  }, [roleFilter, statusFilter, search]);
+      const { data, error } = await safeFetchJson<{ conversations: CsConversationRow[] }>(
+        `/api/admin/support/conversations?${params}`,
+        undefined,
+        { label: "加载会话", timeoutMs: 8000, retries: 1 }
+      );
+      if (error && !silent) {
+        setFailed(true);
+        setList([]);
+      } else if (data) {
+        setList(data.conversations ?? []);
+        setFailed(false);
+      }
+      if (!silent) setLoading(false);
+    },
+    [roleFilter, statusFilter, search]
+  );
 
   useEffect(() => {
-    void load(false);
+    const t = setTimeout(() => {
+      void load(false);
+    }, search ? 300 : 0);
+    return () => clearTimeout(t);
+  }, [load, search]);
+
+  useEffect(() => {
     const t = setInterval(() => {
       if (document.visibilityState === "visible") void load(true);
     }, 15000);
     return () => clearInterval(t);
   }, [load]);
 
-  const active = list.find((c) => c.id === activeId);
+  const active = list.find((c) => c.id === activeId) ?? null;
   const showMobileChat = Boolean(active?.chat_id && user);
+
+  const loadContext = useCallback(async (convId: string) => {
+    setCtxLoading(true);
+    const { data, error } = await safeFetchJson<{
+      conversation: CsContextPayload["conversation"];
+      request: CsContextPayload["request"];
+      order: CsContextPayload["order"];
+      tutor: { id: string } | null;
+    }>(`/api/admin/support/conversations/${convId}/context`, undefined, {
+      label: "加载会话详情",
+      timeoutMs: 8000,
+    });
+    if (!error && data) {
+      setCtx({
+        conversation: data.conversation,
+        request: data.request,
+        order: data.order,
+      });
+      setTutorProfileId(data.tutor?.id ?? null);
+    } else {
+      setCtx(null);
+      setTutorProfileId(null);
+    }
+    setCtxLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (!activeId) {
+      setCtx(null);
+      setTutorProfileId(null);
+      return;
+    }
+    void loadContext(activeId);
+  }, [activeId, loadContext]);
 
   const setStatus = async (id: string, csStatus: CsQueueStatus) => {
     await fetch(`/api/admin/support/conversations/${id}`, {
@@ -85,28 +120,16 @@ export function AdminSupportDesk() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ csStatus }),
     });
-    void load();
+    void load(true);
+    if (activeId === id) void loadContext(id);
   };
 
-  const statusToolbar = active ? (
-    <Box className="flex shrink-0 flex-wrap gap-1 border-b bg-white px-2 py-2 sm:px-4">
-      {(["pending", "replied", "completed"] as CsQueueStatus[]).map((s) => (
-        <button
-          key={s}
-          type="button"
-          onClick={() => void setStatus(active.id, s)}
-          className={cn(
-            "min-h-[36px] rounded-lg px-3 py-1.5 text-xs sm:min-h-0",
-            active.cs_status === s
-              ? "bg-[#00BE6E] text-white"
-              : "bg-gray-100 text-gray-600 active:bg-gray-200"
-          )}
-        >
-          {STATUS_LABEL[s]}
-        </button>
-      ))}
-    </Box>
-  ) : null;
+  const onConversationRead = useCallback(() => {
+    void load(true);
+  }, [load]);
+
+  const activeProfile = active?.profiles ?? null;
+  const requestId = active?.related_request_id ?? null;
 
   const chatPanel =
     active?.chat_id && user ? (
@@ -117,184 +140,78 @@ export function AdminSupportDesk() {
         currentUserId={user.id}
         currentUserRole={profile?.role ?? "admin"}
         isAdminDesk
-        headerTitle={active.profiles?.display_name || "用户咨询"}
-        headerSubtitle={`${ROLE_LABEL[active.profiles?.role ?? ""]} · ${active.intent}`}
-        hideHeaderOnMobile
+        hideHeader
         fixedComposer
+        onRead={onConversationRead}
+        selfParticipant={adminSelfParticipant(user.id)}
+        peerParticipant={profileToParticipant(activeProfile as Profile | null)}
       />
     ) : null;
 
+  const headerProps = active
+    ? {
+        profile: activeProfile as Profile | null,
+        csStatus: active.cs_status,
+        unreadAdmin: active.unread_count_admin ?? 0,
+        paymentStatus:
+          ctx?.conversation.payment_status ?? active.payment_status ?? undefined,
+        requestId,
+        tutorProfileId,
+        onMarkReplied: () => void setStatus(active.id, "replied"),
+        onMarkCompleted: () => void setStatus(active.id, "completed"),
+      }
+    : null;
+
+  const chatColumn =
+    active?.chat_id && user && headerProps ? (
+      <Box className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#f5f6f8]">
+        <CsChatHeader {...headerProps} className="hidden md:block" />
+        <CsOrderContextCard ctx={ctx} loading={ctxLoading} />
+        <Box className="flex min-h-0 flex-1 flex-col">{chatPanel}</Box>
+      </Box>
+    ) : (
+      <Box className="hidden min-h-0 flex-1 flex-col items-center justify-center bg-[#f5f6f8] text-sm text-gray-400 md:flex">
+        <p>选择左侧会话开始处理</p>
+        <p className="mt-1 text-xs text-gray-300">支持搜索昵称与需求标题</p>
+      </Box>
+    );
+
   return (
-    <Box className="flex h-dvh min-h-0 overflow-hidden bg-white md:h-[calc(100vh-10rem)] md:min-h-[480px] md:rounded-xl md:border md:shadow-card">
-      {/* 左侧会话列表：移动端未选会话时全屏 */}
-      <Box
-        className={cn(
-          "flex w-full flex-col border-r md:w-80 lg:w-96 shrink-0",
-          showMobileChat && "hidden md:flex"
-        )}
-      >
-        <Box className="border-b px-3 py-3 safe-area-pt md:safe-area-pt-0">
-          <h2 className="font-bold text-boss-dark">客服工作台</h2>
-          <p className="text-xs text-gray-400">用户 ↔ 平台客服</p>
-          <Input
-            className="mt-2 min-h-[44px] text-base sm:min-h-0 sm:text-sm"
-            placeholder="搜索昵称 / 邮箱"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && void load(false)}
-          />
-          <Box className="mt-2 flex flex-wrap gap-1.5">
-            {(["all", "parent", "tutor"] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => setRoleFilter(r)}
-                className={cn(
-                  "min-h-[32px] rounded-lg px-2.5 py-1 text-xs",
-                  roleFilter === r ? "bg-[#E8FFF3] text-[#00A35C]" : "text-gray-500 active:bg-gray-50"
-                )}
-              >
-                {r === "all" ? "全部" : ROLE_LABEL[r]}
-              </button>
-            ))}
-          </Box>
-          <Box className="mt-1.5 flex flex-wrap gap-1.5">
-            {(["all", "pending", "replied", "completed"] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setStatusFilter(s)}
-                className={cn(
-                  "min-h-[32px] rounded-lg px-2.5 py-1 text-xs",
-                  statusFilter === s ? "bg-slate-200 text-slate-800" : "text-gray-500 active:bg-gray-50"
-                )}
-              >
-                {s === "all" ? "全部状态" : STATUS_LABEL[s]}
-              </button>
-            ))}
-          </Box>
-        </Box>
+    <Box className="flex h-dvh min-h-0 flex-col overflow-hidden bg-[#f0f1f3]">
+      <CsStatsBar />
 
-        <Box className="flex-1 overflow-y-auto overscroll-contain">
-          {loading && (
-            <p className="p-4 text-center text-sm text-gray-400">加载中…</p>
-          )}
-          {!loading && list.length === 0 && (
-            <p className="p-6 text-center text-sm text-gray-400">暂无会话</p>
-          )}
-          {list.map((conv) => {
-            const p = conv.profiles;
-            const name = p?.display_name || p?.email || conv.user_id.slice(0, 8);
-            const unread = conv.unread_count_admin ?? 0;
-            const isActive = activeId === conv.id;
+      <Box className="flex min-h-0 flex-1 overflow-hidden">
+        <CsConversationList
+          list={list}
+          loading={loading}
+          failed={failed}
+          activeId={activeId}
+          search={search}
+          roleFilter={roleFilter}
+          statusFilter={statusFilter}
+          onSearchChange={setSearch}
+          onRoleFilter={setRoleFilter}
+          onStatusFilter={setStatusFilter}
+          onSelect={setActiveId}
+          onRetry={() => void load(false)}
+          className={cn(showMobileChat && "hidden md:flex")}
+        />
 
-            return (
-              <button
-                key={conv.id}
-                type="button"
-                onClick={() => setActiveId(conv.id)}
-                className={cn(
-                  "flex w-full gap-3 border-b px-3 py-3.5 text-left transition-colors active:bg-gray-100",
-                  isActive && "bg-[#E8FFF3]/60",
-                  unread > 0 && !isActive && "bg-amber-50/50"
-                )}
-              >
-                <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full bg-gray-100">
-                  {p?.avatar_url ? (
-                    <Image src={p.avatar_url} alt="" fill className="object-cover" sizes="44px" />
-                  ) : (
-                    <span className="flex h-full w-full items-center justify-center text-sm font-medium text-[#00A35C]">
-                      {name.slice(0, 1)}
-                    </span>
-                  )}
-                  {unread > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white ring-2 ring-white">
-                      {unread > 99 ? "99+" : unread}
-                    </span>
-                  )}
-                </div>
-                <Box className="min-w-0 flex-1">
-                  <Box className="flex items-center justify-between gap-1">
-                    <span className={cn("truncate text-sm", unread > 0 && "font-semibold")}>
-                      {name}
-                    </span>
-                    {conv.last_message_at && (
-                      <span className="shrink-0 text-[10px] text-gray-400">
-                        {formatDistanceToNow(new Date(conv.last_message_at), {
-                          addSuffix: true,
-                          locale: zhCN,
-                        })}
-                      </span>
-                    )}
-                  </Box>
-                  <Box className="mt-0.5 flex flex-wrap items-center gap-1">
-                    <Badge variant="outline" className="text-[10px] px-1 py-0">
-                      {ROLE_LABEL[p?.role ?? ""] ?? "用户"}
-                    </Badge>
-                    <Badge variant="gray" className="text-[10px] px-1 py-0">
-                      {STATUS_LABEL[conv.cs_status] ?? conv.cs_status}
-                    </Badge>
-                  </Box>
-                  <p className="mt-1 truncate text-xs text-gray-500">
-                    {conv.last_message || "暂无消息"}
-                  </p>
-                </Box>
-              </button>
-            );
-          })}
-        </Box>
-      </Box>
+        <Box className="hidden min-h-0 min-w-0 flex-1 md:flex">{chatColumn}</Box>
 
-      {/* 桌面端右侧聊天 */}
-      <Box className="hidden min-w-0 flex-1 flex-col md:flex">
-        {active?.chat_id && user ? (
-          <>
-            <Box className="hidden items-center justify-between border-b px-4 py-2 bg-white md:flex">
-              <Box>
-                <p className="font-medium text-sm">
-                  {active.profiles?.display_name || active.user_id}
-                </p>
-                <p className="text-xs text-gray-400">{ROLE_LABEL[active.profiles?.role ?? ""]}</p>
-              </Box>
-              <Box className="flex gap-1">
-                {(["pending", "replied", "completed"] as CsQueueStatus[]).map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => void setStatus(active.id, s)}
-                    className={cn(
-                      "rounded px-2 py-1 text-xs",
-                      active.cs_status === s
-                        ? "bg-[#00BE6E] text-white"
-                        : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                    )}
-                  >
-                    {STATUS_LABEL[s]}
-                  </button>
-                ))}
-              </Box>
-            </Box>
-            <Box className="flex-1 min-h-0">{chatPanel}</Box>
-          </>
-        ) : (
-          <Box className="flex flex-1 items-center justify-center text-gray-400 text-sm">
-            选择左侧会话开始处理
+        {showMobileChat && active && headerProps && (
+          <Box className="fixed inset-0 z-50 flex min-h-0 flex-col bg-[#f5f6f8] md:hidden">
+            <MobileTopBar
+              title={activeProfile?.display_name || "用户咨询"}
+              subtitle={active.intent}
+              onBack={() => setActiveId(null)}
+            />
+            <CsChatHeader {...headerProps} className="md:hidden" />
+            <CsOrderContextCard ctx={ctx} loading={ctxLoading} />
+            <Box className="flex min-h-0 flex-1 flex-col">{chatPanel}</Box>
           </Box>
         )}
       </Box>
-
-      {/* 移动端：全屏聊天（类微信） */}
-      {showMobileChat && active && (
-        <Box className="fixed inset-0 z-50 flex min-h-0 flex-col bg-[#f5f6f8] md:hidden">
-          <MobileTopBar
-            title={active.profiles?.display_name || "用户咨询"}
-            subtitle={ROLE_LABEL[active.profiles?.role ?? ""]}
-            onBack={() => setActiveId(null)}
-          />
-          {statusToolbar}
-          <Box className="flex min-h-0 flex-1 flex-col">{chatPanel}</Box>
-        </Box>
-      )}
     </Box>
   );
 }

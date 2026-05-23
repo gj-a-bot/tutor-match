@@ -13,7 +13,14 @@ import {
   ADMIN_QUICK_REPLIES,
   getQuickPhrasesForRole,
 } from "@/lib/chat/quick-phrases";
-import { SupportMessageBubble } from "@/components/support/support-message-bubble";
+import { WechatMessageRow } from "@/components/chat/wechat-message-row";
+import { CsMessageList } from "@/components/support/admin/cs-message-list";
+import {
+  KEFU_PARTICIPANT,
+  resolveMessageSender,
+  type ChatParticipantInfo,
+} from "@/lib/chat/chat-participant";
+import type { ReactNode } from "react";
 import { QuickPhrasesBar } from "@/components/support/quick-phrases-bar";
 import { PaymentStatusBar } from "@/components/chat/payment-status-bar";
 import { Button } from "@/components/ui/button";
@@ -33,6 +40,10 @@ interface SupportChatPanelProps {
   onRead?: () => void;
   hideHeaderOnMobile?: boolean;
   fixedComposer?: boolean;
+  hideHeader?: boolean;
+  renderBubble?: (msg: Message, isMine: boolean) => ReactNode;
+  selfParticipant?: ChatParticipantInfo;
+  peerParticipant?: ChatParticipantInfo | null;
 }
 
 const MESSAGE_SELECT =
@@ -49,7 +60,21 @@ export function SupportChatPanel({
   onRead,
   hideHeaderOnMobile = false,
   fixedComposer = false,
+  hideHeader = false,
+  renderBubble,
+  selfParticipant,
+  peerParticipant = null,
 }: SupportChatPanelProps) {
+  const self: ChatParticipantInfo =
+    selfParticipant ??
+    ({
+      userId: currentUserId,
+      role: currentUserRole === "tutor" ? "tutor" : currentUserRole === "admin" ? "admin" : "parent",
+      displayName: "我",
+    } as ChatParticipantInfo);
+
+  const peer: ChatParticipantInfo | null =
+    peerParticipant ?? (isAdminDesk ? null : KEFU_PARTICIPANT);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -292,7 +317,26 @@ export function SupportChatPanel({
     return <ChatWindowSkeleton />;
   }
 
-  const messageList = (
+  const renderOne = (msg: Message) => {
+    const { isMine, sender } = resolveMessageSender(msg, currentUserId, self, peer);
+    if (renderBubble) return renderBubble(msg, isMine);
+    return (
+      <WechatMessageRow key={msg.id} msg={msg} isMine={isMine} sender={sender} />
+    );
+  };
+
+  const useVirtualList = isAdminDesk || messages.length >= 60;
+
+  const messageList = useVirtualList ? (
+    <CsMessageList
+      messages={messages}
+      loadingOlder={loadingOlder}
+      hasOlder={hasOlder}
+      onLoadOlder={() => void loadOlder()}
+      bottomRef={bottomRef}
+      renderMessage={(msg) => renderOne(msg)}
+    />
+  ) : (
     <div
       ref={listRef}
       onScroll={onListScroll}
@@ -316,18 +360,14 @@ export function SupportChatPanel({
           )}
         </div>
       )}
-      <div className="space-y-3">
+      <div className="space-y-4">
         {messages.length === 0 && (
           <p className="py-8 text-center text-sm text-gray-400">
             发送消息开始咨询，客服将尽快回复
           </p>
         )}
         {messages.map((msg) => (
-          <SupportMessageBubble
-            key={msg.id}
-            msg={msg}
-            isMine={msg.sender_id === currentUserId}
-          />
+          <div key={msg.id}>{renderOne(msg)}</div>
         ))}
         <div ref={bottomRef} />
       </div>
@@ -409,7 +449,7 @@ export function SupportChatPanel({
       <div
         className={cn(
           "shrink-0 border-b bg-white px-4 py-3",
-          hideHeaderOnMobile && "hidden md:block"
+          (hideHeader || hideHeaderOnMobile) && "hidden"
         )}
       >
         <p className="font-semibold text-boss-dark">{headerTitle}</p>

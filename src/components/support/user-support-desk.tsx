@@ -4,6 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useUser } from "@/hooks/use-user";
 import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { SupportChatPanel } from "@/components/support/support-chat-panel";
+import {
+  KEFU_PARTICIPANT,
+  profileToParticipant,
+} from "@/lib/chat/chat-participant";
 import { MobileTopBar } from "@/components/layout/mobile-top-bar";
 import { ChatWindowSkeleton } from "@/components/ui/skeleton";
 import { Box } from "@/components/ui/box";
@@ -96,6 +100,8 @@ export function UserSupportDesk() {
           conversationId={conversationId}
           currentUserId={user.id}
           currentUserRole={profile?.role ?? "parent"}
+          selfParticipant={profileToParticipant(profile)}
+          peerParticipant={KEFU_PARTICIPANT}
           headerTitle="平台客服"
           headerSubtitle="请勿私下交换联系方式"
           onRead={refreshUnread}
