@@ -61,6 +61,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "该需求已派遣学习伙伴" }, { status: 400 });
     }
 
+    if (reqRow.user_id === user.id) {
+      return NextResponse.json({ error: "不能向自己发布的需求投递" }, { status: 400 });
+    }
+
     const { data: tutorProfile } = await supabase
       .from("tutor_profiles")
       .select(

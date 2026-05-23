@@ -68,6 +68,22 @@ export async function GET() {
       total += n;
     }
 
+    const { data: supportRows } = await db
+      .from("support_conversations")
+      .select("chat_id,unread_count_user")
+      .eq("user_id", userId)
+      .gt("unread_count_user", 0);
+
+    for (const row of supportRows ?? []) {
+      const n = row.unread_count_user ?? 0;
+      if (n <= 0 || !row.chat_id) continue;
+      const prev = byChat[row.chat_id] ?? 0;
+      if (n > prev) {
+        total += n - prev;
+        byChat[row.chat_id] = n;
+      }
+    }
+
     return NextResponse.json({ total, byChat });
   } catch (err) {
     console.error("GET /api/messages/unread-count:", err);

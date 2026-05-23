@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { MessageCirclePlus, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { NetworkFallback } from "@/components/common/network-fallback";
 import { CsConversationItem, type CsConversationRow } from "@/components/support/admin/cs-conversation-item";
@@ -20,6 +20,7 @@ interface CsConversationListProps {
   onStatusFilter: (v: string) => void;
   onSelect: (id: string) => void;
   onRetry: () => void;
+  onNewChat?: () => void;
   className?: string;
 }
 
@@ -49,6 +50,7 @@ export function CsConversationList({
   onStatusFilter,
   onSelect,
   onRetry,
+  onNewChat,
   className,
 }: CsConversationListProps) {
   return (
@@ -59,8 +61,22 @@ export function CsConversationList({
       )}
     >
       <div className="border-b px-3 py-3 safe-area-pt md:safe-area-pt-0">
-        <h2 className="text-base font-bold text-[#1a1a1a]">客服工作台</h2>
-        <p className="text-[11px] text-gray-400">撮合型客服 · 实时会话</p>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-[#1a1a1a]">客服工作台</h2>
+            <p className="text-[11px] text-gray-400">可联系任意注册用户</p>
+          </div>
+          {onNewChat && (
+            <button
+              type="button"
+              onClick={onNewChat}
+              className="flex shrink-0 items-center gap-1 rounded-lg bg-[#00BE6E] px-2.5 py-1.5 text-xs font-semibold text-white active:scale-95"
+            >
+              <MessageCirclePlus className="h-3.5 w-3.5" />
+              联系用户
+            </button>
+          )}
+        </div>
         <div className="relative mt-2">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <Input

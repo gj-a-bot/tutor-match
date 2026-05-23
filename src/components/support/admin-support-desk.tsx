@@ -9,6 +9,7 @@ import {
 } from "@/lib/chat/chat-participant";
 import { CsStatsBar } from "@/components/support/admin/cs-stats-bar";
 import { CsConversationList } from "@/components/support/admin/cs-conversation-list";
+import { CsUserPicker } from "@/components/support/admin/cs-user-picker";
 import type { CsConversationRow } from "@/components/support/admin/cs-conversation-item";
 import { CsChatHeader } from "@/components/support/admin/cs-chat-header";
 import {
@@ -34,6 +35,7 @@ export function AdminSupportDesk() {
   const [ctx, setCtx] = useState<CsContextPayload | null>(null);
   const [ctxLoading, setCtxLoading] = useState(false);
   const [tutorProfileId, setTutorProfileId] = useState<string | null>(null);
+  const [userPickerOpen, setUserPickerOpen] = useState(false);
 
   const load = useCallback(
     async (silent = false) => {
@@ -172,12 +174,20 @@ export function AdminSupportDesk() {
     ) : (
       <Box className="hidden min-h-0 flex-1 flex-col items-center justify-center bg-[#f5f6f8] text-sm text-gray-400 md:flex">
         <p>选择左侧会话开始处理</p>
-        <p className="mt-1 text-xs text-gray-300">支持搜索昵称与需求标题</p>
+        <p className="mt-1 text-xs text-gray-300">支持搜索昵称，或点「联系用户」主动发消息</p>
       </Box>
     );
 
   return (
     <Box className="flex h-dvh min-h-0 flex-col overflow-hidden bg-[#f0f1f3]">
+      <CsUserPicker
+        open={userPickerOpen}
+        onOpenChange={setUserPickerOpen}
+        onConversationReady={(conversationId) => {
+          setActiveId(conversationId);
+          void load(true);
+        }}
+      />
       <CsStatsBar />
 
       <Box className="flex min-h-0 flex-1 overflow-hidden">
@@ -194,6 +204,7 @@ export function AdminSupportDesk() {
           onStatusFilter={setStatusFilter}
           onSelect={setActiveId}
           onRetry={() => void load(false)}
+          onNewChat={() => setUserPickerOpen(true)}
           className={cn(showMobileChat && "hidden md:flex")}
         />
 

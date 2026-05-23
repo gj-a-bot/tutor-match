@@ -1,6 +1,81 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getSupportAdminId } from "@/lib/chat/support";
+import { getOrCreateSupportSession, insertHubMessage } from "@/lib/chat/support-hub";
+import type { UserRole } from "@/types/database";
+
+/** 管理员主动与指定用户建立客服会话 */
+export async function POST(request: Request) {
+  try {
+    const auth = await requireAdmin();
+    if ("error" in auth && auth.error) return auth.error;
+
+    const body = (await request.json()) as { userId?: string };
+    const targetUserId = body.userId?.trim();
+    if (!targetUserId) {
+      return NextResponse.json({ error: "请指定用户" }, { status: 400 });
+    }
+
+    const db = createAdminClient();
+    const { data: profile, error: profileErr } = await db
+      .from("profiles")
+      .select("id,role,display_name,email")
+      .eq("id", targetUserId)
+      .maybeSingle();
+
+    if (profileErr || !profile) {
+      return NextResponse.json({ error: "用户不存在" }, { status: 404 });
+    }
+
+    if (profile.role === "admin") {
+      return NextResponse.json({ error: "不能对管理员账号发起会话" }, { status: 400 });
+    }
+
+    const result = await getOrCreateSupportSession(db, {
+      userId: targetUserId,
+      userRole: profile.role as UserRole,
+      intent: "general",
+      summary: `管理员主动联系 · ${profile.display_name || profile.email || "用户"}`,
+    });
+
+    if (!result.session) {
+      return NextResponse.json(
+        { error: result.error ?? "创建会话失败" },
+        { status: 500 }
+      );
+    }
+
+    const adminId = (await getSupportAdminId(db)) ?? auth.user.id;
+    await insertHubMessage(db, {
+      chatId: result.session.chatId,
+      conversationId: result.session.conversationId,
+      senderId: adminId,
+      content: "平台客服已与您建立联系，有任何问题请直接留言。",
+      messageType: "system",
+      metadata: { type: "admin_initiated" },
+      fromUser: false,
+    });
+
+    const { data: conv } = await db
+      .from("support_conversations")
+      .select(
+        "id,user_id,intent,status,cs_status,last_message,last_message_at,unread_count_admin,priority,related_tutor_id,related_request_id,chat_id,summary,payment_status,profiles:user_id(id,display_name,avatar_url,role,email,parent_membership,vip_expires_at)"
+      )
+      .eq("id", result.session.conversationId)
+      .single();
+
+    return NextResponse.json({
+      success: true,
+      conversationId: result.session.conversationId,
+      chatId: result.session.chatId,
+      conversation: conv,
+    });
+  } catch (err) {
+    console.error("POST /api/admin/support/conversations:", err);
+    return NextResponse.json({ error: "创建会话失败" }, { status: 500 });
+  }
+}
 
 export async function GET(request: Request) {
   try {

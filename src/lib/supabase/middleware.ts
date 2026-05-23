@@ -77,11 +77,9 @@ export async function updateSession(request: NextRequest) {
       }
     );
 
-    // 读本地 Cookie 即可，不走外网，避免整站每次请求卡 5 秒
     const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user ?? null;
+      data: { user },
+    } = await supabase.auth.getUser();
 
     const forceAuthView = request.nextUrl.searchParams.get("force") === "1";
 

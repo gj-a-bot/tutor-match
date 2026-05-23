@@ -8,6 +8,7 @@ import {
 } from "@/lib/chat/support-hub";
 import { reviewApplication } from "@/lib/platform/applications";
 import { setRequestMatching } from "@/lib/platform/dispatch";
+import { syncConversationAfterApplicationAccepted } from "@/lib/platform/sync-accepted-application-ops";
 
 const ACCEPT_NOTICE =
   "家长已接受该大学生家教申请，请客服协助双方沟通。";
@@ -37,6 +38,10 @@ export async function completeParentAcceptApplication(
 
   const requestId = app.request_id as string;
   const tutorUserId = app.tutor_id as string;
+
+  if (tutorUserId === parentId) {
+    return { ok: false, error: "不能接受自己的投递，请使用不同账号测试" };
+  }
 
   if (requestId) {
     await setRequestMatching(supabase, requestId);
@@ -69,6 +74,20 @@ export async function completeParentAcceptApplication(
       ok: false,
       error: sessionResult.error ?? "接入客服失败",
     };
+  }
+
+  const tutorName = (app.tutor_profiles as { name?: string } | null)?.name ?? "大学生";
+  const opsSync = await syncConversationAfterApplicationAccepted(supabase, {
+    conversationId: sessionResult.session.conversationId,
+    parentId,
+    tutorUserId,
+    requestId,
+    applicationId,
+    summary: `家长已接受 ${tutorName} 的投递 · 待客服撮合收款`,
+  });
+
+  if (!opsSync.ok) {
+    return { ok: false, error: opsSync.error ?? "同步客服撮合失败" };
   }
 
   const adminId = await getSupportAdminId(supabase);

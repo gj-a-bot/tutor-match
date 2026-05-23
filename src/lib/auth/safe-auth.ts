@@ -21,16 +21,26 @@ export async function signInWithPasswordSafe(
   );
 }
 
-/** 带超时的 getSession */
-export async function getSessionSafe(supabase: SupabaseClient) {
+/** 带超时的 getUser（服务端校验 JWT，勿用 getSession().user 作可信身份） */
+export async function getUserSafe(supabase: SupabaseClient) {
   try {
-    return await runRequest(() => supabase.auth.getSession(), {
+    return await runRequest(() => supabase.auth.getUser(), {
       timeoutMs: 8000,
       retries: 1,
       label: "获取登录状态",
     });
   } catch (err) {
-    console.warn("getSessionSafe:", err);
-    return { data: { session: null }, error: normalizeError(err) };
+    console.warn("getUserSafe:", err);
+    return { data: { user: null }, error: normalizeError(err) };
   }
+}
+
+/** @deprecated 请使用 getUserSafe */
+export async function getSessionSafe(supabase: SupabaseClient) {
+  const { data, error } = await getUserSafe(supabase);
+  const user = data?.user ?? null;
+  return {
+    data: { session: user ? { user } : null },
+    error,
+  };
 }

@@ -120,6 +120,19 @@ export function PlatformOpsPanel() {
   const [kefuDialogConvId, setKefuDialogConvId] = useState<string | null>(null);
   const [sendingKefu, setSendingKefu] = useState(false);
 
+  const removeConversation = async (conversationId: string) => {
+    if (!window.confirm("确定删除该客服撮合记录？关联聊天消息将一并删除。")) return;
+    const res = await fetch(`/api/admin/conversations/${conversationId}`, {
+      method: "DELETE",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      alert((data as { error?: string }).error ?? "删除失败");
+      return;
+    }
+    void load();
+  };
+
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -311,7 +324,9 @@ export function PlatformOpsPanel() {
             {conversations.map((c) => {
               const tutor = c.tutor_profile;
               const req = c.related_request;
-              const hasTutor = Boolean(c.matched_tutor_id ?? c.related_tutor_id);
+              const tutorUserId = c.matched_tutor_id ?? c.related_tutor_id;
+              const isSelfMatch = Boolean(tutorUserId && tutorUserId === c.user_id);
+              const hasTutor = Boolean(tutorUserId) && !isSelfMatch;
               const requestAlreadyAssigned = Boolean(req?.assigned_tutor_user_id);
 
               return (
@@ -366,9 +381,15 @@ export function PlatformOpsPanel() {
                           </p>
                         )}
                       </Box>
+                    ) : isSelfMatch ? (
+                      <Box className="rounded-lg border border-red-200 bg-red-50 p-3 sm:col-span-2 text-sm text-red-800">
+                        异常记录：家长与大学生为同一账号，无法撮合。请删除后让家长用正确流程重新接受投递。
+                      </Box>
                     ) : (
                       <Box className="rounded-lg border border-amber-200 bg-amber-50 p-3 sm:col-span-2 text-sm text-amber-800">
-                        未关联学习伙伴，请让家长从学长详情页「联系 TA」发起咨询。
+                        {c.related_application_id
+                          ? "已接受投递但尚未关联大学生，请刷新页面；若仍存在请删除后重新接受。"
+                          : "未关联学习伙伴，请让家长从学长详情页「联系 TA」或接受投递后进入。"}
                       </Box>
                     )}
 
@@ -458,10 +479,20 @@ export function PlatformOpsPanel() {
                   </Box>
 
                   <Box className="mt-3 flex flex-wrap gap-2">
+                    {(isSelfMatch || !hasTutor) && !c.order_id && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="border-red-200 text-red-600 hover:bg-red-50"
+                        onClick={() => void removeConversation(c.id)}
+                      >
+                        删除异常记录
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={!hasTutor || requestAlreadyAssigned}
+                      disabled={!hasTutor || requestAlreadyAssigned || isSelfMatch}
                       onClick={() => confirmMatch(c.id)}
                     >
                       1. 确认撮合

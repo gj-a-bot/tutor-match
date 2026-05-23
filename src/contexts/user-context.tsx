@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
-import { getSessionSafe } from "@/lib/auth/safe-auth";
+import { getUserSafe } from "@/lib/auth/safe-auth";
 import { fetchProfileOnce, invalidateProfileCache } from "@/lib/profile/fetch-profile";
 import { readProfileSessionCache } from "@/lib/profile/session-cache";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
@@ -136,10 +136,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
       }
       try {
         const {
-          data: { session },
-        } = await getSessionSafe(supabase);
+          data: { user: authUser },
+        } = await getUserSafe(supabase);
         if (!mounted) return;
-        const authUser = session?.user ?? null;
         if (authUser) {
           const cached = readProfileSessionCache(authUser.id);
           if (cached) {
@@ -149,7 +148,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         }
         syncUser(authUser, true);
       } catch (err) {
-        console.warn("auth getSession:", err);
+        console.warn("auth getUser:", err);
         if (mounted) {
           toastError("网络异常，登录状态加载失败");
           syncUser(null, false);
