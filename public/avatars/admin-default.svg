@@ -3,5 +3,6 @@
   <circle cx="48" cy="40" r="16" fill="#00BE6E"/>
   <circle cx="48" cy="42" r="12" fill="#FFE4C4"/>
   <rect x="28" y="58" width="40" height="18" rx="6" fill="#F9A825"/>
-  <text x="48" y="71" text-anchor="middle" fill="white" font-size="9" font-family="system-ui,sans-serif" font-weight="700">¢</text>
+  <text x="48" y="71" text-anchor="middle" fill="white" font-size="9" font-family="system-ui,sans-serif" font-weight="700">ï¿½
+</text>
 </svg>
