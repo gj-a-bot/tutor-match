@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { NetworkFallback } from "@/components/common/network-fallback";
+import { isChunkLoadError } from "@/lib/api/request";
 
 export default function Error({
   error,
@@ -14,32 +16,28 @@ export default function Error({
   useEffect(() => {
     console.error(error);
     const msg = error?.message ?? "";
-    const isChunk =
-      msg.includes("ChunkLoadError") ||
-      msg.includes("Loading chunk") ||
-      msg.includes("Failed to fetch dynamically imported module");
-    if (
-      isChunk &&
-      process.env.NODE_ENV === "development" &&
-      !sessionStorage.getItem("tutor-match-chunk-reload")
-    ) {
-      sessionStorage.setItem("tutor-match-chunk-reload", "1");
-      window.location.reload();
+    if (isChunkLoadError(msg)) {
+      const count = Number(sessionStorage.getItem("tutor-match-chunk-reload") || "0");
+      if (count < 2) {
+        sessionStorage.setItem("tutor-match-chunk-reload", String(count + 1));
+        window.location.reload();
+      }
     }
   }, [error]);
 
   return (
-    <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center px-4 text-center">
-      <h1 className="text-xl font-bold text-boss-dark">页面加载出错</h1>
-      <p className="mt-3 text-sm text-gray-500">
-        可能是网络或登录状态异常。您可以重试，或前往登录页。
-      </p>
-      <div className="mt-6 flex gap-3">
-        <Button variant="boss" onClick={() => reset()}>
-          重试
-        </Button>
+    <div className="mx-auto max-w-lg px-4 py-12">
+      <NetworkFallback
+        title="页面加载出错"
+        description="可能是网络波动或资源加载失败，请重试"
+        onRetry={() => reset()}
+      />
+      <div className="mt-4 flex justify-center gap-3">
+        <Link href="/">
+          <Button variant="outline">返回首页</Button>
+        </Link>
         <Link href="/auth/login">
-          <Button variant="outline">去登录</Button>
+          <Button variant="ghost">去登录</Button>
         </Link>
       </div>
     </div>

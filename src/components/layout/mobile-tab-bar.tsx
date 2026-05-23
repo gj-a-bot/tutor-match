@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { motion } from "framer-motion";
 import { Home, FileText, MessageCircle, User, GraduationCap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { UnreadBadge } from "@/components/common/unread-badge";
@@ -130,11 +129,7 @@ export function MobileTabBar() {
               )}
             >
               {active && (
-                <motion.span
-                  layoutId="tab-highlight"
-                  className="absolute inset-x-1 inset-y-0.5 rounded-2xl bg-[#FFF8E1]"
-                  transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                />
+                <span className="absolute inset-x-1 inset-y-0.5 rounded-2xl bg-[#FFF8E1]" />
               )}
               <span className="relative z-10 flex flex-col items-center gap-0.5">
                 <span className="relative">

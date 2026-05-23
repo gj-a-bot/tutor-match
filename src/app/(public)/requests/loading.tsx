@@ -2,7 +2,7 @@ import { FilterSkeleton, ListSkeleton, SearchBarSkeleton } from "@/components/ui
 
 export default function RequestsLoading() {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+    <div className="page-container">
       <SearchBarSkeleton />
       <div className="mt-8 grid gap-8 lg:grid-cols-[240px_1fr]">
         <FilterSkeleton />

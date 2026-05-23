@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { FilePlus, ArrowRight } from "lucide-react";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SearchBar } from "@/components/search/search-bar";
 import { FilterPanel } from "@/components/search/filter-panel";
@@ -8,13 +9,17 @@ import { BrowseStickyHeader } from "@/components/search/browse-sticky-header";
 import { TutorsBrowseList } from "@/components/tutor/tutors-browse-list";
 import { Pagination } from "@/components/ui/pagination";
 import { Button } from "@/components/ui/button";
-import { PAGE_SIZE } from "@/lib/constants/pagination";
+import { BROWSE_PAGE_SIZE } from "@/lib/constants/pagination";
 import { SearchBarSkeleton } from "@/components/ui/skeleton";
-import { redirect } from "next/navigation";
 import { checkTutorsBrowseAccess } from "@/lib/platform/tutors-access";
 import { isVipParent } from "@/lib/platform/membership";
+import { fetchTutorsBrowsePage } from "@/lib/browse/fetch-tutors-browse";
+import {
+  tutorFiltersFromSearchParams,
+  tutorFiltersToSearchParams,
+} from "@/lib/browse/tutor-browse-filters";
 import { VipTutorsBlocked } from "@/components/platform/vip-tutors-blocked";
-import type { Profile, TutorProfile } from "@/types/database";
+import type { Profile } from "@/types/database";
 
 export const revalidate = 30;
 
@@ -25,6 +30,7 @@ interface PageProps {
 /** VIP 家长：找学长 + 发布需求整合入口 */
 export default async function ParentHubPage({ searchParams: params }: PageProps) {
   const page = Math.max(1, parseInt(params.page || "1", 10));
+  const filters = tutorFiltersFromSearchParams(params);
   const supabase = await createClient();
 
   const access = await checkTutorsBrowseAccess(supabase);
@@ -48,52 +54,11 @@ export default async function ParentHubPage({ searchParams: params }: PageProps)
     isVip = isVipParent(profile as Profile | null);
   }
 
-  let query = supabase
-    .from("tutor_profiles")
-    .select(
-      "id,user_id,name,school,major,subjects,hourly_rate,regions,teaching_mode,tags,avatar_url,status,view_count,created_at,current_status,active_order_count,completed_order_count,max_concurrent_orders,response_speed_label,school_verified,completion_rate,avg_rating",
-      { count: "exact" }
-    )
-    .eq("status", "approved");
-
-  if (params.q) {
-    query = query.or(
-      `name.ilike.%${params.q}%,school.ilike.%${params.q}%,bio.ilike.%${params.q}%`
-    );
-  }
-  if (params.subject && params.subject !== "all") {
-    query = query.contains("subjects", [params.subject]);
-  }
-  if (params.city && params.city !== "all") {
-    query = query.contains("regions", [params.city]);
-  }
-  if (params.mode && params.mode !== "all") {
-    query = query.eq("teaching_mode", params.mode);
-  }
-  if (params.minRate) {
-    query = query.gte("hourly_rate", parseInt(params.minRate, 10));
-  }
-  if (params.maxRate) {
-    query = query.lte("hourly_rate", parseInt(params.maxRate, 10));
-  }
-  if (params.tag && params.tag !== "all") {
-    query = query.contains("tags", [params.tag]);
-  }
-
-  const from = (page - 1) * PAGE_SIZE;
-  const { data: tutors, count } = await query
-    .order("created_at", { ascending: false })
-    .range(from, from + PAGE_SIZE - 1);
-
-  const totalPages = Math.ceil((count || 0) / PAGE_SIZE);
-  const hasMore = page < totalPages;
+  const browseResult = await fetchTutorsBrowsePage(supabase, filters, page);
+  const totalPages = Math.ceil(browseResult.count / BROWSE_PAGE_SIZE);
 
   const buildPageUrl = (p: number) => {
-    const sp = new URLSearchParams();
-    Object.entries(params).forEach(([k, v]) => {
-      if (v) sp.set(k, v);
-    });
-    sp.set("page", String(p));
+    const sp = tutorFiltersToSearchParams(filters, p);
     return `/parent?${sp.toString()}`;
   };
 
@@ -143,9 +108,10 @@ export default async function ParentHubPage({ searchParams: params }: PageProps)
           />
 
           <TutorsBrowseList
-            initialTutors={(tutors || []) as TutorProfile[]}
+            cacheKind="parent-tutors"
+            initialTutors={browseResult.error ? undefined : browseResult.tutors}
             initialPage={page}
-            hasMore={hasMore}
+            hasMore={browseResult.hasMore}
             isVip={isVip}
           />
 

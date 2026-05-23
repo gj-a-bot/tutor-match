@@ -1,21 +1,34 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { UserProvider } from "@/contexts/user-context";
 import { UnreadMessagesProvider } from "@/contexts/unread-messages-context";
-import { DevChunkRecovery } from "@/components/dev/dev-chunk-recovery";
+import {
+  ToastProvider,
+  bindGlobalToastError,
+  useToast,
+} from "@/contexts/toast-context";
+import { GlobalChunkRecovery } from "@/components/common/global-chunk-recovery";
+
+function ToastGlobalBinder() {
+  const { error } = useToast();
+  useEffect(() => {
+    bindGlobalToastError(error);
+  }, [error]);
+  return null;
+}
 
 /**
  * 根级 Provider 壳：结构固定、不随路由切换挂载/卸载，避免 ChunkLoadError。
- * 勿在此引入 Navbar / SiteShell / 业务组件。
  */
 export function ProviderShell({ children }: { children: ReactNode }) {
   return (
-    <UserProvider>
-      <UnreadMessagesProvider>
-        <DevChunkRecovery />
-        {children}
-      </UnreadMessagesProvider>
-    </UserProvider>
+    <ToastProvider>
+      <ToastGlobalBinder />
+      <GlobalChunkRecovery />
+      <UserProvider>
+        <UnreadMessagesProvider>{children}</UnreadMessagesProvider>
+      </UserProvider>
+    </ToastProvider>
   );
 }

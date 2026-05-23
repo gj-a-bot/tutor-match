@@ -3,34 +3,43 @@
 import { Suspense, memo } from "react";
 import { useSearchParams } from "next/navigation";
 import { TutorCard } from "@/components/tutor/tutor-card";
-import { LoadMoreList } from "@/components/list/load-more-list";
+import { BrowseInfiniteList } from "@/components/list/browse-infinite-list";
+import { BrowseListSkeleton } from "@/components/list/list-states";
+import { tutorFiltersFromSearchParams, tutorFiltersKey } from "@/lib/browse/tutor-browse-filters";
 import type { TutorProfile } from "@/types/database";
 
 interface TutorsBrowseListProps {
-  initialTutors: TutorProfile[];
-  initialPage: number;
-  hasMore: boolean;
+  initialTutors?: TutorProfile[];
+  initialPage?: number;
+  hasMore?: boolean;
   isVip: boolean;
+  /** 与 /tutors 区分缓存（家长中心用 parent-tutors） */
+  cacheKind?: "tutors" | "parent-tutors";
 }
 
 function TutorsBrowseListInner({
   initialTutors,
-  initialPage,
-  hasMore,
+  initialPage = 1,
+  hasMore = false,
   isVip,
+  cacheKind = "tutors",
 }: TutorsBrowseListProps) {
   const searchParams = useSearchParams();
-  const listKey = searchParams.toString();
+  const filters = tutorFiltersFromSearchParams(searchParams);
+  const filtersKey = tutorFiltersKey(filters);
 
   return (
-    <LoadMoreList
-      key={listKey}
+    <BrowseInfiniteList
+      cacheKind={cacheKind}
+      dataKey="tutors"
+      filtersKey={filtersKey}
+      apiPath="/api/browse/tutors"
       initialItems={initialTutors}
       initialPage={initialPage}
-      hasMore={hasMore}
-      apiPath="/api/browse/tutors"
+      initialHasMore={hasMore}
       keyExtractor={(t) => t.id}
       emptyText="暂无符合条件的学长学姐"
+      layout="grid"
       renderItem={(tutor) => (
         <TutorCard tutor={tutor} showContact={isVip} isVip={isVip} />
       )}
@@ -38,9 +47,11 @@ function TutorsBrowseListInner({
   );
 }
 
-export const TutorsBrowseList = memo(function TutorsBrowseList(props: TutorsBrowseListProps) {
+export const TutorsBrowseList = memo(function TutorsBrowseList(
+  props: TutorsBrowseListProps
+) {
   return (
-    <Suspense fallback={<p className="py-12 text-center text-gray-400">加载中…</p>}>
+    <Suspense fallback={<BrowseListSkeleton count={6} layout="grid" />}>
       <TutorsBrowseListInner {...props} />
     </Suspense>
   );

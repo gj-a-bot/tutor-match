@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { ensureProfile } from "@/lib/auth/ensure-profile";
+import { signInWithPasswordSafe } from "@/lib/auth/safe-auth";
+import { getUserFacingErrorMessage } from "@/lib/api/request";
 import {
   getRoleAwareLoginDestination,
   syncSessionToServer,
@@ -83,10 +85,11 @@ export default function LoginPage() {
 
     try {
       const normalizedEmail = normalizeEmail(email);
-      const { data: signInData, error: authError } = await supabase.auth.signInWithPassword({
-        email: normalizedEmail,
-        password,
-      });
+      const { data: signInData, error: authError } = await signInWithPasswordSafe(
+        supabase,
+        normalizedEmail,
+        password
+      );
 
       if (authError) {
         setError(getAuthErrorMessage(authError));
@@ -152,7 +155,7 @@ export default function LoginPage() {
       router.refresh();
       router.replace(destination);
     } catch (err) {
-      setError(getAuthExceptionMessage(err));
+      setError(getUserFacingErrorMessage(err) || getAuthExceptionMessage(err));
       setLoading(false);
     }
   };

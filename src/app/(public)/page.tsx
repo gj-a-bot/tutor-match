@@ -1,36 +1,23 @@
 import { Suspense } from "react";
-import { createClient } from "@/lib/supabase/server";
-import { getCachedHomeData } from "@/lib/data/home";
+import { getInitialRole } from "@/lib/auth/get-initial-role";
+import { getCachedHomeTutors } from "@/lib/data/home-tutors";
 import { HomePageView } from "@/components/home/home-page-view";
-import { SearchBarSkeleton } from "@/components/ui/skeleton";
-import type { UserRole } from "@/types/database";
+import { HomePageSkeleton } from "@/components/home/home-page-skeleton";
 
 export const revalidate = 60;
 
 export default async function HomePage() {
-  const { tutors, requests, registeredTutorCount } = await getCachedHomeData();
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  let initialRole: UserRole | null = null;
-  if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle();
-    initialRole = (profile?.role as UserRole) ?? null;
-  }
+  const [{ tutors, registeredTutorCount }, initialRole] = await Promise.all([
+    getCachedHomeTutors(),
+    getInitialRole(),
+  ]);
 
   return (
-    <div className="min-h-dvh bg-[#f5f5f5] overflow-x-hidden">
+    <div className="min-h-dvh overflow-x-hidden bg-[#f5f5f5]">
       <div className="page-container !py-0 md:!py-6">
-        <Suspense fallback={<SearchBarSkeleton />}>
+        <Suspense fallback={<HomePageSkeleton />}>
           <HomePageView
             tutors={tutors}
-            requests={requests}
             registeredTutorCount={registeredTutorCount}
             initialRole={initialRole}
           />

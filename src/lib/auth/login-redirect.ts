@@ -1,22 +1,29 @@
+import { runRequest } from "@/lib/api/request";
+
 /** 将客户端 session 同步到服务端 cookie（供 middleware 识别） */
 export async function syncSessionToServer(session: {
   access_token: string;
   refresh_token: string;
 }) {
-  const res = await fetch("/api/auth/set-session", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      access_token: session.access_token,
-      refresh_token: session.refresh_token,
-    }),
-    credentials: "same-origin",
-  });
+  await runRequest(
+    async () => {
+      const res = await fetch("/api/auth/set-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          access_token: session.access_token,
+          refresh_token: session.refresh_token,
+        }),
+        credentials: "same-origin",
+      });
 
-  if (!res.ok) {
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(data.error || "登录状态同步失败");
-  }
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error || "登录状态同步失败");
+      }
+    },
+    { timeoutMs: 10_000, retries: 1, label: "同步登录状态" }
+  );
 }
 
 /** 登录成功后的安全跳转路径，避免跳回登录页造成死循环 */

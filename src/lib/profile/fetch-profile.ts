@@ -1,9 +1,14 @@
-import { withTimeout } from "@/lib/async/with-timeout";
+import { safeSupabaseQuery } from "@/lib/api/request";
 import { PROFILE_SELECT_COLUMNS } from "@/lib/profile/columns";
+import {
+  clearProfileSessionCache,
+  readProfileSessionCache,
+  writeProfileSessionCache,
+} from "@/lib/profile/session-cache";
 import type { Profile } from "@/types/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const PROFILE_TIMEOUT_MS = 6000;
+const PROFILE_TIMEOUT_MS = 8000;
 const cache = new Map<string, Profile | null>();
 const inflight = new Map<string, Promise<Profile | null>>();
 
@@ -16,6 +21,7 @@ export function invalidateProfileCache(userId?: string) {
   }
   cache.clear();
   inflight.clear();
+  clearProfileSessionCache();
 }
 
 /**
@@ -30,6 +36,14 @@ export async function fetchProfileOnce(
     return cache.get(userId) ?? null;
   }
 
+  if (!options?.force) {
+    const sessionCached = readProfileSessionCache(userId);
+    if (sessionCached) {
+      cache.set(userId, sessionCached);
+      return sessionCached;
+    }
+  }
+
   const existing = inflight.get(userId);
   if (existing && !options?.force) {
     return existing;
@@ -37,24 +51,26 @@ export async function fetchProfileOnce(
 
   const promise = (async (): Promise<Profile | null> => {
     try {
-      const result = await withTimeout(
-        supabase
-          .from("profiles")
-          .select(PROFILE_SELECT_COLUMNS)
-          .eq("id", userId)
-          .maybeSingle(),
-        PROFILE_TIMEOUT_MS,
-        { data: null, error: null }
+      const { data, error } = await safeSupabaseQuery(
+        "加载个人资料",
+        () =>
+          supabase
+            .from("profiles")
+            .select(PROFILE_SELECT_COLUMNS)
+            .eq("id", userId)
+            .maybeSingle(),
+        { timeoutMs: PROFILE_TIMEOUT_MS }
       );
 
-      if (result.error) {
-        console.warn("fetchProfileOnce:", result.error.message);
+      if (error) {
+        console.warn("fetchProfileOnce:", error.message);
         cache.set(userId, null);
         return null;
       }
 
-      cache.set(userId, result.data);
-      return result.data;
+      cache.set(userId, data);
+      if (data) writeProfileSessionCache(userId, data);
+      return data;
     } catch (err) {
       console.warn("fetchProfileOnce:", err);
       cache.set(userId, null);

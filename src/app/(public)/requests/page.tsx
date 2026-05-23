@@ -8,10 +8,10 @@ import { BrowseStickyHeader } from "@/components/search/browse-sticky-header";
 import { RequestsBrowseList } from "@/components/request/requests-browse-list";
 import { Pagination } from "@/components/ui/pagination";
 import { Button } from "@/components/ui/button";
-import { PAGE_SIZE } from "@/lib/constants/pagination";
+import { BROWSE_PAGE_SIZE } from "@/lib/constants/pagination";
 import { SearchBarSkeleton } from "@/components/ui/skeleton";
-import { fetchBrowseRequests } from "@/lib/platform/request-browse-query";
-import type { ParentRequest } from "@/types/database";
+import { fetchRequestsBrowsePage } from "@/lib/browse/fetch-requests-browse";
+import { requestFiltersFromSearchParams } from "@/lib/browse/request-browse-filters";
 
 export const revalidate = 30;
 
@@ -21,8 +21,8 @@ interface PageProps {
 
 export default async function RequestsPage({ searchParams: params }: PageProps) {
   const page = Math.max(1, parseInt(params.page || "1", 10));
+  const filters = requestFiltersFromSearchParams(params);
   const supabase = await createClient();
-  const from = (page - 1) * PAGE_SIZE;
 
   const {
     data: { user },
@@ -40,22 +40,8 @@ export default async function RequestsPage({ searchParams: params }: PageProps) 
     showTutorIncome = viewer?.role === "tutor";
   }
 
-  const { requests, count } = await fetchBrowseRequests(
-    supabase,
-    {
-      q: params.q,
-      subject: params.subject,
-      grade: params.grade,
-      region: params.region,
-      mode: params.mode,
-      lifecycle: params.lifecycle,
-    },
-    from,
-    from + PAGE_SIZE - 1
-  );
-
-  const totalPages = Math.ceil(count / PAGE_SIZE);
-  const hasMore = page < totalPages;
+  const browseResult = await fetchRequestsBrowsePage(supabase, filters, page);
+  const totalPages = Math.ceil(browseResult.count / BROWSE_PAGE_SIZE);
 
   const buildPageUrl = (p: number) => {
     const sp = new URLSearchParams();
@@ -98,9 +84,9 @@ export default async function RequestsPage({ searchParams: params }: PageProps) 
           />
 
           <RequestsBrowseList
-            initialRequests={(requests || []) as ParentRequest[]}
+            initialRequests={browseResult.error ? undefined : browseResult.requests}
             initialPage={page}
-            hasMore={hasMore}
+            hasMore={browseResult.hasMore}
             showTutorIncome={showTutorIncome}
           />
 

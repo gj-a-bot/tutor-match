@@ -3,7 +3,6 @@
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import {
   Search,
   Headphones,
@@ -20,9 +19,10 @@ import {
 import { useUser } from "@/hooks/use-user";
 import { AuthGatedLink } from "@/components/auth/auth-gated-link";
 import { useLoginRequired } from "@/components/auth/login-required-dialog";
+import { HomeRequestsLazy } from "@/components/home/home-requests-lazy";
 import { HomeTutorSlideCard } from "@/components/home/mobile/home-tutor-slide-card";
 import { TutorHeroIllustration } from "@/components/home/mobile/tutor-hero-illustration";
-import type { ParentRequest, TutorProfile } from "@/types/database";
+import type { TutorProfile } from "@/types/database";
 import type { UserRole } from "@/types/database";
 
 const HOT_TAGS = ["数学", "英语", "考研", "专升本", "编程", "一对一辅导"] as const;
@@ -40,11 +40,6 @@ const ADVANTAGES = [
   { icon: Shield, title: "更靠谱", lines: ["客服审核+学校认证", "平台信用体系保障"] },
   { icon: Wallet, title: "更划算", lines: ["比机构便宜30%-50%", "大学生一对一辅导"] },
 ] as const;
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 8 },
-  show: { opacity: 1, y: 0 },
-};
 
 /** 统一模块顶栏：黄渐变标题区 + 白底内容区 */
 function SectionBlock({
@@ -73,14 +68,12 @@ function SectionBlock({
 
 interface MobileHomePageProps {
   tutors: TutorProfile[];
-  requests: ParentRequest[];
   registeredTutorCount: number;
   initialRole: UserRole | null;
 }
 
 export function MobileHomePage({
   tutors,
-  requests,
   registeredTutorCount,
   initialRole,
 }: MobileHomePageProps) {
@@ -152,14 +145,9 @@ export function MobileHomePage({
         </div>
       </header>
 
-      <motion.div
-        initial="hidden"
-        animate="show"
-        variants={{ show: { transition: { staggerChildren: 0.05 } } }}
-        className="space-y-2.5 px-3 pt-2.5"
-      >
+      <div className="space-y-2.5 px-3 pt-2.5">
         {/* Hero：插画仅在标题行，不压住搜索区 */}
-        <motion.section variants={fadeUp} className="overflow-hidden rounded-2xl border border-[#FFE082]/40 shadow-sm">
+        <section className="overflow-hidden rounded-2xl border border-[#FFE082]/40 shadow-sm">
           <div className="bg-gradient-to-br from-[#FFE082] via-[#FFD54F] to-[#FFCA28] p-3">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
@@ -216,10 +204,10 @@ export function MobileHomePage({
               ))}
             </div>
           </div>
-        </motion.section>
+        </section>
 
         {/* 核心 CTA */}
-        <motion.div variants={fadeUp}>
+        <div>
           <SectionBlock
             title="快速找老师"
             subtitle={
@@ -230,21 +218,15 @@ export function MobileHomePage({
           >
             {isParent || isGuest ? (
               <AuthGatedLink href={publishHref} className="block">
-                <motion.div
-                  whileTap={{ scale: 0.98 }}
-                  className="flex h-10 w-full items-center justify-center rounded-xl bg-[#FFD54F] text-[13px] font-bold text-[#1a1a1a] shadow-sm"
-                >
+                <div className="flex h-10 w-full items-center justify-center rounded-xl bg-[#FFD54F] text-[13px] font-bold text-[#1a1a1a] shadow-sm active:scale-[0.98]">
                   去发布家教需求
-                </motion.div>
+                </div>
               </AuthGatedLink>
             ) : isTutor ? (
               <AuthGatedLink href={tutorMarketHref} className="block">
-                <motion.div
-                  whileTap={{ scale: 0.98 }}
-                  className="flex h-10 w-full items-center justify-center rounded-xl bg-[#FFD54F] text-[13px] font-bold text-[#1a1a1a] shadow-sm"
-                >
+                <div className="flex h-10 w-full items-center justify-center rounded-xl bg-[#FFD54F] text-[13px] font-bold text-[#1a1a1a] shadow-sm active:scale-[0.98]">
                   去接单赚钱
-                </motion.div>
+                </div>
               </AuthGatedLink>
             ) : null}
             <p className="mt-2 text-center text-[9px] text-gray-500">
@@ -257,10 +239,10 @@ export function MobileHomePage({
               查看详情 <ChevronRight className="h-3 w-3" />
             </AuthGatedLink>
           </SectionBlock>
-        </motion.div>
+        </div>
 
         {isTutor && (
-          <motion.div variants={fadeUp}>
+          <div>
             <SectionBlock title="大学生工作台" subtitle="完善资料 · 浏览需求">
               <div className="grid grid-cols-2 gap-2">
                 <AuthGatedLink href="/tutor/edit">
@@ -279,10 +261,10 @@ export function MobileHomePage({
                 </AuthGatedLink>
               </div>
             </SectionBlock>
-          </motion.div>
+          </div>
         )}
 
-        <motion.div variants={fadeUp}>
+        <div>
           <SectionBlock
             title="为什么家长都在这里找家教"
             subtitle="平台审核 · 大学生认证 · 更放心"
@@ -304,10 +286,10 @@ export function MobileHomePage({
               ))}
             </div>
           </SectionBlock>
-        </motion.div>
+        </div>
 
         {tutors.length > 0 && (isGuest || isParent || !isTutor) && (
-          <motion.div variants={fadeUp}>
+          <div>
             <SectionBlock title="热门大学生老师" subtitle="平台推荐 · 已审核">
               <div className="-mx-1 flex gap-2 overflow-x-auto pb-0.5 scrollbar-hide">
                 {tutors.map((tutor) => (
@@ -315,34 +297,18 @@ export function MobileHomePage({
                 ))}
               </div>
             </SectionBlock>
-          </motion.div>
+          </div>
         )}
 
-        {isTutor && requests.length > 0 && (
-          <motion.div variants={fadeUp}>
+        {isTutor && (
+          <div>
             <SectionBlock title="最新家教需求" subtitle="抢先投递 · 提高接单率">
-              <div className="-mx-1 flex gap-2 overflow-x-auto pb-0.5 scrollbar-hide">
-                {requests.map((req) => (
-                  <Link
-                    key={req.id}
-                    href={`/requests/${req.id}`}
-                    className="w-[168px] shrink-0 rounded-xl border border-[#FFE082]/40 bg-[#FFFDE7] p-2.5 active:scale-[0.98]"
-                  >
-                    <p className="text-[12px] font-bold text-[#1a1a1a]">
-                      {req.subject} · {req.grade}
-                    </p>
-                    <p className="mt-0.5 text-[10px] text-gray-500">{req.region}</p>
-                    <p className="mt-1.5 text-[12px] font-bold text-[#F9A825]">
-                      ¥{req.hourly_rate ?? req.budget_max ?? "面议"}/时
-                    </p>
-                  </Link>
-                ))}
-              </div>
+              <HomeRequestsLazy enabled={isTutor} />
             </SectionBlock>
-          </motion.div>
+          </div>
         )}
 
-        <motion.footer variants={fadeUp} className="py-3 text-center">
+        <footer className="py-3 text-center">
           {isTutor ? (
             <>
               <p className="text-[12px] font-semibold text-gray-600">做家教 上优学</p>
@@ -354,8 +320,8 @@ export function MobileHomePage({
               <p className="mt-0.5 text-[10px] text-gray-400">—— 真保障 · 真辅导 · 真靠谱 ——</p>
             </>
           )}
-        </motion.footer>
-      </motion.div>
+        </footer>
+      </div>
     </div>
   );
 }

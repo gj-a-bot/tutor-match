@@ -11,8 +11,11 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
+import { getSessionSafe } from "@/lib/auth/safe-auth";
 import { fetchProfileOnce, invalidateProfileCache } from "@/lib/profile/fetch-profile";
+import { readProfileSessionCache } from "@/lib/profile/session-cache";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { useToast } from "@/contexts/toast-context";
 import type { Profile } from "@/types/database";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
@@ -39,6 +42,7 @@ function isAuthRoute(pathname: string | null) {
 export function UserProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const authRoute = isAuthRoute(pathname);
+  const { error: toastError } = useToast();
   const supabase = useMemo(() => getSupabaseBrowserClient(), []);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -133,12 +137,23 @@ export function UserProvider({ children }: { children: ReactNode }) {
       try {
         const {
           data: { session },
-        } = await supabase.auth.getSession();
+        } = await getSessionSafe(supabase);
         if (!mounted) return;
-        syncUser(session?.user ?? null, true);
+        const authUser = session?.user ?? null;
+        if (authUser) {
+          const cached = readProfileSessionCache(authUser.id);
+          if (cached) {
+            profileLoadedForRef.current = authUser.id;
+            setProfile(cached);
+          }
+        }
+        syncUser(authUser, true);
       } catch (err) {
         console.warn("auth getSession:", err);
-        if (mounted) syncUser(null, false);
+        if (mounted) {
+          toastError("网络异常，登录状态加载失败");
+          syncUser(null, false);
+        }
       } finally {
         if (mounted) setAuthLoading(false);
       }
@@ -171,7 +186,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [supabase, loadProfile, authRoute]);
+  }, [supabase, loadProfile, authRoute, toastError]);
 
   const value = useMemo(
     () => ({

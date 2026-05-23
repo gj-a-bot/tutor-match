@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import Link from "next/link";
 import { Headphones } from "lucide-react";
 import { OptimizedAvatar } from "@/components/common/optimized-avatar";
@@ -17,10 +16,7 @@ export function HomeTutorSlideCard({ tutor, requireAuth = false }: HomeTutorSlid
   const subjects = (tutor.subjects || []).slice(0, 3).join(" · ");
 
   const inner = (
-    <motion.div
-      whileTap={{ scale: 0.98 }}
-      className="flex w-[156px] shrink-0 flex-col rounded-xl border border-[#FFE082]/40 bg-white p-2.5 shadow-sm"
-    >
+    <div className="flex w-[156px] shrink-0 flex-col rounded-xl border border-[#FFE082]/40 bg-white p-2.5 shadow-sm active:scale-[0.98]">
       <div className="flex items-center gap-2">
         <OptimizedAvatar
           src={tutor.avatar_url}
@@ -45,7 +41,7 @@ export function HomeTutorSlideCard({ tutor, requireAuth = false }: HomeTutorSlid
         <Headphones className="h-3 w-3" />
         联系客服
       </div>
-    </motion.div>
+    </div>
   );
 
   if (requireAuth) {

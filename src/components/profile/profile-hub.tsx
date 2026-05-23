@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useUser } from "@/hooks/use-user";
 import { isVipParent, getMembershipLabel } from "@/lib/platform/membership";
+import { NetworkFallback } from "@/components/common/network-fallback";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
@@ -56,12 +57,24 @@ function MenuCard({ item }: { item: MenuItem }) {
 }
 
 export function ProfileHub() {
-  const { user, profile, authLoading, profileLoading } = useUser();
+  const { user, profile, authLoading, profileLoading, profileError, refreshProfile } =
+    useUser();
 
   if (authLoading || profileLoading) {
     return (
       <div className="page-container">
         <ProfileFormSkeleton />
+      </div>
+    );
+  }
+
+  if (user && profileError && !profile) {
+    return (
+      <div className="page-container py-8">
+        <NetworkFallback
+          description={profileError}
+          onRetry={() => void refreshProfile()}
+        />
       </div>
     );
   }
