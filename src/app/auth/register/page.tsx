@@ -54,7 +54,7 @@ export default function RegisterPage() {
         const msg = authError.message;
         if (msg.toLowerCase().includes("database error")) {
           setError(
-            "注册时数据库写入失败。请在 Supabase SQL Editor 执行项目中的 supabase/fix-signup.sql 后重试。"
+            "注册时数据库写入失败。请在 Supabase SQL Editor 执行 supabase/schema.sql 中的注册触发器与 profiles 策略后重试。"
           );
         } else {
           setError(getAuthErrorMessage(authError));

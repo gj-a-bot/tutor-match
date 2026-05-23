@@ -104,18 +104,15 @@ export function HomePageView({
 }: HomePageViewProps) {
   const isMobile = useIsMobile(true);
 
-  return (
-    <>
-      {isMobile ? (
-        <MobileHomePage
-          tutors={tutors}
-          registeredTutorCount={registeredTutorCount}
-          initialRole={initialRole}
-        />
-      ) : null}
-      <div className="hidden md:block">
-        <DesktopHomeContent tutors={tutors} initialRole={initialRole} />
-      </div>
-    </>
-  );
+  if (isMobile) {
+    return (
+      <MobileHomePage
+        tutors={tutors}
+        registeredTutorCount={registeredTutorCount}
+        initialRole={initialRole}
+      />
+    );
+  }
+
+  return <DesktopHomeContent tutors={tutors} initialRole={initialRole} />;
 }

@@ -88,16 +88,6 @@ export function TutorMobileHomePage({ registeredTutorCount }: TutorMobileHomePag
     return () => clearTimeout(t);
   }, [loadRequests]);
 
-  useEffect(() => {
-    if (!user) return;
-    const t = setInterval(() => {
-      if (document.visibilityState === "visible" && requests.length > 0) {
-        void loadRequests();
-      }
-    }, 25000);
-    return () => clearInterval(t);
-  }, [user, requests.length, loadRequests]);
-
   const onSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const q = query.trim();

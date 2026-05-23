@@ -85,6 +85,7 @@ export function TutorHomeRequestCard({
             lifecycle={lifecycle}
             initialApplied={initialApplied}
             initialApplication={application}
+            applicationsLoaded
             size="compact"
           />
         </div>

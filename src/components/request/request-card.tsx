@@ -20,6 +20,7 @@ import {
   isRequestOpenForApplications,
 } from "@/lib/platform/request-lifecycle";
 import type { ParentRequest } from "@/types/database";
+import type { MineApplicationItem } from "@/app/api/applications/mine/route";
 import { formatDistanceToNow } from "date-fns";
 import { zhCN } from "date-fns/locale";
 
@@ -28,6 +29,9 @@ interface RequestCardProps {
   /** 大学生浏览列表时展示预计到手 + 接单按钮 */
   showTutorIncome?: boolean;
   initialApplied?: boolean;
+  initialApplication?: MineApplicationItem | null;
+  applicationsLoaded?: boolean;
+  tutorProfileId?: string | null;
 }
 
 function RequestCardBody({
@@ -158,6 +162,9 @@ function RequestCardComponent({
   request,
   showTutorIncome = false,
   initialApplied = false,
+  initialApplication = null,
+  applicationsLoaded = false,
+  tutorProfileId,
 }: RequestCardProps) {
   const lifecycle = request.lifecycle_status ?? "open";
   const grayed = isRequestGrayedInList(lifecycle);
@@ -171,7 +178,10 @@ function RequestCardComponent({
             requestId={request.id}
             requestTitle={`${request.subject} · ${request.grade}`}
             lifecycle={lifecycle}
-            initialApplied={initialApplied}
+            initialApplied={initialApplied || Boolean(initialApplication)}
+            initialApplication={initialApplication}
+            applicationsLoaded={applicationsLoaded}
+            tutorProfileId={tutorProfileId}
           />
         </div>
       </div>

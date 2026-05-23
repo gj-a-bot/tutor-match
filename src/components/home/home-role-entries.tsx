@@ -71,7 +71,7 @@ export function HomeRoleEntries({ role }: HomeRoleEntriesProps) {
     router.push("/requests");
   }, [isTutor, resumeComplete, router]);
 
-  const loading = isTutor && profileLoading;
+  const loading = isTutor && profileLoading && resumeComplete === null;
 
   if (isParent) {
     return (

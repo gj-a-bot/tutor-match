@@ -13,7 +13,6 @@ import {
 import { usePathname } from "next/navigation";
 import { useUserContext } from "@/contexts/user-context";
 import { withTimeout } from "@/lib/async/with-timeout";
-import { fetchUnreadByChat } from "@/lib/chat/unread";
 import { bindRealtimeChannel } from "@/lib/supabase/realtime";
 
 interface UnreadMessagesContextValue {
@@ -61,15 +60,22 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
     if (fetchingRef.current) return;
     fetchingRef.current = true;
     try {
-      const byChat = await withTimeout(
-        fetchUnreadByChat(supabase, user.id),
+      const res = await withTimeout(
+        fetch("/api/messages/unread-count", { cache: "no-store" }),
         6000,
-        new Map<string, number>()
+        null as Response | null
       );
-      let total = 0;
-      byChat.forEach((n) => {
-        total += n;
+      if (!res?.ok) return;
+
+      const data = (await res.json()) as {
+        total?: number;
+        byChat?: Record<string, number>;
+      };
+      const byChat = new Map<string, number>();
+      Object.entries(data.byChat ?? {}).forEach(([id, n]) => {
+        if (n > 0) byChat.set(id, n);
       });
+      const total = data.total ?? 0;
       setUnreadByChat((prev) => (mapsEqual(prev, byChat) ? prev : byChat));
       setTotalUnread((prev) => (prev === total ? prev : total));
     } catch (err) {
@@ -77,7 +83,7 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
     } finally {
       fetchingRef.current = false;
     }
-  }, [user, supabase]);
+  }, [user]);
 
   const refreshRef = useRef(refreshUnread);
   refreshRef.current = refreshUnread;
@@ -162,13 +168,14 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
       );
     }, 800);
 
-    const poll = window.setInterval(() => {
+    const onVisible = () => {
       if (document.visibilityState === "visible") void refreshRef.current();
-    }, 30000);
+    };
+    document.addEventListener("visibilitychange", onVisible);
 
     return () => {
       window.clearTimeout(subscribeTimer);
-      window.clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVisible);
       if (debounceRef.current) clearTimeout(debounceRef.current);
       teardown?.();
     };

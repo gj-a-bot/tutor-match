@@ -17,11 +17,7 @@ export function AuthGatedLink({ href, children, className, onClick }: AuthGatedL
   const { user, authLoading } = useUser();
   const { openLogin } = useLoginRequired();
 
-  if (authLoading) {
-    return <div className={cn(className, "opacity-60")}>{children}</div>;
-  }
-
-  if (!user) {
+  if (!authLoading && !user) {
     return (
       <button
         type="button"
@@ -37,7 +33,21 @@ export function AuthGatedLink({ href, children, className, onClick }: AuthGatedL
   }
 
   return (
-    <Link href={href} className={className} onClick={onClick}>
+    <Link
+      href={href}
+      className={className}
+      onClick={(e) => {
+        if (authLoading) return;
+        if (!user) {
+          e.preventDefault();
+          onClick?.();
+          openLogin(href);
+          return;
+        }
+        onClick?.();
+      }}
+      prefetch
+    >
       {children}
     </Link>
   );

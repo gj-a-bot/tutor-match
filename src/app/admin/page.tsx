@@ -39,7 +39,7 @@ export default function AdminPage() {
     if (!res.ok) {
       setLoadError(
         res.status === 403
-          ? "当前账号不是管理员。请在 Supabase SQL Editor 执行 supabase/set-admin.sql 将您的邮箱设为 admin。"
+          ? '当前账号不是管理员。请在 Supabase SQL Editor 执行：UPDATE public.profiles SET role = \'admin\' WHERE email = \'你的邮箱\';'
           : "加载失败，请稍后重试"
       );
       setLoading(false);

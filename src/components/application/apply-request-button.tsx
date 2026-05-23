@@ -18,6 +18,12 @@ import { useUser } from "@/hooks/use-user";
 import { cn } from "@/lib/utils";
 import { isRequestOpenForApplications } from "@/lib/platform/request-lifecycle";
 import { getTutorApplicationDisplay } from "@/lib/platform/application-status";
+import {
+  fetchTutorProfileIdOnce,
+  getCachedTutorProfileId,
+  invalidateApplicationsCache,
+  queueApplicationLookup,
+} from "@/lib/tutor/apply-state-cache";
 import type { RequestLifecycleStatus } from "@/types/platform";
 import type { MineApplicationItem } from "@/app/api/applications/mine/route";
 
@@ -29,6 +35,9 @@ interface ApplyRequestButtonProps {
   size?: "default" | "compact";
   initialApplied?: boolean;
   initialApplication?: MineApplicationItem | null;
+  /** 父级已批量拉取投递状态，不再单独请求 */
+  applicationsLoaded?: boolean;
+  tutorProfileId?: string | null;
   showBadge?: boolean;
 }
 
@@ -47,6 +56,8 @@ export function ApplyRequestButton({
   size = "default",
   initialApplied = false,
   initialApplication = null,
+  applicationsLoaded = false,
+  tutorProfileId: tutorProfileIdProp,
   showBadge = false,
 }: ApplyRequestButtonProps) {
   const router = useRouter();
@@ -60,61 +71,99 @@ export function ApplyRequestButton({
     initialApplication
   );
   const [loading, setLoading] = useState(false);
-  const [checking, setChecking] = useState(true);
-  const [tutorProfileId, setTutorProfileId] = useState<string | null>(null);
+  const [checking, setChecking] = useState(
+    () => !applicationsLoaded && Boolean(user)
+  );
+  const [tutorProfileId, setTutorProfileId] = useState<string | null>(
+    tutorProfileIdProp ?? getCachedTutorProfileId() ?? null
+  );
   const [error, setError] = useState("");
 
   const canApply = isRequestOpenForApplications(
     (lifecycle as RequestLifecycleStatus) ?? "open"
   );
 
-  const loadState = useCallback(async () => {
-    if (!user || profile?.role !== "tutor") {
+  const isTutor = profile?.role === "tutor";
+
+  useEffect(() => {
+    if (applicationsLoaded) {
+      setApplied(initialApplied);
+      setApplication(initialApplication);
+      setChecking(false);
+    }
+  }, [applicationsLoaded, initialApplied, initialApplication]);
+
+  useEffect(() => {
+    if (tutorProfileIdProp !== undefined) {
+      setTutorProfileId(tutorProfileIdProp);
+    }
+  }, [tutorProfileIdProp]);
+
+  useEffect(() => {
+    if (authLoading || !user || !isTutor) {
       setChecking(false);
       return;
     }
-    setChecking(true);
-    try {
-      const [briefRes, mineRes] = await Promise.all([
-        fetch("/api/tutor/profile-brief", { cache: "no-store" }),
-        fetch(`/api/applications/mine?requestIds=${requestId}`, {
-          cache: "no-store",
-        }),
-      ]);
-      const brief = await briefRes.json();
-      if (briefRes.ok && brief.tutorProfileId) {
-        setTutorProfileId(brief.tutorProfileId);
+    if (applicationsLoaded) {
+      if (tutorProfileIdProp === undefined) {
+        void fetchTutorProfileIdOnce().then((id) => setTutorProfileId(id));
       }
-      const mine = await mineRes.json();
-      const app = mine.applications?.[requestId] as MineApplicationItem | undefined;
-      if (mineRes.ok && app) {
+      return;
+    }
+
+    let cancelled = false;
+    setChecking(true);
+
+    const profilePromise =
+      tutorProfileIdProp !== undefined
+        ? Promise.resolve(tutorProfileIdProp)
+        : fetchTutorProfileIdOnce();
+
+    void profilePromise.then((id) => {
+      if (!cancelled) setTutorProfileId(id);
+    });
+
+    queueApplicationLookup(requestId, (app) => {
+      if (cancelled) return;
+      if (app) {
         setApplied(true);
         setApplication(app);
       } else {
         setApplied(false);
         setApplication(null);
       }
-    } catch {
-      /* ignore */
-    }
-    setChecking(false);
-  }, [user, profile?.role, requestId]);
+      setChecking(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    authLoading,
+    user,
+    isTutor,
+    requestId,
+    applicationsLoaded,
+    tutorProfileIdProp,
+  ]);
 
   useEffect(() => {
-    if (!authLoading) void loadState();
-  }, [authLoading, loadState]);
-
-  useEffect(() => {
-    if (!applied || !user) return;
+    if (!applied || !user || applicationsLoaded) return;
     const shouldPoll =
       application?.tone === "waiting" || application?.tone === "pending";
     if (!shouldPoll) return;
 
     const t = setInterval(() => {
-      if (document.visibilityState === "visible") void loadState();
-    }, 20000);
+      if (document.visibilityState !== "visible") return;
+      queueApplicationLookup(requestId, (app) => {
+        if (app) {
+          setApplied(true);
+          setApplication(app);
+        }
+      });
+    }, 30000);
     return () => clearInterval(t);
-  }, [applied, application?.tone, user, loadState]);
+  }, [applied, application?.tone, user, requestId, applicationsLoaded]);
 
   const onOpenConfirm = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -124,7 +173,7 @@ export function ApplyRequestButton({
       openLogin("/requests");
       return;
     }
-    if (profile?.role !== "tutor") {
+    if (!isTutor) {
       toastError("请使用大学生账号接单");
       return;
     }
@@ -152,7 +201,10 @@ export function ApplyRequestButton({
         if (msg.includes("已投递")) {
           setApplied(true);
           setOpen(false);
-          void loadState();
+          invalidateApplicationsCache();
+          queueApplicationLookup(requestId, (app) => {
+            if (app) setApplication(app);
+          });
           success("您已投递过该需求");
         } else {
           setError(msg);
@@ -171,6 +223,7 @@ export function ApplyRequestButton({
         tone: display.tone,
         createdAt: new Date().toISOString(),
       });
+      invalidateApplicationsCache();
       setOpen(false);
       success("已成功投递，等待家长确认");
     } catch {
@@ -189,7 +242,7 @@ export function ApplyRequestButton({
     TONE_BUTTON_CLASS[application?.tone ?? "waiting"] ??
     TONE_BUTTON_CLASS.waiting;
 
-  if (checking && user) {
+  if (checking && user && isTutor && !applicationsLoaded) {
     return (
       <button
         type="button"

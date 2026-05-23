@@ -33,6 +33,8 @@ interface BrowseInfiniteListProps<T> {
   emptyText?: string;
   layout?: "single" | "grid";
   enabled?: boolean;
+  /** 列表数据变化时回调（用于批量预取等） */
+  onItemsChange?: (items: T[]) => void;
 }
 
 function BrowseInfiniteListInner<T>({
@@ -48,6 +50,7 @@ function BrowseInfiniteListInner<T>({
   emptyText = "暂无数据",
   layout = "grid",
   enabled = true,
+  onItemsChange,
 }: BrowseInfiniteListProps<T>) {
   const isMobile = useIsMobile(true);
   const effectiveLayout = isMobile ? "single" : layout;
@@ -77,6 +80,10 @@ function BrowseInfiniteListInner<T>({
   });
 
   const useVirtual = isMobile && items.length >= 15;
+
+  useEffect(() => {
+    onItemsChange?.(items);
+  }, [items, onItemsChange]);
 
   useEffect(() => {
     if (!useVirtual || !listAnchorRef.current) return;

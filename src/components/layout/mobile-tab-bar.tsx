@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 import { UnreadBadge } from "@/components/common/unread-badge";
 import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { useUser } from "@/hooks/use-user";
+import { readProfileSessionCache } from "@/lib/profile/session-cache";
+import type { UserRole } from "@/types/database";
 
 type TabItem = {
   href: string;
@@ -97,19 +99,22 @@ const GUEST_TABS: TabItem[] = [
   },
 ];
 
+function resolveTabs(role: UserRole | null | undefined, hasUser: boolean) {
+  if (!hasUser) return GUEST_TABS;
+  if (role === "tutor") return TUTOR_TABS;
+  if (role === "parent" || role === "admin") return getParentTabs();
+  return getParentTabs();
+}
+
 export function MobileTabBar() {
   const pathname = usePathname();
   const { totalUnread } = useUnreadMessages();
-  const { profile, authLoading } = useUser();
+  const { user, profile, authLoading } = useUser();
 
-  const tabs =
-    authLoading || !profile
-      ? GUEST_TABS
-      : profile.role === "tutor"
-        ? TUTOR_TABS
-        : profile.role === "parent" || profile.role === "admin"
-          ? getParentTabs()
-          : GUEST_TABS;
+  const cachedRole = user ? readProfileSessionCache(user.id)?.role : null;
+  const metaRole = user?.user_metadata?.role as UserRole | undefined;
+  const role = profile?.role ?? cachedRole ?? metaRole;
+  const tabs = resolveTabs(role, Boolean(user));
 
   return (
     <nav
