@@ -146,7 +146,7 @@ export function MobileTabBar() {
                     <UnreadBadge
                       count={totalUnread}
                       className="-right-1 -top-1"
-                      dotOnly={totalUnread > 99}
+                      dotOnly
                     />
                   )}
                 </span>

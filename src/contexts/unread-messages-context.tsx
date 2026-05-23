@@ -15,11 +15,36 @@ import { useUserContext } from "@/contexts/user-context";
 import { withTimeout } from "@/lib/async/with-timeout";
 import { bindRealtimeChannel } from "@/lib/supabase/realtime";
 
+export interface AdminUnreadSummary {
+  supportMessages: number;
+  pendingTutors: number;
+  pendingRequests: number;
+  pendingApplications: number;
+  pendingUnlocks: number;
+  reviewTotal: number;
+  total: number;
+}
+
 interface UnreadMessagesContextValue {
+  /** 底部 Tab / Navbar 消息红点 */
   totalUnread: number;
   unreadByChat: Map<string, number>;
+  /** 管理员：客服 + 待审汇总 */
+  adminUnread: AdminUnreadSummary;
   refreshUnread: () => Promise<void>;
+  /** 打开会话后本地立即清零 Tab 红点 */
+  clearTabUnread: () => void;
 }
+
+const EMPTY_ADMIN: AdminUnreadSummary = {
+  supportMessages: 0,
+  pendingTutors: 0,
+  pendingRequests: 0,
+  pendingApplications: 0,
+  pendingUnlocks: 0,
+  reviewTotal: 0,
+  total: 0,
+};
 
 const UnreadMessagesContext = createContext<UnreadMessagesContextValue | null>(null);
 
@@ -35,138 +60,203 @@ function mapsEqual(a: Map<string, number>, b: Map<string, number>) {
 
 export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { user, authLoading, supabase } = useUserContext();
+  const { user, profile, authLoading, supabase } = useUserContext();
   const [totalUnread, setTotalUnread] = useState(0);
   const [unreadByChat, setUnreadByChat] = useState<Map<string, number>>(EMPTY_MAP);
+  const [adminUnread, setAdminUnread] = useState<AdminUnreadSummary>(EMPTY_ADMIN);
   const fetchingRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onMessagesPageRef = useRef(false);
 
-  const onMessagesPage =
-    pathname?.startsWith("/messages") || pathname?.startsWith("/admin/support");
-  onMessagesPageRef.current = !!onMessagesPage;
+  const isAdmin = profile?.role === "admin";
+  const onSupportDesk = pathname?.startsWith("/admin/support");
+  const onUserMessages = pathname?.startsWith("/messages");
 
   const refreshUnread = useCallback(async () => {
     if (!user) {
       setTotalUnread(0);
       setUnreadByChat(EMPTY_MAP);
-      return;
-    }
-    if (onMessagesPageRef.current) {
-      setTotalUnread(0);
-      setUnreadByChat(EMPTY_MAP);
+      setAdminUnread(EMPTY_ADMIN);
       return;
     }
     if (fetchingRef.current) return;
     fetchingRef.current = true;
     try {
-      const res = await withTimeout(
-        fetch("/api/messages/unread-count", { cache: "no-store" }),
-        6000,
-        null as Response | null
-      );
-      if (!res?.ok) return;
+      if (isAdmin) {
+        const res = await withTimeout(
+          fetch("/api/admin/unread-count", { cache: "no-store" }),
+          8000,
+          null as Response | null
+        );
+        if (res?.ok) {
+          const data = (await res.json()) as AdminUnreadSummary;
+          setAdminUnread((prev) =>
+            prev.total === data.total && prev.supportMessages === data.supportMessages
+              ? prev
+              : data
+          );
+          setTotalUnread(data.total);
+        }
+      } else {
+        const res = await withTimeout(
+          fetch("/api/messages/unread-count", { cache: "no-store" }),
+          6000,
+          null as Response | null
+        );
+        if (!res?.ok) return;
 
-      const data = (await res.json()) as {
-        total?: number;
-        byChat?: Record<string, number>;
-      };
-      const byChat = new Map<string, number>();
-      Object.entries(data.byChat ?? {}).forEach(([id, n]) => {
-        if (n > 0) byChat.set(id, n);
-      });
-      const total = data.total ?? 0;
-      setUnreadByChat((prev) => (mapsEqual(prev, byChat) ? prev : byChat));
-      setTotalUnread((prev) => (prev === total ? prev : total));
+        const data = (await res.json()) as {
+          total?: number;
+          byChat?: Record<string, number>;
+        };
+        const byChat = new Map<string, number>();
+        Object.entries(data.byChat ?? {}).forEach(([id, n]) => {
+          if (n > 0) byChat.set(id, n);
+        });
+        const total = data.total ?? 0;
+        setUnreadByChat((prev) => (mapsEqual(prev, byChat) ? prev : byChat));
+        if (!onUserMessages) {
+          setTotalUnread((prev) => (prev === total ? prev : total));
+        }
+      }
     } catch (err) {
       console.warn("refreshUnread:", err);
     } finally {
       fetchingRef.current = false;
     }
-  }, [user]);
+  }, [user, isAdmin, onUserMessages]);
 
   const refreshRef = useRef(refreshUnread);
   refreshRef.current = refreshUnread;
+
+  const clearTabUnread = useCallback(() => {
+    setTotalUnread(0);
+    if (isAdmin) {
+      setAdminUnread((prev) => ({
+        ...prev,
+        supportMessages: 0,
+        total: Math.max(0, prev.total - prev.supportMessages),
+      }));
+    }
+  }, [isAdmin]);
 
   const scheduleRefresh = useCallback(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       void refreshRef.current();
-    }, 600);
+    }, 400);
   }, []);
 
   useEffect(() => {
     if (authLoading || !user) {
       setTotalUnread(0);
       setUnreadByChat(EMPTY_MAP);
+      setAdminUnread(EMPTY_ADMIN);
       return;
     }
-
     void refreshRef.current();
-  }, [user?.id, authLoading, supabase]);
+  }, [user?.id, authLoading, profile?.role]);
 
-  /** 进入消息/客服页：立即清除 Tab 红点并同步服务端已读 */
+  /** 离开消息/客服页后同步 */
   useEffect(() => {
-    if (authLoading || !user || !onMessagesPage) return;
-
-    setTotalUnread(0);
-    setUnreadByChat(EMPTY_MAP);
-
-    const endpoint = pathname?.startsWith("/admin/support")
-      ? "/api/admin/support/mark-read"
-      : "/api/messages/mark-read";
-    void fetch(endpoint, { method: "POST" }).catch(() => {});
-  }, [user?.id, authLoading, onMessagesPage, pathname]);
-
-  /** 离开消息页后重新同步未读 */
-  useEffect(() => {
-    if (authLoading || !user || onMessagesPage) return;
+    if (authLoading || !user) return;
+    if (onUserMessages || onSupportDesk) return;
     void refreshRef.current();
-  }, [user?.id, authLoading, onMessagesPage]);
+  }, [user?.id, authLoading, onUserMessages, onSupportDesk]);
 
+  /** Realtime + 轮询兜底 */
   useEffect(() => {
-    if (authLoading || !user || onMessagesPage) return;
+    if (authLoading || !user) return;
+
+    const userId = user.id;
+
+    const onMessageInsert = (payload: { new: { sender_id?: string; chat_id?: string } }) => {
+      const row = payload.new;
+      if (row.sender_id === userId) return;
+      scheduleRefresh();
+    };
 
     let teardown: (() => void) | null = null;
-
     const subscribeTimer = window.setTimeout(() => {
-      teardown = bindRealtimeChannel(
-        supabase,
-        `unread:${user.id}`,
-        (channel) =>
-          channel
-            .on(
-              "postgres_changes",
-              {
-                event: "INSERT",
-                schema: "public",
-                table: "messages",
-                filter: `sender_id=neq.${user.id}`,
-              },
-              scheduleRefresh
-            )
-            .on(
-              "postgres_changes",
-              {
-                event: "UPDATE",
-                schema: "public",
-                table: "chat_participants",
-                filter: `user_id=eq.${user.id}`,
-              },
-              scheduleRefresh
-            )
-            .on(
-              "postgres_changes",
-              {
-                event: "UPDATE",
-                schema: "public",
-                table: "support_conversations",
-                filter: `user_id=eq.${user.id}`,
-              },
-              scheduleRefresh
-            )
-      );
-    }, 800);
+      if (isAdmin) {
+        teardown = bindRealtimeChannel(
+          supabase,
+          `admin-unread:${userId}`,
+          (channel) =>
+            channel
+              .on(
+                "postgres_changes",
+                { event: "INSERT", schema: "public", table: "messages" },
+                onMessageInsert
+              )
+              .on(
+                "postgres_changes",
+                { event: "UPDATE", schema: "public", table: "support_conversations" },
+                scheduleRefresh
+              )
+              .on(
+                "postgres_changes",
+                { event: "INSERT", schema: "public", table: "support_conversations" },
+                scheduleRefresh
+              )
+              .on(
+                "postgres_changes",
+                { event: "INSERT", schema: "public", table: "tutor_profiles" },
+                scheduleRefresh
+              )
+              .on(
+                "postgres_changes",
+                { event: "UPDATE", schema: "public", table: "tutor_profiles" },
+                scheduleRefresh
+              )
+              .on(
+                "postgres_changes",
+                { event: "INSERT", schema: "public", table: "parent_requests" },
+                scheduleRefresh
+              )
+              .on(
+                "postgres_changes",
+                { event: "UPDATE", schema: "public", table: "parent_requests" },
+                scheduleRefresh
+              )
+              .on(
+                "postgres_changes",
+                { event: "INSERT", schema: "public", table: "applications" },
+                scheduleRefresh
+              )
+              .on(
+                "postgres_changes",
+                { event: "UPDATE", schema: "public", table: "applications" },
+                scheduleRefresh
+              )
+        );
+      } else {
+        teardown = bindRealtimeChannel(
+          supabase,
+          `unread:${userId}`,
+          (channel) =>
+            channel
+              .on(
+                "postgres_changes",
+                { event: "INSERT", schema: "public", table: "messages" },
+                onMessageInsert
+              )
+              .on(
+                "postgres_changes",
+                {
+                  event: "UPDATE",
+                  schema: "public",
+                  table: "support_conversations",
+                  filter: `user_id=eq.${userId}`,
+                },
+                scheduleRefresh
+              )
+        );
+      }
+    }, 500);
+
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshRef.current();
+    }, 20000);
 
     const onVisible = () => {
       if (document.visibilityState === "visible") void refreshRef.current();
@@ -175,15 +265,22 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
 
     return () => {
       window.clearTimeout(subscribeTimer);
+      window.clearInterval(poll);
       document.removeEventListener("visibilitychange", onVisible);
       if (debounceRef.current) clearTimeout(debounceRef.current);
       teardown?.();
     };
-  }, [user?.id, authLoading, supabase, onMessagesPage, scheduleRefresh]);
+  }, [user?.id, authLoading, supabase, isAdmin, scheduleRefresh]);
 
   const value = useMemo(
-    () => ({ totalUnread, unreadByChat, refreshUnread }),
-    [totalUnread, unreadByChat, refreshUnread]
+    () => ({
+      totalUnread,
+      unreadByChat,
+      adminUnread,
+      refreshUnread,
+      clearTabUnread,
+    }),
+    [totalUnread, unreadByChat, adminUnread, refreshUnread, clearTabUnread]
   );
 
   return (

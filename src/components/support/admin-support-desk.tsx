@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useUser } from "@/hooks/use-user";
+import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { SupportChatPanel } from "@/components/support/support-chat-panel";
 import {
   adminSelfParticipant,
@@ -25,6 +26,7 @@ import { Box } from "@/components/ui/box";
 
 export function AdminSupportDesk() {
   const { user, profile } = useUser();
+  const { refreshUnread } = useUnreadMessages();
   const [list, setList] = useState<CsConversationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -128,7 +130,8 @@ export function AdminSupportDesk() {
 
   const onConversationRead = useCallback(() => {
     void load(true);
-  }, [load]);
+    void refreshUnread();
+  }, [load, refreshUnread]);
 
   const activeProfile = active?.profiles ?? null;
   const requestId = active?.related_request_id ?? null;

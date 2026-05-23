@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { markAllChatsAsReadForUser } from "@/lib/chat/unread";
+import {
+  markAllChatsAsReadForUser,
+  markSingleChatAsReadForUser,
+} from "@/lib/chat/unread";
 
-/** 用户进入消息页时清零未读（底部 Tab 红点） */
-export async function POST() {
+/** 标记已读：传 chatId 仅清该会话；不传则清全部（兼容旧逻辑） */
+export async function POST(request: Request) {
   try {
     const supabase = await createClient();
     const {
@@ -25,7 +28,20 @@ export async function POST() {
       return NextResponse.json({ success: true });
     }
 
-    await markAllChatsAsReadForUser(createAdminClient(), user.id);
+    const db = createAdminClient();
+    let chatId: string | undefined;
+    try {
+      const body = await request.json();
+      chatId = typeof body?.chatId === "string" ? body.chatId : undefined;
+    } catch {
+      chatId = undefined;
+    }
+
+    if (chatId) {
+      await markSingleChatAsReadForUser(db, user.id, chatId);
+    } else {
+      await markAllChatsAsReadForUser(db, user.id);
+    }
 
     return NextResponse.json({ success: true });
   } catch (err) {

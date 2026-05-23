@@ -74,7 +74,19 @@ export default function TutorVerifyPage() {
       </p>
 
       <Box className="rounded-xl border bg-white p-6 shadow-card">
-        <StudentVerificationForm tutorProfile={tutorProfile} />
+        <StudentVerificationForm
+          tutorProfile={tutorProfile}
+          onSuccess={() => {
+            void (async () => {
+              const { data } = await supabase
+                .from("tutor_profiles")
+                .select("*")
+                .eq("user_id", user.id)
+                .maybeSingle();
+              setTutorProfile(data);
+            })();
+          }}
+        />
       </Box>
 
       <p className="mt-6 text-center text-sm text-gray-500">

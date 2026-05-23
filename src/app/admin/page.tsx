@@ -10,6 +10,10 @@ import type { TutorProfile, ParentRequest, UnlockRequest } from "@/types/databas
 import { Box } from "@/components/ui/box";
 import { PlatformOpsPanel } from "@/components/admin/platform-ops-panel";
 import { AdminRequestsWithdrawPanel } from "@/components/admin/admin-requests-withdraw-panel";
+import {
+  AdminReviewSheet,
+  AdminReviewListCard,
+} from "@/components/admin/admin-review-sheet";
 
 export default function AdminPage() {
   const [stats, setStats] = useState({ tutors: 0, requests: 0, users: 0, unlocks: 0 });
@@ -26,6 +30,12 @@ export default function AdminPage() {
     pendingApplications: number;
     vipParents: number;
     platformFees: number;
+  } | null>(null);
+  const [reviewSheet, setReviewSheet] = useState<{
+    type: "tutor" | "request";
+    id: string;
+    title: string;
+    subtitle: string;
   } | null>(null);
 
   const load = useCallback(async () => {
@@ -66,15 +76,6 @@ export default function AdminPage() {
   useEffect(() => {
     load();
   }, [load]);
-
-  const approveContent = async (type: "tutor" | "request", id: string, action: "approved" | "rejected") => {
-    await fetch("/api/admin/approve", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type, id, action }),
-    });
-    load();
-  };
 
   const reviewUnlock = async (id: string, action: "approved" | "rejected") => {
     await fetch("/api/admin/unlock", {
@@ -156,44 +157,42 @@ export default function AdminPage() {
           <AdminRequestsWithdrawPanel />
         </TabsContent>
 
-        <TabsContent value="tutors" className="mt-6 space-y-4">
+        <TabsContent value="tutors" className="mt-6 space-y-3">
           {pendingTutors.map((t) => (
-            <Box key={t.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-white p-4">
-              <Box className="min-w-0">
-                <p className="font-semibold">{t.name} · {t.school}</p>
-                <p className="text-sm text-gray-500 truncate">{t.subjects.join("、")} · ¥{t.hourly_rate}/时</p>
-              </Box>
-              <Box className="flex w-full gap-2 sm:w-auto sm:shrink-0">
-                <Button className="min-h-[40px] flex-1 sm:flex-none" size="sm" variant="boss" onClick={() => approveContent("tutor", t.id, "approved")}>
-                  通过
-                </Button>
-                <Button className="min-h-[40px] flex-1 sm:flex-none" size="sm" variant="outline" onClick={() => approveContent("tutor", t.id, "rejected")}>
-                  拒绝
-                </Button>
-              </Box>
-            </Box>
+            <AdminReviewListCard
+              key={t.id}
+              title={`${t.name} · ${t.school}`}
+              subtitle={`${t.subjects.join("、")} · ¥${t.hourly_rate}/时`}
+              onClick={() =>
+                setReviewSheet({
+                  type: "tutor",
+                  id: t.id,
+                  title: `${t.name} · ${t.school}`,
+                  subtitle: `${t.subjects.join("、")} · ¥${t.hourly_rate}/时`,
+                })
+              }
+            />
           ))}
           {pendingTutors.length === 0 && <p className="text-gray-500">暂无待审家教</p>}
           <AdminPager page={tutorPage} onPageChange={setTutorPage} hasMore={pendingTutors.length >= ADMIN_PAGE_SIZE} />
         </TabsContent>
 
-        <TabsContent value="requests" className="mt-6 space-y-4">
+        <TabsContent value="requests" className="mt-6 space-y-3">
           {pendingRequests.map((r) => (
-            <Box key={r.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-white p-4">
-              <Box className="min-w-0">
-                <p className="font-semibold">{r.subject} · {r.grade}</p>
-                <p className="text-sm text-gray-500">{r.region}</p>
-                <p className="text-sm text-gray-500 line-clamp-1">{r.description}</p>
-              </Box>
-              <Box className="flex w-full gap-2 sm:w-auto sm:shrink-0">
-                <Button className="min-h-[40px] flex-1 sm:flex-none" size="sm" variant="boss" onClick={() => approveContent("request", r.id, "approved")}>
-                  通过
-                </Button>
-                <Button className="min-h-[40px] flex-1 sm:flex-none" size="sm" variant="outline" onClick={() => approveContent("request", r.id, "rejected")}>
-                  拒绝
-                </Button>
-              </Box>
-            </Box>
+            <AdminReviewListCard
+              key={r.id}
+              title={`${r.subject} · ${r.grade}`}
+              subtitle={r.region}
+              meta={r.description}
+              onClick={() =>
+                setReviewSheet({
+                  type: "request",
+                  id: r.id,
+                  title: `${r.subject} · ${r.grade}`,
+                  subtitle: r.region,
+                })
+              }
+            />
           ))}
           {pendingRequests.length === 0 && <p className="text-gray-500">暂无待审需求</p>}
           <AdminPager page={requestPage} onPageChange={setRequestPage} hasMore={pendingRequests.length >= ADMIN_PAGE_SIZE} />
@@ -220,6 +219,16 @@ export default function AdminPage() {
           <AdminPager page={unlockPage} onPageChange={setUnlockPage} hasMore={unlockList.length >= ADMIN_PAGE_SIZE} />
         </TabsContent>
       </Tabs>
+
+      <AdminReviewSheet
+        open={!!reviewSheet}
+        onOpenChange={(open) => !open && setReviewSheet(null)}
+        type={reviewSheet?.type ?? "tutor"}
+        itemId={reviewSheet?.id ?? null}
+        summaryTitle={reviewSheet?.title}
+        summarySubtitle={reviewSheet?.subtitle}
+        onReviewed={() => void load()}
+      />
     </Box>
   );
 }

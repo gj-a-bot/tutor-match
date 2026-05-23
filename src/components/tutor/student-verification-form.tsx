@@ -1,32 +1,33 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { useUser } from "@/hooks/use-user";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Box } from "@/components/ui/box";
 import { StudentIdImageUpload } from "@/components/tutor/student-id-image-upload";
-import {
-  deleteStudentIdImage,
-  resolveStudentIdPreviewUrl,
-  uploadStudentIdImage,
-} from "@/lib/tutor/student-id-storage";
+import { safeFetchJson } from "@/lib/api/request";
 import type { TutorProfile } from "@/types/database";
 
 interface StudentVerificationFormProps {
   tutorProfile: TutorProfile | null;
+  /** 与简历页学校字段同步 */
+  defaultSchool?: string;
+  onSchoolChange?: (school: string) => void;
   onSuccess?: (message: string) => void;
 }
 
 export function StudentVerificationForm({
   tutorProfile,
+  defaultSchool,
+  onSchoolChange,
   onSuccess,
 }: StudentVerificationFormProps) {
   const { user } = useUser();
-  const supabase = createClient();
-  const [school, setSchool] = useState(tutorProfile?.school ?? "");
+  const [school, setSchool] = useState(
+    tutorProfile?.school ?? defaultSchool ?? ""
+  );
   const [studentIdFile, setStudentIdFile] = useState<File | null>(null);
   const [remotePreviewUrl, setRemotePreviewUrl] = useState<string | null>(null);
   const [clearRemote, setClearRemote] = useState(false);
@@ -35,26 +36,36 @@ export function StudentVerificationForm({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setSchool(tutorProfile?.school ?? "");
-  }, [tutorProfile?.school]);
+    if (defaultSchool !== undefined) {
+      setSchool(defaultSchool);
+    } else if (tutorProfile?.school) {
+      setSchool(tutorProfile.school);
+    }
+  }, [defaultSchool, tutorProfile?.school]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (!tutorProfile?.student_id_url) {
-        setRemotePreviewUrl(null);
+      if (!tutorProfile?.student_id_url || clearRemote) {
+        if (!studentIdFile) setRemotePreviewUrl(null);
         return;
       }
-      const url = await resolveStudentIdPreviewUrl(
-        supabase,
-        tutorProfile.student_id_url
+      const { data } = await safeFetchJson<{ url: string | null }>(
+        "/api/tutor/student-id/preview",
+        undefined,
+        { label: "加载学生证", timeoutMs: 15000 }
       );
-      if (!cancelled) setRemotePreviewUrl(url);
+      if (!cancelled) setRemotePreviewUrl(data?.url ?? null);
     })();
     return () => {
       cancelled = true;
     };
-  }, [tutorProfile?.student_id_url, supabase]);
+  }, [tutorProfile?.student_id_url, clearRemote, studentIdFile]);
+
+  const handleSchoolChange = (value: string) => {
+    setSchool(value);
+    onSchoolChange?.(value);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,8 +76,9 @@ export function StudentVerificationForm({
 
     const hasExisting =
       !!tutorProfile?.student_id_url && !clearRemote;
+
     if (!studentIdFile && !hasExisting) {
-      setError("请上传学生证照片");
+      setError("请上传学生证照片（JPG/PNG，5MB 以内）");
       return;
     }
 
@@ -75,70 +87,54 @@ export function StudentVerificationForm({
       return;
     }
 
+    if (!studentIdFile && hasExisting) {
+      const successMsg = "学校信息已保存；如需更换证件请重新上传照片后提交。";
+      setMessage(successMsg);
+      onSuccess?.(successMsg);
+      return;
+    }
+
     setSaving(true);
     try {
-      let studentIdPath: string | null = tutorProfile?.student_id_url ?? null;
+      const body = new FormData();
+      body.append("school", school.trim());
+      body.append("file", studentIdFile!);
 
-      if (clearRemote && !studentIdFile) {
-        await deleteStudentIdImage(supabase, studentIdPath);
-        studentIdPath = null;
-      }
+      const res = await fetch("/api/tutor/student-id", {
+        method: "POST",
+        body,
+      });
 
-      if (studentIdFile) {
-        if (studentIdPath) {
-          await deleteStudentIdImage(supabase, studentIdPath);
-        }
-        studentIdPath = await uploadStudentIdImage(supabase, user.id, studentIdFile);
-      }
-
-      const payload = {
-        school: school.trim(),
-        student_id_url: studentIdPath,
-        school_verified: false,
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        previewUrl?: string | null;
+        success?: boolean;
       };
 
-      const { error: saveError } = tutorProfile
-        ? await supabase
-            .from("tutor_profiles")
-            .update(payload)
-            .eq("id", tutorProfile.id)
-        : await supabase.from("tutor_profiles").insert({
-            user_id: user.id,
-            name: school.trim(),
-            school: school.trim(),
-            subjects: [],
-            hourly_rate: 0,
-            ...payload,
-          });
-
-      if (saveError) {
-        setError(saveError.message);
+      if (!res.ok) {
+        setError(data.error || "上传失败，请检查网络后重试");
         return;
       }
 
       setStudentIdFile(null);
       setClearRemote(false);
-      if (studentIdPath) {
-        const preview = await resolveStudentIdPreviewUrl(supabase, studentIdPath);
-        setRemotePreviewUrl(preview);
-      } else {
-        setRemotePreviewUrl(null);
-      }
+      setRemotePreviewUrl(data.previewUrl ?? null);
 
-      const successMsg = "学生认证信息已提交，平台将在审核通过后展示「学校已认证」标识。";
+      const successMsg =
+        "学生证已上传成功，平台审核通过后将显示「学校已认证」标识。";
       setMessage(successMsg);
       onSuccess?.(successMsg);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "提交失败，请稍后重试");
+      setError(err instanceof Error ? err.message : "上传失败，请稍后重试");
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <Box className="rounded-lg bg-[#E8FFF3] p-4 text-sm text-[#00A35C]">
-        上传学生证用于核实在校身份，信息仅用于平台审核，不会公开展示证件原图。
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <Box className="rounded-lg bg-[#E8FFF3] p-3 text-sm text-[#00A35C]">
+        上传学生证用于核实在校身份，仅平台审核使用，不会向家长公开展示证件原图。
       </Box>
 
       <Box className="space-y-2">
@@ -147,7 +143,7 @@ export function StudentVerificationForm({
           id="verify-school"
           required
           value={school}
-          onChange={(e) => setSchool(e.target.value)}
+          onChange={(e) => handleSchoolChange(e.target.value)}
           placeholder="与学生证上的学校一致"
         />
       </Box>
@@ -159,17 +155,26 @@ export function StudentVerificationForm({
           disabled={saving}
           onFileChange={(file) => {
             setStudentIdFile(file);
-            if (file) setClearRemote(false);
+            if (file) {
+              setClearRemote(false);
+              setError("");
+            }
           }}
-          onRemoteClear={() => setClearRemote(true)}
+          onRemoteClear={() => {
+            setClearRemote(true);
+            setRemotePreviewUrl(null);
+          }}
         />
+        <p className="text-xs text-gray-500">
+          请拍摄或上传清晰、完整的学生证正面照片，确保学校名称可见。
+        </p>
       </Box>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
       {message && <p className="text-sm text-[#00A35C]">{message}</p>}
 
-      <Button type="submit" variant="boss" disabled={saving}>
-        {saving ? "提交中…" : "提交认证"}
+      <Button type="submit" variant="boss" className="w-full sm:w-auto" disabled={saving}>
+        {saving ? "上传中…" : "提交学生证认证"}
       </Button>
     </form>
   );

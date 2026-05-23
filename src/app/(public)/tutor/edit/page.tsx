@@ -20,7 +20,7 @@ import { SUBJECT_GROUPS } from "@/lib/constants/subjects";
 import type { TeachingMode, TutorProfile } from "@/types/database";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { Box } from "@/components/ui/box";
-import Link from "next/link";
+import { StudentVerificationForm } from "@/components/tutor/student-verification-form";
 
 export default function TutorEditPage() {
   const router = useRouter();
@@ -77,7 +77,9 @@ export default function TutorEditPage() {
           available_times: data.available_times || "",
           regions: data.regions || [],
           teaching_mode: data.teaching_mode,
-          tags: data.tags || [],
+          tags: (data.tags || []).filter((t) =>
+            (TAGS as readonly string[]).includes(t)
+          ),
         });
       } catch (err) {
         console.warn("load tutor profile:", err);
@@ -269,17 +271,28 @@ export default function TutorEditPage() {
           />
         </Box>
 
-        <Box className="rounded-xl border border-dashed border-[#00BE6E]/40 bg-[#E8FFF3]/30 p-4">
-          <h2 className="font-semibold text-boss-dark mb-1">学生认证</h2>
-          <p className="text-sm text-gray-600 mb-3">
-            上传学生证以核实在校身份，审核通过后展示「学校已认证」。
-          </p>
-          <Link
-            href="/tutor/verify"
-            className="text-sm font-medium text-[#00A35C] hover:underline"
-          >
-            前往学生认证表单 →
-          </Link>
+        <Box className="rounded-xl border border-dashed border-[#00BE6E]/40 bg-[#E8FFF3]/30 p-4 space-y-3">
+          <div>
+            <h2 className="font-semibold text-boss-dark mb-1">学生认证</h2>
+            <p className="text-sm text-gray-600">
+              上传学生证以核实在校身份，审核通过后展示「学校已认证」。
+            </p>
+          </div>
+          <StudentVerificationForm
+            tutorProfile={existing}
+            defaultSchool={form.school}
+            onSchoolChange={(school) => setForm((f) => ({ ...f, school }))}
+            onSuccess={async (msg) => {
+              setMessage(msg);
+              if (!user) return;
+              const { data } = await supabase
+                .from("tutor_profiles")
+                .select("*")
+                .eq("user_id", user.id)
+                .maybeSingle();
+              if (data) setExisting(data);
+            }}
+          />
         </Box>
 
         <Box className="space-y-2">

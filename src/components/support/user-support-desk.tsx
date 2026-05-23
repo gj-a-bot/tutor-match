@@ -14,7 +14,7 @@ import { Box } from "@/components/ui/box";
 
 export function UserSupportDesk() {
   const { user, profile, authLoading } = useUser();
-  const { refreshUnread } = useUnreadMessages();
+  const { refreshUnread, clearTabUnread } = useUnreadMessages();
   const [chatId, setChatId] = useState<string | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -104,7 +104,10 @@ export function UserSupportDesk() {
           peerParticipant={KEFU_PARTICIPANT}
           headerTitle="平台客服"
           headerSubtitle="请勿私下交换联系方式"
-          onRead={refreshUnread}
+          onRead={() => {
+            clearTabUnread();
+            void refreshUnread();
+          }}
           hideHeaderOnMobile
           fixedComposer
         />

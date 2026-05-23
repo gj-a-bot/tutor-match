@@ -135,6 +135,13 @@ export function SupportChatPanel({
     if (convId) {
       await markConversationRead(supabase, convId, isAdminDesk);
     }
+    if (!isAdminDesk) {
+      void fetch("/api/messages/mark-read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chatId }),
+      });
+    }
     onReadRef.current?.();
   }, [chatId, currentUserId, isAdminDesk]);
 
