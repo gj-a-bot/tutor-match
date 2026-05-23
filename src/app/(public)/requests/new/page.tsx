@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { useUser } from "@/hooks/use-user";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,11 +21,16 @@ import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { Box } from "@/components/ui/box";
 import { PLATFORM_FEE_RATE } from "@/lib/platform/request-pricing";
 import { isVipParent } from "@/lib/platform/membership";
+import { safeFetchJson } from "@/lib/api/request";
+import {
+  isParentRequestFormComplete,
+  mapParentRequestSubmitError,
+  REQUIRED_FIELD_MESSAGE,
+} from "@/lib/parent/validate-request-form";
 
 export default function NewRequestPage() {
   const router = useRouter();
   const { user, profile, authLoading, profileLoading } = useUser();
-  const supabase = createClient();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -58,51 +62,50 @@ export default function NewRequestPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
-    setSaving(true);
     setError("");
 
-    const hourlyRate = parseInt(form.hourly_rate, 10);
-    const estimatedTotal = form.estimated_total
-      ? parseInt(form.estimated_total, 10)
-      : null;
-
-    const split =
-      estimatedTotal && estimatedTotal > 0
-        ? {
-            estimatedTotalPrice: estimatedTotal,
-            platformServiceFee: Math.round(estimatedTotal * PLATFORM_FEE_RATE),
-            tutorExpectedIncome:
-              estimatedTotal - Math.round(estimatedTotal * PLATFORM_FEE_RATE),
-          }
-        : null;
-
-    const { error: insertError } = await supabase.from("parent_requests").insert({
-      user_id: user.id,
-      subject: form.subject,
-      grade: form.grade,
-      region: form.region,
-      teaching_mode: form.teaching_mode,
-      budget_min: hourlyRate,
-      budget_max: hourlyRate,
-      hourly_rate: hourlyRate,
-      lesson_frequency_text: form.lesson_frequency_text.trim(),
-      expected_duration_text: form.expected_duration_text.trim(),
-      detailed_address: form.detailed_address.trim(),
-      estimated_total_price: split?.estimatedTotalPrice ?? null,
-      platform_service_fee: split?.platformServiceFee ?? null,
-      tutor_expected_income: split?.tutorExpectedIncome ?? null,
-      schedule: form.schedule || null,
-      description: form.description,
-      status: "pending",
-    });
-
-    setSaving(false);
-    if (insertError) {
-      setError(insertError.message);
+    if (!isParentRequestFormComplete(form)) {
+      setError(REQUIRED_FIELD_MESSAGE);
       return;
     }
-    router.push(isVipParent(profile ?? null) ? "/requests" : "/my-interested-tutors");
-    router.refresh();
+
+    setSaving(true);
+
+    try {
+      const { error: submitError } = await safeFetchJson<{ success?: boolean }>(
+        "/api/parent/requests",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            subject: form.subject,
+            grade: form.grade,
+            region: form.region,
+            teaching_mode: form.teaching_mode,
+            hourly_rate: form.hourly_rate,
+            lesson_frequency_text: form.lesson_frequency_text,
+            expected_duration_text: form.expected_duration_text,
+            detailed_address: form.detailed_address,
+            estimated_total: form.estimated_total,
+            schedule: form.schedule,
+            description: form.description,
+          }),
+        },
+        { timeoutMs: 20000, label: "发布需求", retries: 1 }
+      );
+
+      if (submitError) {
+        setError(submitError.message || mapParentRequestSubmitError(submitError));
+        return;
+      }
+
+      router.push(isVipParent(profile ?? null) ? "/requests" : "/my-interested-tutors");
+      router.refresh();
+    } catch (err) {
+      setError(mapParentRequestSubmitError(err));
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (authLoading || profileLoading) {
@@ -260,21 +263,7 @@ export default function NewRequestPage() {
           />
         </Box>
         {error && <p className="text-sm text-destructive">{error}</p>}
-        <Button
-          type="submit"
-          variant="boss"
-          disabled={
-            saving ||
-            !form.subject ||
-            !form.grade ||
-            !form.region ||
-            !form.description ||
-            !form.hourly_rate ||
-            !form.lesson_frequency_text.trim() ||
-            !form.expected_duration_text.trim() ||
-            !form.detailed_address.trim()
-          }
-        >
+        <Button type="submit" variant="boss" disabled={saving}>
           {saving ? "提交中…" : "提交审核"}
         </Button>
       </form>
