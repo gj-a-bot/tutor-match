@@ -67,8 +67,7 @@ export function StudentVerificationForm({
     onSchoolChange?.(value);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitVerification = async () => {
     if (!user) return;
 
     setError("");
@@ -87,18 +86,13 @@ export function StudentVerificationForm({
       return;
     }
 
-    if (!studentIdFile && hasExisting) {
-      const successMsg = "学校信息已保存；如需更换证件请重新上传照片后提交。";
-      setMessage(successMsg);
-      onSuccess?.(successMsg);
-      return;
-    }
-
     setSaving(true);
     try {
       const body = new FormData();
       body.append("school", school.trim());
-      body.append("file", studentIdFile!);
+      if (studentIdFile) {
+        body.append("file", studentIdFile);
+      }
 
       const res = await fetch("/api/tutor/student-id", {
         method: "POST",
@@ -109,30 +103,34 @@ export function StudentVerificationForm({
         error?: string;
         previewUrl?: string | null;
         success?: boolean;
+        schoolOnly?: boolean;
       };
 
       if (!res.ok) {
-        setError(data.error || "上传失败，请检查网络后重试");
+        setError(data.error || "保存失败，请检查网络后重试");
         return;
       }
 
       setStudentIdFile(null);
       setClearRemote(false);
-      setRemotePreviewUrl(data.previewUrl ?? null);
+      if (data.previewUrl) {
+        setRemotePreviewUrl(data.previewUrl);
+      }
 
-      const successMsg =
-        "学生证已上传成功，平台审核通过后将显示「学校已认证」标识。";
+      const successMsg = data.schoolOnly
+        ? "学校信息已保存。"
+        : "学生证已上传并保存，平台审核通过后将显示「学校已认证」。";
       setMessage(successMsg);
       onSuccess?.(successMsg);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "上传失败，请稍后重试");
+      setError(err instanceof Error ? err.message : "保存失败，请稍后重试");
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <div className="space-y-4">
       <Box className="rounded-lg bg-[#E8FFF3] p-3 text-sm text-[#00A35C]">
         上传学生证用于核实在校身份，仅平台审核使用，不会向家长公开展示证件原图。
       </Box>
@@ -173,9 +171,15 @@ export function StudentVerificationForm({
       {error && <p className="text-sm text-red-600">{error}</p>}
       {message && <p className="text-sm text-[#00A35C]">{message}</p>}
 
-      <Button type="submit" variant="boss" className="w-full sm:w-auto" disabled={saving}>
-        {saving ? "上传中…" : "提交学生证认证"}
+      <Button
+        type="button"
+        variant="boss"
+        className="w-full sm:w-auto"
+        disabled={saving}
+        onClick={() => void submitVerification()}
+      >
+        {saving ? "保存中…" : "保存学生认证"}
       </Button>
-    </form>
+    </div>
   );
 }

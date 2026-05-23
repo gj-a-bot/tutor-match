@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useUser } from "@/hooks/use-user";
@@ -21,6 +21,7 @@ import type { TeachingMode, TutorProfile } from "@/types/database";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { Box } from "@/components/ui/box";
 import { StudentVerificationForm } from "@/components/tutor/student-verification-form";
+import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 
 export default function TutorEditPage() {
   const router = useRouter();
@@ -52,43 +53,41 @@ export default function TutorEditPage() {
     tags: [] as string[],
   });
 
-  useEffect(() => {
+  const reloadProfile = useCallback(async () => {
     if (!user) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const { data, error } = await supabase
-          .from("tutor_profiles")
-          .select("*")
-          .eq("user_id", user.id)
-          .maybeSingle();
-        if (cancelled || error || !data) return;
-        setExisting(data);
-        setForm({
-          name: data.name,
-          school: data.school,
-          major: data.major || "",
-          grade: data.grade || "",
-          gender: data.gender || "",
-          subjects: data.subjects || [],
-          experience: data.experience || "",
-          bio: data.bio || "",
-          hourly_rate: data.hourly_rate,
-          available_times: data.available_times || "",
-          regions: data.regions || [],
-          teaching_mode: data.teaching_mode,
-          tags: (data.tags || []).filter((t) =>
-            (TAGS as readonly string[]).includes(t)
-          ),
-        });
-      } catch (err) {
-        console.warn("load tutor profile:", err);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    try {
+      const { data, error } = await supabase
+        .from("tutor_profiles")
+        .select("*")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (error || !data) return;
+      setExisting(data);
+      setForm({
+        name: data.name,
+        school: data.school,
+        major: data.major || "",
+        grade: data.grade || "",
+        gender: data.gender || "",
+        subjects: data.subjects || [],
+        experience: data.experience || "",
+        bio: data.bio || "",
+        hourly_rate: data.hourly_rate,
+        available_times: data.available_times || "",
+        regions: data.regions || [],
+        teaching_mode: data.teaching_mode,
+        tags: (data.tags || []).filter((t: string) =>
+          (TAGS as readonly string[]).includes(t)
+        ),
+      });
+    } catch (err) {
+      console.warn("load tutor profile:", err);
+    }
   }, [user, supabase]);
+
+  useEffect(() => {
+    void reloadProfile();
+  }, [reloadProfile]);
 
   const toggleArray = (key: "subjects" | "regions" | "tags", value: string) => {
     setForm((prev) => {
@@ -150,7 +149,12 @@ export default function TutorEditPage() {
   }
 
   return (
-    <Box className="mx-auto max-w-2xl px-4 py-8 lg:px-8">
+    <PullToRefresh
+      onRefresh={reloadProfile}
+      className="mx-auto max-w-2xl min-h-dvh"
+      scrollClassName="px-4 py-8 lg:px-8"
+    >
+    <Box>
       <h1 className="text-2xl font-bold text-boss-dark mb-2">
         {existing ? "编辑个人主页" : "创建个人主页"}
       </h1>
@@ -271,30 +275,6 @@ export default function TutorEditPage() {
           />
         </Box>
 
-        <Box className="rounded-xl border border-dashed border-[#00BE6E]/40 bg-[#E8FFF3]/30 p-4 space-y-3">
-          <div>
-            <h2 className="font-semibold text-boss-dark mb-1">学生认证</h2>
-            <p className="text-sm text-gray-600">
-              上传学生证以核实在校身份，审核通过后展示「学校已认证」。
-            </p>
-          </div>
-          <StudentVerificationForm
-            tutorProfile={existing}
-            defaultSchool={form.school}
-            onSchoolChange={(school) => setForm((f) => ({ ...f, school }))}
-            onSuccess={async (msg) => {
-              setMessage(msg);
-              if (!user) return;
-              const { data } = await supabase
-                .from("tutor_profiles")
-                .select("*")
-                .eq("user_id", user.id)
-                .maybeSingle();
-              if (data) setExisting(data);
-            }}
-          />
-        </Box>
-
         <Box className="space-y-2">
           <Label>标签</Label>
           <Box className="flex flex-wrap gap-2">
@@ -320,6 +300,25 @@ export default function TutorEditPage() {
           {saving ? "保存中…" : "提交审核"}
         </Button>
       </form>
+
+      <Box className="mt-6 rounded-xl border border-dashed border-[#00BE6E]/40 bg-[#E8FFF3]/30 p-4 space-y-3 shadow-card">
+        <div>
+          <h2 className="font-semibold text-boss-dark mb-1">学生认证</h2>
+          <p className="text-sm text-gray-600">
+            上传学生证以核实在校身份，审核通过后展示「学校已认证」。保存后立即生效，无需等下方「提交审核」。
+          </p>
+        </div>
+        <StudentVerificationForm
+          tutorProfile={existing}
+          defaultSchool={form.school}
+          onSchoolChange={(school) => setForm((f) => ({ ...f, school }))}
+          onSuccess={async (msg) => {
+            setMessage(msg);
+            await reloadProfile();
+          }}
+        />
+      </Box>
     </Box>
+    </PullToRefresh>
   );
 }

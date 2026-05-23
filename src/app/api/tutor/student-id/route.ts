@@ -35,18 +35,51 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const file = formData.get("file");
     const school = String(formData.get("school") ?? "").trim();
+    const hasFile = file instanceof File && file.size > 0;
 
-    if (!(file instanceof File) || file.size === 0) {
-      return NextResponse.json({ error: "请选择学生证照片" }, { status: 400 });
+    if (!school) {
+      return NextResponse.json({ error: "请填写学校名称" }, { status: 400 });
+    }
+
+    const { data: existing } = await db
+      .from("tutor_profiles")
+      .select("id,student_id_url")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (!hasFile) {
+      if (!existing?.id) {
+        return NextResponse.json(
+          { error: "请先上传学生证照片" },
+          { status: 400 }
+        );
+      }
+      const { error: schoolErr } = await db
+        .from("tutor_profiles")
+        .update({ school })
+        .eq("id", existing.id);
+      if (schoolErr) {
+        return NextResponse.json({ error: schoolErr.message }, { status: 500 });
+      }
+
+      let previewUrl: string | null = null;
+      if (existing.student_id_url) {
+        const { data: signed } = await db.storage
+          .from("student-ids")
+          .createSignedUrl(existing.student_id_url, 3600);
+        previewUrl = signed?.signedUrl ?? null;
+      }
+
+      return NextResponse.json({
+        success: true,
+        schoolOnly: true,
+        previewUrl,
+      });
     }
 
     const validationError = validateStudentIdImage(file);
     if (validationError) {
       return NextResponse.json({ error: validationError }, { status: 400 });
-    }
-
-    if (!school) {
-      return NextResponse.json({ error: "请填写学校名称" }, { status: 400 });
     }
 
     const path = studentIdStoragePath(user.id, file.type);
@@ -65,12 +98,6 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
-
-    const { data: existing } = await db
-      .from("tutor_profiles")
-      .select("id,student_id_url")
-      .eq("user_id", user.id)
-      .maybeSingle();
 
     const payload = {
       school,

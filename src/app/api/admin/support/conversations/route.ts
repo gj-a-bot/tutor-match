@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     const { data: conv } = await db
       .from("support_conversations")
       .select(
-        "id,user_id,intent,status,cs_status,last_message,last_message_at,unread_count_admin,priority,related_tutor_id,related_request_id,chat_id,summary,payment_status,profiles:user_id(id,display_name,avatar_url,role,email,parent_membership,vip_expires_at)"
+        "id,user_id,intent,status,cs_status,last_message,last_message_at,unread_count_admin,priority,related_tutor_id,related_request_id,chat_id,summary,payment_status,profiles:user_id(id,display_name,avatar_url,role,email,phone,wechat,qq,parent_membership,vip_expires_at)"
       )
       .eq("id", result.session.conversationId)
       .single();
@@ -91,7 +91,7 @@ export async function GET(request: Request) {
     let query = db
       .from("support_conversations")
       .select(
-        "id,user_id,intent,status,cs_status,last_message,last_message_at,unread_count_admin,priority,related_tutor_id,related_request_id,chat_id,summary,payment_status,profiles:user_id(id,display_name,avatar_url,role,email,parent_membership,vip_expires_at)"
+        "id,user_id,intent,status,cs_status,last_message,last_message_at,unread_count_admin,priority,related_tutor_id,related_request_id,chat_id,summary,payment_status,profiles:user_id(id,display_name,avatar_url,role,email,phone,wechat,qq,parent_membership,vip_expires_at)"
       )
       .order("last_message_at", { ascending: false, nullsFirst: false })
       .limit(80);

@@ -28,7 +28,7 @@ export async function GET(
     const { data: profile } = await db
       .from("profiles")
       .select(
-        "id,display_name,avatar_url,role,email,parent_membership,vip_expires_at,is_banned"
+        "id,display_name,avatar_url,role,email,phone,wechat,qq,parent_membership,vip_expires_at,is_banned"
       )
       .eq("id", conv.user_id)
       .maybeSingle();

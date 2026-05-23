@@ -14,10 +14,15 @@ import { CsUserPicker } from "@/components/support/admin/cs-user-picker";
 import type { CsConversationRow } from "@/components/support/admin/cs-conversation-item";
 import { CsChatHeader } from "@/components/support/admin/cs-chat-header";
 import {
+  CsUserContactCard,
+  type CsUserContact,
+} from "@/components/support/admin/cs-user-contact-card";
+import {
   CsOrderContextCard,
   type CsContextPayload,
 } from "@/components/support/admin/cs-order-context-card";
 import { MobileTopBar } from "@/components/layout/mobile-top-bar";
+import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 import { safeFetchJson } from "@/lib/api/request";
 import { cn } from "@/lib/utils";
 import type { CsQueueStatus } from "@/types/platform";
@@ -35,6 +40,7 @@ export function AdminSupportDesk() {
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [ctx, setCtx] = useState<CsContextPayload | null>(null);
+  const [userContact, setUserContact] = useState<CsUserContact | null>(null);
   const [ctxLoading, setCtxLoading] = useState(false);
   const [tutorProfileId, setTutorProfileId] = useState<string | null>(null);
   const [userPickerOpen, setUserPickerOpen] = useState(false);
@@ -91,6 +97,13 @@ export function AdminSupportDesk() {
       request: CsContextPayload["request"];
       order: CsContextPayload["order"];
       tutor: { id: string } | null;
+      profile: {
+        email?: string | null;
+        phone?: string | null;
+        wechat?: string | null;
+        qq?: string | null;
+        display_name?: string | null;
+      } | null;
     }>(`/api/admin/support/conversations/${convId}/context`, undefined, {
       label: "加载会话详情",
       timeoutMs: 8000,
@@ -102,9 +115,22 @@ export function AdminSupportDesk() {
         order: data.order,
       });
       setTutorProfileId(data.tutor?.id ?? null);
+      const p = data.profile;
+      setUserContact(
+        p
+          ? {
+              email: p.email,
+              phone: p.phone,
+              wechat: p.wechat,
+              qq: p.qq,
+              displayName: p.display_name,
+            }
+          : null
+      );
     } else {
       setCtx(null);
       setTutorProfileId(null);
+      setUserContact(null);
     }
     setCtxLoading(false);
   }, []);
@@ -113,6 +139,7 @@ export function AdminSupportDesk() {
     if (!activeId) {
       setCtx(null);
       setTutorProfileId(null);
+      setUserContact(null);
       return;
     }
     void loadContext(activeId);
@@ -171,6 +198,7 @@ export function AdminSupportDesk() {
     active?.chat_id && user && headerProps ? (
       <Box className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#f5f6f8]">
         <CsChatHeader {...headerProps} className="hidden md:block" />
+        <CsUserContactCard contact={userContact} className="hidden md:block" />
         <CsOrderContextCard ctx={ctx} loading={ctxLoading} />
         <Box className="flex min-h-0 flex-1 flex-col">{chatPanel}</Box>
       </Box>
@@ -194,22 +222,31 @@ export function AdminSupportDesk() {
       <CsStatsBar />
 
       <Box className="flex min-h-0 flex-1 overflow-hidden">
-        <CsConversationList
-          list={list}
-          loading={loading}
-          failed={failed}
-          activeId={activeId}
-          search={search}
-          roleFilter={roleFilter}
-          statusFilter={statusFilter}
-          onSearchChange={setSearch}
-          onRoleFilter={setRoleFilter}
-          onStatusFilter={setStatusFilter}
-          onSelect={setActiveId}
-          onRetry={() => void load(false)}
-          onNewChat={() => setUserPickerOpen(true)}
-          className={cn(showMobileChat && "hidden md:flex")}
-        />
+        <PullToRefresh
+          onRefresh={() => load(true)}
+          className={cn(
+            "flex min-h-0 w-full flex-col border-r bg-white md:w-80 lg:w-96",
+            showMobileChat && "hidden md:flex"
+          )}
+          scrollClassName="flex min-h-0 flex-1 flex-col"
+        >
+          <CsConversationList
+            list={list}
+            loading={loading}
+            failed={failed}
+            activeId={activeId}
+            search={search}
+            roleFilter={roleFilter}
+            statusFilter={statusFilter}
+            onSearchChange={setSearch}
+            onRoleFilter={setRoleFilter}
+            onStatusFilter={setStatusFilter}
+            onSelect={setActiveId}
+            onRetry={() => void load(false)}
+            onNewChat={() => setUserPickerOpen(true)}
+            className="flex min-h-0 flex-1 flex-col border-0 w-full"
+          />
+        </PullToRefresh>
 
         <Box className="hidden min-h-0 min-w-0 flex-1 md:flex">{chatColumn}</Box>
 
@@ -221,6 +258,7 @@ export function AdminSupportDesk() {
               onBack={() => setActiveId(null)}
             />
             <CsChatHeader {...headerProps} className="md:hidden" />
+            <CsUserContactCard contact={userContact} className="md:hidden" />
             <CsOrderContextCard ctx={ctx} loading={ctxLoading} />
             <Box className="flex min-h-0 flex-1 flex-col">{chatPanel}</Box>
           </Box>

@@ -17,6 +17,7 @@ import {
 import { useUser } from "@/hooks/use-user";
 import { isVipParent, getMembershipLabel } from "@/lib/platform/membership";
 import { NetworkFallback } from "@/components/common/network-fallback";
+import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
@@ -188,7 +189,12 @@ export function ProfileHub() {
   ];
 
   return (
-    <div className="page-container max-w-lg md:max-w-2xl">
+    <PullToRefresh
+      onRefresh={() => refreshProfile()}
+      className="min-h-dvh max-w-lg md:max-w-2xl mx-auto"
+      scrollClassName="page-container"
+    >
+    <div>
       <div className="mb-6 flex items-center gap-4 rounded-2xl border bg-gradient-to-br from-[#E8FFF3] to-white p-5 shadow-card">
         <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-white bg-[#E8FFF3] shadow-sm">
           {profile.avatar_url ? (
@@ -230,5 +236,6 @@ export function ProfileHub() {
         ))}
       </div>
     </div>
+    </PullToRefresh>
   );
 }

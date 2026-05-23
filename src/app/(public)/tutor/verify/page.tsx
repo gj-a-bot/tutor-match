@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useUser } from "@/hooks/use-user";
@@ -16,27 +17,23 @@ export default function TutorVerifyPage() {
   const [tutorProfile, setTutorProfile] = useState<TutorProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const loadProfile = useCallback(async () => {
     if (!user) {
       setLoading(false);
       return;
     }
-    let cancelled = false;
-    (async () => {
-      const { data } = await supabase
-        .from("tutor_profiles")
-        .select("*")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (!cancelled) {
-        setTutorProfile(data);
-        setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    const { data } = await supabase
+      .from("tutor_profiles")
+      .select("*")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    setTutorProfile(data);
+    setLoading(false);
   }, [user, supabase]);
+
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
 
   if (authLoading || profileLoading || loading) {
     return (
@@ -56,7 +53,12 @@ export default function TutorVerifyPage() {
   }
 
   return (
-    <Box className="mx-auto max-w-2xl px-4 py-8 lg:px-8">
+    <PullToRefresh
+      onRefresh={loadProfile}
+      className="mx-auto max-w-2xl min-h-dvh"
+      scrollClassName="px-4 py-8 lg:px-8"
+    >
+    <Box>
       <Box className="mb-6 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold text-boss-dark">学生认证</h1>
         {tutorProfile?.school_verified ? (
@@ -76,16 +78,7 @@ export default function TutorVerifyPage() {
       <Box className="rounded-xl border bg-white p-6 shadow-card">
         <StudentVerificationForm
           tutorProfile={tutorProfile}
-          onSuccess={() => {
-            void (async () => {
-              const { data } = await supabase
-                .from("tutor_profiles")
-                .select("*")
-                .eq("user_id", user.id)
-                .maybeSingle();
-              setTutorProfile(data);
-            })();
-          }}
+          onSuccess={() => void loadProfile()}
         />
       </Box>
 
@@ -95,5 +88,6 @@ export default function TutorVerifyPage() {
         </Link>
       </p>
     </Box>
+    </PullToRefresh>
   );
 }
