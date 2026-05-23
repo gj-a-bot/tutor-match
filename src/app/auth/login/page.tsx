@@ -117,7 +117,13 @@ export default function LoginPage() {
       try {
         await syncSessionToServer(signInData.session);
       } catch (syncErr) {
-        console.warn("syncSessionToServer:", syncErr);
+        setError(
+          syncErr instanceof Error
+            ? `${syncErr.message}（请刷新后重试，或关闭代理/广告拦截）`
+            : "登录状态同步失败，请刷新页面后重试"
+        );
+        setLoading(false);
+        return;
       }
 
       await ensureProfile(supabase, authUser.id, {
