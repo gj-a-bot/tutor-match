@@ -47,13 +47,9 @@ export function isNetworkError(err: unknown): boolean {
   );
 }
 
-export function isChunkLoadError(message: string): boolean {
-  return (
-    message.includes("ChunkLoadError") ||
-    message.includes("Loading chunk") ||
-    message.includes("Failed to fetch dynamically imported module")
-  );
-}
+import { isChunkLoadError } from "@/lib/chunk/chunk-recovery";
+
+export { isChunkLoadError };
 
 export function getUserFacingErrorMessage(err: unknown): string {
   if (err instanceof ApiError) return err.message;

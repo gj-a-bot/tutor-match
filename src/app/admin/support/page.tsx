@@ -1,7 +1,5 @@
-"use client";
-
-import { AdminSupportDesk } from "@/components/support/admin-support-desk";
+import { AdminSupportPageClient } from "@/components/admin/admin-support-page-client";
 
 export default function AdminSupportPage() {
-  return <AdminSupportDesk />;
+  return <AdminSupportPageClient />;
 }

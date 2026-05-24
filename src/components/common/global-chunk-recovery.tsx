@@ -1,35 +1,31 @@
 "use client";
 
 import { useEffect } from "react";
-import { isChunkLoadError } from "@/lib/api/request";
+import {
+  clearChunkReloadCount,
+  tryChunkAutoReload,
+} from "@/lib/chunk/chunk-recovery";
 
-const STORAGE_KEY = "tutor-match-chunk-reload";
-const MAX_RELOADS = 2;
-
-function tryReload(msg: string) {
-  if (!isChunkLoadError(msg)) return;
-  const count = Number(sessionStorage.getItem(STORAGE_KEY) || "0");
-  if (count >= MAX_RELOADS) return;
-  sessionStorage.setItem(STORAGE_KEY, String(count + 1));
-  window.location.reload();
+function extractErrorMessage(reason: unknown): string {
+  if (reason instanceof Error) return reason.message;
+  if (typeof reason === "string") return reason;
+  return String(reason ?? "");
 }
 
-/** 捕获 ChunkLoadError / 动态 import 失败，自动刷新（开发热更新 & 生产弱网） */
+/**
+ * 全局监听 ChunkLoadError / 动态 import / CSS chunk 失败，自动 reload（最多 2 次）。
+ */
 export function GlobalChunkRecovery() {
   useEffect(() => {
     const onError = (event: ErrorEvent) => {
-      tryReload(event.message ?? "");
+      tryChunkAutoReload(event.message ?? "");
     };
 
     const onRejection = (event: PromiseRejectionEvent) => {
-      const msg =
-        event.reason instanceof Error
-          ? event.reason.message
-          : String(event.reason ?? "");
-      tryReload(msg);
+      tryChunkAutoReload(extractErrorMessage(event.reason));
     };
 
-    const clear = () => sessionStorage.removeItem(STORAGE_KEY);
+    const clear = () => clearChunkReloadCount();
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);
     window.addEventListener("load", clear);

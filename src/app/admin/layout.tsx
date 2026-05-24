@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import { AdminLayoutShell } from "@/components/admin/admin-layout-shell";
+import { AdminClientShell } from "@/components/admin/admin-client-shell";
 
 export default async function AdminLayout({
   children,
@@ -26,5 +26,5 @@ export default async function AdminLayout({
     redirect("/");
   }
 
-  return <AdminLayoutShell>{children}</AdminLayoutShell>;
+  return <AdminClientShell>{children}</AdminClientShell>;
 }
