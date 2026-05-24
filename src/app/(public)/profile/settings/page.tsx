@@ -36,6 +36,12 @@ export default function ProfileSettingsPage() {
   });
 
   useEffect(() => {
+    if (user && !authLoading) {
+      void refreshProfile();
+    }
+  }, [user, authLoading, refreshProfile]);
+
+  useEffect(() => {
     if (profile) {
       setForm({
         display_name: profile.display_name || "",
@@ -50,17 +56,23 @@ export default function ProfileSettingsPage() {
     e.preventDefault();
     if (!user) return;
     setSaving(true);
+    setMessage("");
     const { error } = await supabase
       .from("profiles")
       .update({
-        display_name: form.display_name,
-        phone: form.phone || null,
-        wechat: form.wechat || null,
-        city: form.city || null,
+        display_name: form.display_name.trim(),
+        phone: form.phone.trim() || null,
+        wechat: form.wechat.trim() || null,
+        city: form.city.trim() || null,
       })
       .eq("id", user.id);
     setSaving(false);
-    setMessage(error ? error.message : "保存成功");
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+    setMessage("保存成功");
+    await refreshProfile();
     router.refresh();
   };
 
@@ -121,7 +133,10 @@ export default function ProfileSettingsPage() {
         </div>
         <div className="space-y-2">
           <Label>所在地区</Label>
-          <Select value={form.city} onValueChange={(v) => setForm({ ...form, city: v })}>
+          <Select
+            value={form.city || undefined}
+            onValueChange={(v) => setForm({ ...form, city: v })}
+          >
             <SelectTrigger>
               <SelectValue placeholder="选择地区" />
             </SelectTrigger>
