@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -16,6 +16,8 @@ import {
   Users,
 } from "lucide-react";
 import { useUser } from "@/hooks/use-user";
+import { useTutorResumeStatus } from "@/hooks/use-tutor-resume-status";
+import { TutorResumeReviewBadge } from "@/components/tutor/tutor-resume-review-status";
 import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { UnreadBadge } from "@/components/common/unread-badge";
 import { isVipParent, getMembershipLabel } from "@/lib/platform/membership";
@@ -33,7 +35,15 @@ type MenuItem = {
   highlight?: boolean;
 };
 
-function MenuCard({ item, badge }: { item: MenuItem; badge?: number }) {
+function MenuCard({
+  item,
+  badge,
+  trailing,
+}: {
+  item: MenuItem;
+  badge?: number;
+  trailing?: ReactNode;
+}) {
   const Icon = item.icon;
   const badgeCount = normalizeUnreadCount(badge);
 
@@ -57,7 +67,10 @@ function MenuCard({ item, badge }: { item: MenuItem; badge?: number }) {
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="font-semibold text-boss-dark">{item.label}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-semibold text-boss-dark">{item.label}</p>
+          {trailing}
+        </div>
         {item.desc && <p className="mt-0.5 text-xs text-gray-500">{item.desc}</p>}
       </div>
       <ChevronRight className="h-5 w-5 shrink-0 text-gray-300" />
@@ -68,6 +81,7 @@ function MenuCard({ item, badge }: { item: MenuItem; badge?: number }) {
 export function ProfileHub() {
   const { user, profile, authLoading, profileLoading, profileError, refreshProfile } =
     useUser();
+  const { tutorProfile, reviewLabel } = useTutorResumeStatus();
   const {
     parentApplicationsUnread: parentApplicationsUnreadRaw,
     refreshUnread,
@@ -166,7 +180,9 @@ export function ProfileHub() {
       {
         href: "/tutor/edit",
         label: "我的简历",
-        desc: "完善资料并等待审核",
+        desc: tutorProfile
+          ? `当前状态：${reviewLabel}`
+          : "查看审核状态并编辑资料",
         icon: GraduationCap,
         highlight: true,
       },
@@ -245,6 +261,11 @@ export function ProfileHub() {
             item={item}
             badge={
               item.href === "/my-requests" ? parentApplicationsUnread : undefined
+            }
+            trailing={
+              item.href === "/tutor/edit" ? (
+                <TutorResumeReviewBadge profile={tutorProfile} />
+              ) : undefined
             }
           />
         ))}

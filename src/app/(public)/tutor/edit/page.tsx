@@ -21,7 +21,9 @@ import type { TeachingMode, TutorProfile } from "@/types/database";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { Box } from "@/components/ui/box";
 import { StudentVerificationForm } from "@/components/tutor/student-verification-form";
+import { TutorResumeReviewBanner } from "@/components/tutor/tutor-resume-review-status";
 import { PullToRefresh } from "@/components/layout/pull-to-refresh";
+import { hasTutorResumeContentChanges } from "@/lib/tutor/resume-review-status";
 
 export default function TutorEditPage() {
   const router = useRouter();
@@ -105,25 +107,34 @@ export default function TutorEditPage() {
     setSaving(true);
     setMessage("");
 
+    const needsReview = !existing || hasTutorResumeContentChanges(existing, form);
     const payload = {
       user_id: user.id,
       ...form,
-      status: "pending" as const,
+      status: needsReview ? ("pending" as const) : existing.status,
     };
 
-    const { error } = existing
-      ? await supabase.from("tutor_profiles").update(payload).eq("id", existing.id)
-      : await supabase.from("tutor_profiles").insert(payload);
+    const { error, data: saved } = existing
+      ? await supabase
+          .from("tutor_profiles")
+          .update(payload)
+          .eq("id", existing.id)
+          .select("*")
+          .single()
+      : await supabase.from("tutor_profiles").insert(payload).select("*").single();
 
     setSaving(false);
     if (error) {
       setMessage(error.message);
       return;
     }
+    if (saved) setExisting(saved);
     setMessage(
-      existing
-        ? "已保存并提交审核，通过后可在「找需求」中投递。"
-        : "简历已提交审核，管理员通过后即可投递。"
+      !existing
+        ? "简历已提交审核，管理员通过后即可投递。"
+        : needsReview
+          ? "已保存并提交审核，通过后可在「找需求」中投递。"
+          : "已保存。简历内容未变更，审核状态保持不变。"
     );
     router.refresh();
     if (!existing && onboarding) {
@@ -155,11 +166,14 @@ export default function TutorEditPage() {
       scrollClassName="px-4 py-8 lg:px-8"
     >
     <Box>
-      <h1 className="text-2xl font-bold text-boss-dark mb-2">
-        {existing ? "编辑个人主页" : "创建个人主页"}
-      </h1>
-      <p className="text-gray-500 mb-4">
-        填写完整简历并提交审核，管理员通过后即可向家长需求投递；家长将收到您的简历并决定是否接收。
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <h1 className="text-2xl font-bold text-boss-dark">
+          {existing ? "我的简历" : "创建简历"}
+        </h1>
+      </div>
+      <TutorResumeReviewBanner profile={existing} className="mb-4" />
+      <p className="text-gray-500 mb-4 text-sm">
+        填写完整简历并提交审核，管理员通过后即可向家长需求投递；修改内容后重新提交将再次进入审核。
       </p>
       {onboarding && (
         <Box className="mb-6 rounded-lg border border-[#00BE6E]/30 bg-[#E8FFF3] p-4 text-sm text-[#00A35C]">
