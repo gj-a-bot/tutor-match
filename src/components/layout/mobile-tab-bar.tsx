@@ -17,8 +17,8 @@ type TabItem = {
   icon: typeof Home;
   match: (p: string) => boolean;
   showUnread?: boolean;
-  /** 家长「我的」：未读投递简历 */
-  showApplicationUnread?: boolean;
+  /** 「我的」Tab：客服消息未读 */
+  showProfileUnread?: boolean;
 };
 
 const TUTOR_TABS: TabItem[] = [
@@ -45,6 +45,7 @@ const TUTOR_TABS: TabItem[] = [
       p.startsWith("/tutor/edit") ||
       p.startsWith("/tutor/verify") ||
       p.startsWith("/my-applications"),
+    showProfileUnread: true,
   },
 ];
 
@@ -76,6 +77,7 @@ function getParentTabs(): TabItem[] {
         p.startsWith("/membership") ||
         p.startsWith("/requests/new") ||
         p.startsWith("/my-requests"),
+      showProfileUnread: true,
     },
   ];
 }
@@ -151,15 +153,13 @@ export function MobileTabBar() {
                   {tab.showUnread && totalUnread > 0 && (
                     <UnreadBadge
                       count={totalUnread}
-                      className="-right-1 -top-1"
-                      dotOnly
+                      className="-right-1.5 -top-1"
                     />
                   )}
-                  {tab.showApplicationUnread && parentApplicationsUnread > 0 && (
+                  {tab.showProfileUnread && totalUnread > 0 && (
                     <UnreadBadge
-                      count={parentApplicationsUnread}
-                      className="-right-1 -top-1"
-                      dotOnly
+                      count={totalUnread}
+                      className="-right-1.5 -top-1"
                     />
                   )}
                 </span>

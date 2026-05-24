@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -19,7 +20,6 @@ import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { UnreadBadge } from "@/components/common/unread-badge";
 import { isVipParent, getMembershipLabel } from "@/lib/platform/membership";
 import { NetworkFallback } from "@/components/common/network-fallback";
-import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { normalizeUnreadCount } from "@/lib/unread/normalize-count";
@@ -53,11 +53,7 @@ function MenuCard({ item, badge }: { item: MenuItem; badge?: number }) {
       >
         <Icon className="h-5 w-5" />
         {badgeCount > 0 && (
-          <UnreadBadge
-            count={badgeCount}
-            className="-right-0.5 -top-0.5"
-            dotOnly
-          />
+          <UnreadBadge count={badgeCount} className="-right-0.5 -top-0.5" />
         )}
       </div>
       <div className="min-w-0 flex-1">
@@ -72,11 +68,19 @@ function MenuCard({ item, badge }: { item: MenuItem; badge?: number }) {
 export function ProfileHub() {
   const { user, profile, authLoading, profileLoading, profileError, refreshProfile } =
     useUser();
-  const { parentApplicationsUnread: parentApplicationsUnreadRaw } =
-    useUnreadMessages();
+  const {
+    totalUnread: totalUnreadRaw,
+    parentApplicationsUnread: parentApplicationsUnreadRaw,
+    refreshUnread,
+  } = useUnreadMessages();
+  const messageUnread = normalizeUnreadCount(totalUnreadRaw);
   const parentApplicationsUnread = normalizeUnreadCount(
     parentApplicationsUnreadRaw
   );
+
+  useEffect(() => {
+    void refreshUnread();
+  }, [refreshUnread]);
 
   if (authLoading || profileLoading) {
     return (
@@ -207,13 +211,17 @@ export function ProfileHub() {
   ];
 
   return (
-    <PullToRefresh
-      onRefresh={() => refreshProfile()}
-      className="min-h-dvh max-w-lg md:max-w-2xl mx-auto"
-      scrollClassName="page-container"
-    >
-    <div>
-      <div className="mb-6 flex items-center gap-4 rounded-2xl border bg-gradient-to-br from-[#E8FFF3] to-white p-5 shadow-card">
+    <div className="page-container mx-auto max-w-lg pb-8 md:max-w-2xl">
+      <div className="relative mb-6 flex items-center gap-4 rounded-2xl border bg-gradient-to-br from-[#E8FFF3] to-white p-5 shadow-card">
+        {messageUnread > 0 && (
+          <Link
+            href="/messages"
+            className="absolute right-3 top-3 z-10 flex h-6 min-w-6 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white shadow-sm ring-2 ring-white"
+            aria-label={`${messageUnread} 条未读客服消息`}
+          >
+            {messageUnread > 99 ? "99+" : messageUnread}
+          </Link>
+        )}
         <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-white bg-[#E8FFF3] shadow-sm">
           {profile.avatar_url ? (
             <Image src={profile.avatar_url} alt="" fill className="object-cover" sizes="64px" />
@@ -247,7 +255,11 @@ export function ProfileHub() {
             key={item.href + item.label}
             item={item}
             badge={
-              item.href === "/my-requests" ? parentApplicationsUnread : undefined
+              item.href === "/messages"
+                ? messageUnread
+                : item.href === "/my-requests"
+                  ? parentApplicationsUnread
+                  : undefined
             }
           />
         ))}
@@ -260,6 +272,5 @@ export function ProfileHub() {
         ))}
       </div>
     </div>
-    </PullToRefresh>
   );
 }

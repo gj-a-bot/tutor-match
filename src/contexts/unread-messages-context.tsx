@@ -75,6 +75,7 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
   const isParent = profile?.role === "parent";
   const onSupportDesk = pathname?.startsWith("/admin/support");
   const onUserMessages = pathname?.startsWith("/messages");
+  const onProfilePage = pathname?.startsWith("/profile");
   const onApplicationsInbox =
     pathname?.includes("/applications") || pathname === "/my-requests";
 
@@ -172,12 +173,12 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
     void refreshRef.current();
   }, [user?.id, authLoading, profile?.role]);
 
-  /** 离开消息/客服页后同步 */
+  /** 离开消息/客服页，或进入「我的」后同步未读 */
   useEffect(() => {
     if (authLoading || !user) return;
     if (onUserMessages || onSupportDesk) return;
     void refreshRef.current();
-  }, [user?.id, authLoading, onUserMessages, onSupportDesk]);
+  }, [user?.id, authLoading, onUserMessages, onSupportDesk, onProfilePage]);
 
   /** Realtime + 轮询兜底 */
   useEffect(() => {

@@ -126,13 +126,14 @@ function NavbarComponent({ immersive = false }: { immersive?: boolean }) {
                 <Button variant="ghost" size="icon" aria-label="消息">
                   <MessageSquare className="h-5 w-5" />
                 </Button>
-                <UnreadBadge count={totalUnread} dotOnly />
+                <UnreadBadge count={totalUnread} />
               </Link>
               <Link
                 href="/profile"
-                className="flex items-center gap-2 rounded-lg px-3 py-1.5 hover:bg-gray-50 max-w-[120px]"
+                className="relative flex items-center gap-2 rounded-lg px-3 py-1.5 hover:bg-gray-50 max-w-[120px]"
               >
                 <User className="h-4 w-4 text-gray-500 shrink-0" />
+                <UnreadBadge count={totalUnread} className="-top-0.5 -right-0.5" />
                 {profileLoading && !profile ? (
                   <Skeleton className="h-4 w-12" />
                 ) : (
@@ -159,7 +160,7 @@ function NavbarComponent({ immersive = false }: { immersive?: boolean }) {
           {showUserMenu && (
             <Link href="/messages" className="relative touch-target flex items-center justify-center">
               <MessageSquare className="h-5 w-5 text-gray-600" />
-              <UnreadBadge count={totalUnread} dotOnly />
+              <UnreadBadge count={totalUnread} />
             </Link>
           )}
         </div>

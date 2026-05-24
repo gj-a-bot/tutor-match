@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import {
   markAllChatsAsReadForUser,
   markSingleChatAsReadForUser,
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true });
     }
 
-    const db = createAdminClient();
+    const db = tryCreateAdminClient() ?? supabase;
     let chatId: string | undefined;
     try {
       const body = await request.json();
