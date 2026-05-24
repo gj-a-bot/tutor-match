@@ -85,7 +85,11 @@ export function UserProvider({ children }: { children: ReactNode }) {
         data: { user: authUser },
       } = await supabase.auth.getUser();
       userIdRef.current = authUser?.id ?? null;
-      setUser(authUser);
+      setUser((prev) => {
+        if (!authUser) return null;
+        if (prev?.id === authUser.id) return prev;
+        return authUser;
+      });
       if (authUser) {
         invalidateProfileCache(authUser.id);
         profileLoadedForRef.current = null;

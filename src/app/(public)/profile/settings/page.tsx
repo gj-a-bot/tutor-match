@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
@@ -35,22 +35,30 @@ export default function ProfileSettingsPage() {
     city: "",
   });
 
-  useEffect(() => {
-    if (user && !authLoading) {
-      void refreshProfile();
-    }
-  }, [user, authLoading, refreshProfile]);
+  const didRefreshOnMountRef = useRef(false);
 
   useEffect(() => {
-    if (profile) {
-      setForm({
-        display_name: profile.display_name || "",
-        phone: profile.phone || "",
-        wechat: profile.wechat || "",
-        city: profile.city || "",
-      });
-    }
-  }, [profile]);
+    if (!user?.id || authLoading || didRefreshOnMountRef.current) return;
+    didRefreshOnMountRef.current = true;
+    void refreshProfile();
+  }, [user?.id, authLoading, refreshProfile]);
+
+  useEffect(() => {
+    if (!profile) return;
+    setForm({
+      display_name: profile.display_name || "",
+      phone: profile.phone || "",
+      wechat: profile.wechat || "",
+      city: profile.city || "",
+    });
+  }, [
+    profile?.id,
+    profile?.display_name,
+    profile?.phone,
+    profile?.wechat,
+    profile?.city,
+    profile?.updated_at,
+  ]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,7 +96,9 @@ export default function ProfileSettingsPage() {
     router.refresh();
   };
 
-  if (authLoading || profileLoading || !profile) {
+  const showInitialSkeleton = authLoading || (!profile && profileLoading);
+
+  if (showInitialSkeleton) {
     return (
       <div className="page-container max-w-lg">
         <MobileBackLink href="/profile" />
@@ -99,6 +109,22 @@ export default function ProfileSettingsPage() {
 
   if (!user) {
     return <div className="p-8 text-center text-gray-500">请先登录</div>;
+  }
+
+  if (!profile) {
+    return (
+      <div className="page-container max-w-lg p-8 text-center">
+        <p className="text-gray-500">无法加载个人资料</p>
+        <Button
+          type="button"
+          variant="boss"
+          className="mt-4"
+          onClick={() => void refreshProfile()}
+        >
+          重试
+        </Button>
+      </div>
+    );
   }
 
   const unlocked = profile.contact_unlocked;
