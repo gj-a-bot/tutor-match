@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { TeachingMode } from "@/types/database";
 import { getSupportAdminId } from "@/lib/chat/support";
+import { createEscrowOrder } from "@/lib/platform/orders";
+import { formatDateRange } from "@/lib/platform/request-pricing";
 
 export interface SyncAcceptedOpsInput {
   conversationId: string;
@@ -11,7 +13,7 @@ export interface SyncAcceptedOpsInput {
   summary: string;
 }
 
-/** 家长接受投递后：写入客服撮合区所需字段，便于后台直接确认撮合 */
+/** 家长接受投递后：写入客服撮合区 + 预创建托管订单 */
 export async function syncConversationAfterApplicationAccepted(
   supabase: SupabaseClient,
   input: SyncAcceptedOpsInput
@@ -23,7 +25,7 @@ export async function syncConversationAfterApplicationAccepted(
   const { data: req } = await supabase
     .from("parent_requests")
     .select(
-      "id,estimated_total_price,budget_max,budget_min,hourly_rate,schedule,teaching_mode,lesson_frequency_text,expected_duration_text"
+      "id,estimated_total_price,budget_max,budget_min,hourly_rate,schedule,teaching_mode,lesson_hours,start_date,end_date,duration_weeks,lesson_frequency_text,expected_duration_text"
     )
     .eq("id", input.requestId)
     .maybeSingle();
@@ -39,13 +41,51 @@ export async function syncConversationAfterApplicationAccepted(
 
   const schedule =
     req?.schedule?.trim() ||
-    [req?.lesson_frequency_text, req?.expected_duration_text]
+    [formatDateRange(req?.start_date, req?.end_date), req?.lesson_frequency_text]
       .filter(Boolean)
       .join(" · ") ||
     null;
 
   const teachingMode = (req?.teaching_mode ?? "both") as TeachingMode;
   const now = new Date().toISOString();
+
+  let orderId: string | null = null;
+
+  if (amount != null && amount > 0) {
+    const weeklyHours =
+      req?.lesson_hours != null ? Number(req.lesson_hours) : undefined;
+    const durationWeeks =
+      req?.duration_weeks ??
+      (req?.start_date && req?.end_date
+        ? Math.max(
+            1,
+            Math.round(
+              (new Date(req.end_date).getTime() -
+                new Date(req.start_date).getTime()) /
+                (7 * 24 * 60 * 60 * 1000)
+            )
+          )
+        : undefined);
+
+    const { order, error: orderErr } = await createEscrowOrder(supabase, {
+      parentId: input.parentId,
+      tutorId: input.tutorUserId,
+      amount,
+      lessonCount: durationWeeks ?? 1,
+      lessonHours: weeklyHours,
+      durationWeeks,
+      expectedDuration: formatDateRange(req?.start_date, req?.end_date) || undefined,
+      hourlyRate: req?.hourly_rate ?? undefined,
+      requestId: input.requestId,
+      applicationId: input.applicationId,
+      supportConversationId: input.conversationId,
+    });
+
+    if (orderErr || !order?.id) {
+      return { ok: false, error: orderErr ?? "创建订单失败" };
+    }
+    orderId = order.id as string;
+  }
 
   const { error: convErr } = await supabase
     .from("support_conversations")
@@ -63,12 +103,20 @@ export async function syncConversationAfterApplicationAccepted(
       match_teaching_mode: teachingMode,
       match_lesson_count: 1,
       summary: input.summary,
+      order_id: orderId,
       updated_at: now,
     })
     .eq("id", input.conversationId);
 
   if (convErr) {
     return { ok: false, error: convErr.message };
+  }
+
+  if (orderId) {
+    await supabase
+      .from("chats")
+      .update({ chat_type: "order", order_id: orderId })
+      .eq("support_conversation_id", input.conversationId);
   }
 
   const adminId = await getSupportAdminId(supabase);
@@ -85,6 +133,7 @@ export async function syncConversationAfterApplicationAccepted(
         admin_id: adminId,
         tutor_id: input.tutorUserId,
         parent_id: input.parentId,
+        order_id: orderId,
         status: "pending",
         notes: input.summary,
       });
@@ -94,6 +143,7 @@ export async function syncConversationAfterApplicationAccepted(
         .update({
           tutor_id: input.tutorUserId,
           parent_id: input.parentId,
+          order_id: orderId,
           notes: input.summary,
           updated_at: now,
         })
@@ -102,5 +152,5 @@ export async function syncConversationAfterApplicationAccepted(
     }
   }
 
-  return { ok: true };
+  return { ok: true, orderId };
 }

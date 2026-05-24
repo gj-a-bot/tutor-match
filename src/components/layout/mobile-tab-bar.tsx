@@ -8,6 +8,7 @@ import { UnreadBadge } from "@/components/common/unread-badge";
 import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { useUser } from "@/hooks/use-user";
 import { readProfileSessionCache } from "@/lib/profile/session-cache";
+import { normalizeUnreadCount } from "@/lib/unread/normalize-count";
 import type { UserRole } from "@/types/database";
 
 type TabItem = {
@@ -16,6 +17,8 @@ type TabItem = {
   icon: typeof Home;
   match: (p: string) => boolean;
   showUnread?: boolean;
+  /** 家长「我的」：未读投递简历 */
+  showApplicationUnread?: boolean;
 };
 
 const TUTOR_TABS: TabItem[] = [
@@ -108,7 +111,10 @@ function resolveTabs(role: UserRole | null | undefined, hasUser: boolean) {
 
 export function MobileTabBar() {
   const pathname = usePathname();
-  const { totalUnread } = useUnreadMessages();
+  const { totalUnread: totalUnreadRaw, parentApplicationsUnread: appsUnreadRaw } =
+    useUnreadMessages();
+  const totalUnread = normalizeUnreadCount(totalUnreadRaw);
+  const parentApplicationsUnread = normalizeUnreadCount(appsUnreadRaw);
   const { user, profile, authLoading } = useUser();
 
   const cachedRole = user ? readProfileSessionCache(user.id)?.role : null;
@@ -145,6 +151,13 @@ export function MobileTabBar() {
                   {tab.showUnread && totalUnread > 0 && (
                     <UnreadBadge
                       count={totalUnread}
+                      className="-right-1 -top-1"
+                      dotOnly
+                    />
+                  )}
+                  {tab.showApplicationUnread && parentApplicationsUnread > 0 && (
+                    <UnreadBadge
+                      count={parentApplicationsUnread}
                       className="-right-1 -top-1"
                       dotOnly
                     />

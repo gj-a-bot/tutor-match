@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useUser } from "@/hooks/use-user";
+import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { fetchApplicationsForRequest } from "@/lib/platform/applications";
 import { ApplicationReviewActions } from "@/components/platform/application-review-actions";
 import { MobileTopBar } from "@/components/layout/mobile-top-bar";
@@ -97,6 +98,7 @@ export default function RequestApplicationsPage() {
   const params = useParams();
   const requestId = params.id as string;
   const { user, profile, authLoading, supabase } = useUser();
+  const { refreshUnread } = useUnreadMessages();
   const [apps, setApps] = useState<AppRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [requestTitle, setRequestTitle] = useState("");
@@ -115,11 +117,12 @@ export default function RequestApplicationsPage() {
     }
     let cancelled = false;
     (async () => {
-      void fetch("/api/applications/mark-viewed", {
+      await fetch("/api/applications/mark-viewed", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ requestId }),
       });
+      void refreshUnread();
 
       const [list, reqRes] = await Promise.all([
         fetchApplicationsForRequest(supabase, requestId, user.id),
@@ -140,7 +143,7 @@ export default function RequestApplicationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, user, profile, requestId, supabase]);
+  }, [authLoading, user, profile, requestId, supabase, refreshUnread]);
 
   if (authLoading || loading) {
     return (

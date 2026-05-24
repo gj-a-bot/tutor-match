@@ -15,6 +15,7 @@ const EMPTY_ADMIN: AdminUnreadSummary = {
 
 const EMPTY = {
   totalUnread: 0,
+  parentApplicationsUnread: 0,
   unreadByChat: new Map<string, number>(),
   adminUnread: EMPTY_ADMIN,
   refreshUnread: async () => {},

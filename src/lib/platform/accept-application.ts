@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { buildContactTutorSystemMessage } from "@/lib/chat/contact-intent";
+import { buildApplicationAcceptedResumeMessage } from "@/lib/chat/application-accepted-message";
 import { getSupportAdminId } from "@/lib/chat/support";
 import {
   getOrCreateSupportSession,
@@ -10,8 +10,8 @@ import { reviewApplication } from "@/lib/platform/applications";
 import { setRequestMatching } from "@/lib/platform/dispatch";
 import { syncConversationAfterApplicationAccepted } from "@/lib/platform/sync-accepted-application-ops";
 
-const ACCEPT_NOTICE =
-  "家长已接受该大学生家教申请，请客服协助双方沟通。";
+const CS_FOLLOWUP =
+  "家长已接受该学生简历并愿意试课。请核对上方简历与费用，确认撮合后发送收款码；家长付款并确认到账后订单将进入进行中。";
 
 export async function completeParentAcceptApplication(
   supabase: SupabaseClient,
@@ -26,7 +26,7 @@ export async function completeParentAcceptApplication(
   const { data: app, error: appErr } = await supabase
     .from("applications")
     .select(
-      "id,request_id,tutor_id,tutor_profile_id,parent_id,cover_message,tutor_profiles(id,user_id,name,school,major,grade,subjects,hourly_rate,bio,experience,available_times,teaching_mode,regions),parent_requests(id,subject,grade,region)"
+      "id,request_id,tutor_id,tutor_profile_id,parent_id,tutor_profiles(name)"
     )
     .eq("id", applicationId)
     .eq("parent_id", parentId)
@@ -47,12 +47,14 @@ export async function completeParentAcceptApplication(
     await setRequestMatching(supabase, requestId);
   }
 
-  const resumeMsg = await buildContactTutorSystemMessage(supabase, {
+  const resumeMsg = await buildApplicationAcceptedResumeMessage(supabase, {
     parentId,
     tutorUserId,
     requestId,
     applicationId,
   });
+
+  const tutorName = (app.tutor_profiles as { name?: string } | null)?.name ?? "大学生";
 
   const sessionResult = await getOrCreateSupportSession(supabase, {
     userId: parentId,
@@ -61,7 +63,7 @@ export async function completeParentAcceptApplication(
     relatedTutorId: tutorUserId,
     relatedRequestId: requestId,
     relatedApplicationId: applicationId,
-    summary: `家长已接受 ${(app.tutor_profiles as { name?: string } | null)?.name ?? "大学生"} 的投递`,
+    summary: `家长已接受 ${tutorName} 的投递 · 愿意试课`,
     systemMessage: {
       content: resumeMsg.content,
       messageType: resumeMsg.messageType,
@@ -76,14 +78,13 @@ export async function completeParentAcceptApplication(
     };
   }
 
-  const tutorName = (app.tutor_profiles as { name?: string } | null)?.name ?? "大学生";
   const opsSync = await syncConversationAfterApplicationAccepted(supabase, {
     conversationId: sessionResult.session.conversationId,
     parentId,
     tutorUserId,
     requestId,
     applicationId,
-    summary: `家长已接受 ${tutorName} 的投递 · 待客服撮合收款`,
+    summary: `家长已接受 ${tutorName} · 待客服收款`,
   });
 
   if (!opsSync.ok) {
@@ -96,13 +97,14 @@ export async function completeParentAcceptApplication(
       chatId: sessionResult.session.chatId,
       conversationId: sessionResult.session.conversationId,
       senderId: adminId,
-      content: ACCEPT_NOTICE,
+      content: CS_FOLLOWUP,
       messageType: "system",
       metadata: {
-        type: "application_accepted",
+        type: "application_accepted_cs_hint",
         applicationId,
         requestId,
         tutorUserId,
+        orderId: opsSync.orderId ?? null,
       },
       fromUser: false,
     });

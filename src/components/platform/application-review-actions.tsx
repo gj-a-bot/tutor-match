@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/contexts/toast-context";
+import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import type { ApplicationStatus } from "@/types/platform";
 
 interface ApplicationReviewActionsProps {
@@ -19,6 +20,7 @@ export function ApplicationReviewActions({
 }: ApplicationReviewActionsProps) {
   const router = useRouter();
   const { success, error: toastError } = useToast();
+  const { refreshUnread } = useUnreadMessages();
   const [loading, setLoading] = useState<"accept" | "reject" | null>(null);
   const [error, setError] = useState("");
 
@@ -46,6 +48,7 @@ export function ApplicationReviewActions({
         return;
       }
       onUpdated?.(action);
+      void refreshUnread();
       if (action === "accepted") {
         success("已接受申请，正在进入客服会话");
         router.push(data.redirect ?? "/messages");

@@ -14,6 +14,7 @@ import { usePathname } from "next/navigation";
 import { useUserContext } from "@/contexts/user-context";
 import { withTimeout } from "@/lib/async/with-timeout";
 import { bindRealtimeChannel } from "@/lib/supabase/realtime";
+import { normalizeUnreadCount } from "@/lib/unread/normalize-count";
 
 export interface AdminUnreadSummary {
   supportMessages: number;
@@ -28,6 +29,8 @@ export interface AdminUnreadSummary {
 interface UnreadMessagesContextValue {
   /** 底部 Tab / Navbar 消息红点 */
   totalUnread: number;
+  /** 家长「我的」：未读学生投递 */
+  parentApplicationsUnread: number;
   unreadByChat: Map<string, number>;
   /** 管理员：客服 + 待审汇总 */
   adminUnread: AdminUnreadSummary;
@@ -62,18 +65,23 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { user, profile, authLoading, supabase } = useUserContext();
   const [totalUnread, setTotalUnread] = useState(0);
+  const [parentApplicationsUnread, setParentApplicationsUnread] = useState(0);
   const [unreadByChat, setUnreadByChat] = useState<Map<string, number>>(EMPTY_MAP);
   const [adminUnread, setAdminUnread] = useState<AdminUnreadSummary>(EMPTY_ADMIN);
   const fetchingRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isAdmin = profile?.role === "admin";
+  const isParent = profile?.role === "parent";
   const onSupportDesk = pathname?.startsWith("/admin/support");
   const onUserMessages = pathname?.startsWith("/messages");
+  const onApplicationsInbox =
+    pathname?.includes("/applications") || pathname === "/my-requests";
 
   const refreshUnread = useCallback(async () => {
     if (!user) {
       setTotalUnread(0);
+      setParentApplicationsUnread(0);
       setUnreadByChat(EMPTY_MAP);
       setAdminUnread(EMPTY_ADMIN);
       return;
@@ -107,15 +115,23 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
         const data = (await res.json()) as {
           total?: number;
           byChat?: Record<string, number>;
+          parentApplications?: number;
         };
         const byChat = new Map<string, number>();
         Object.entries(data.byChat ?? {}).forEach(([id, n]) => {
-          if (n > 0) byChat.set(id, n);
+          const count = normalizeUnreadCount(n);
+          if (count > 0) byChat.set(id, count);
         });
-        const total = data.total ?? 0;
+        const total = normalizeUnreadCount(data.total);
+        const apps = normalizeUnreadCount(data.parentApplications);
         setUnreadByChat((prev) => (mapsEqual(prev, byChat) ? prev : byChat));
         if (!onUserMessages) {
           setTotalUnread((prev) => (prev === total ? prev : total));
+        }
+        if (isParent && !onApplicationsInbox) {
+          setParentApplicationsUnread((prev) => (prev === apps ? prev : apps));
+        } else if (isParent) {
+          setParentApplicationsUnread(0);
         }
       }
     } catch (err) {
@@ -123,7 +139,7 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
     } finally {
       fetchingRef.current = false;
     }
-  }, [user, isAdmin, onUserMessages]);
+  }, [user, isAdmin, isParent, onUserMessages, onApplicationsInbox]);
 
   const refreshRef = useRef(refreshUnread);
   refreshRef.current = refreshUnread;
@@ -233,8 +249,8 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
         teardown = bindRealtimeChannel(
           supabase,
           `unread:${userId}`,
-          (channel) =>
-            channel
+          (channel) => {
+            let ch = channel
               .on(
                 "postgres_changes",
                 { event: "INSERT", schema: "public", table: "messages" },
@@ -249,7 +265,32 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
                   filter: `user_id=eq.${userId}`,
                 },
                 scheduleRefresh
-              )
+              );
+            if (isParent) {
+              ch = ch
+                .on(
+                  "postgres_changes",
+                  {
+                    event: "INSERT",
+                    schema: "public",
+                    table: "applications",
+                    filter: `parent_id=eq.${userId}`,
+                  },
+                  scheduleRefresh
+                )
+                .on(
+                  "postgres_changes",
+                  {
+                    event: "UPDATE",
+                    schema: "public",
+                    table: "applications",
+                    filter: `parent_id=eq.${userId}`,
+                  },
+                  scheduleRefresh
+                );
+            }
+            return ch;
+          }
         );
       }
     }, 500);
@@ -270,17 +311,25 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
       if (debounceRef.current) clearTimeout(debounceRef.current);
       teardown?.();
     };
-  }, [user?.id, authLoading, supabase, isAdmin, scheduleRefresh]);
+  }, [user?.id, authLoading, supabase, isAdmin, isParent, scheduleRefresh]);
 
   const value = useMemo(
     () => ({
       totalUnread,
+      parentApplicationsUnread,
       unreadByChat,
       adminUnread,
       refreshUnread,
       clearTabUnread,
     }),
-    [totalUnread, unreadByChat, adminUnread, refreshUnread, clearTabUnread]
+    [
+      totalUnread,
+      parentApplicationsUnread,
+      unreadByChat,
+      adminUnread,
+      refreshUnread,
+      clearTabUnread,
+    ]
   );
 
   return (

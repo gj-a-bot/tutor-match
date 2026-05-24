@@ -15,11 +15,14 @@ import {
   Users,
 } from "lucide-react";
 import { useUser } from "@/hooks/use-user";
+import { useUnreadMessages } from "@/hooks/use-unread-messages";
+import { UnreadBadge } from "@/components/common/unread-badge";
 import { isVipParent, getMembershipLabel } from "@/lib/platform/membership";
 import { NetworkFallback } from "@/components/common/network-fallback";
 import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { normalizeUnreadCount } from "@/lib/unread/normalize-count";
 import type { LucideIcon } from "lucide-react";
 
 type MenuItem = {
@@ -30,8 +33,10 @@ type MenuItem = {
   highlight?: boolean;
 };
 
-function MenuCard({ item }: { item: MenuItem }) {
+function MenuCard({ item, badge }: { item: MenuItem; badge?: number }) {
   const Icon = item.icon;
+  const badgeCount = normalizeUnreadCount(badge);
+
   return (
     <Link
       href={item.href}
@@ -42,11 +47,18 @@ function MenuCard({ item }: { item: MenuItem }) {
     >
       <div
         className={cn(
-          "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl",
+          "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl",
           item.highlight ? "bg-[#00BE6E] text-white" : "bg-gray-100 text-gray-600"
         )}
       >
         <Icon className="h-5 w-5" />
+        {badgeCount > 0 && (
+          <UnreadBadge
+            count={badgeCount}
+            className="-right-0.5 -top-0.5"
+            dotOnly
+          />
+        )}
       </div>
       <div className="min-w-0 flex-1">
         <p className="font-semibold text-boss-dark">{item.label}</p>
@@ -60,6 +72,11 @@ function MenuCard({ item }: { item: MenuItem }) {
 export function ProfileHub() {
   const { user, profile, authLoading, profileLoading, profileError, refreshProfile } =
     useUser();
+  const { parentApplicationsUnread: parentApplicationsUnreadRaw } =
+    useUnreadMessages();
+  const parentApplicationsUnread = normalizeUnreadCount(
+    parentApplicationsUnreadRaw
+  );
 
   if (authLoading || profileLoading) {
     return (
@@ -114,8 +131,9 @@ export function ProfileHub() {
       {
         href: "/my-requests",
         label: "我的需求",
-        desc: "查看已发布的需求",
+        desc: "查看已发布的需求与收到的简历",
         icon: ClipboardList,
+        highlight: parentApplicationsUnread > 0,
       },
       {
         href: "/membership",
@@ -225,7 +243,13 @@ export function ProfileHub() {
       <p className="mb-2 text-xs font-medium text-gray-400 px-1">常用服务</p>
       <div className="space-y-2.5 mb-6">
         {serviceItems.map((item) => (
-          <MenuCard key={item.href + item.label} item={item} />
+          <MenuCard
+            key={item.href + item.label}
+            item={item}
+            badge={
+              item.href === "/my-requests" ? parentApplicationsUnread : undefined
+            }
+          />
         ))}
       </div>
 
