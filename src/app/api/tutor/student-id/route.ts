@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  inferStudentIdMime,
-  studentIdStoragePath,
-  validateStudentIdImage,
-} from "@/lib/tutor/student-id-image";
+  parseStudentIdFormFile,
+  signedStudentIdUrl,
+  uploadStudentIdWithFallback,
+} from "@/lib/tutor/student-id-upload-server";
 
 export const runtime = "nodejs";
 
-/** 服务端上传学生证（避免浏览器直连 Storage 失败） */
+/** 服务端上传学生证（使用登录会话 + Storage 策略，不依赖 service role） */
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();
@@ -22,40 +21,46 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "请先登录" }, { status: 401 });
     }
 
-    const db = createAdminClient();
-    const { data: profile } = await db
+    const { data: profile, error: profileErr } = await supabase
       .from("profiles")
       .select("role")
       .eq("id", user.id)
       .maybeSingle();
+
+    if (profileErr) {
+      return NextResponse.json({ error: profileErr.message }, { status: 500 });
+    }
 
     if (profile?.role !== "tutor") {
       return NextResponse.json({ error: "请使用大学生账号" }, { status: 403 });
     }
 
     const formData = await request.formData();
-    const file = formData.get("file");
+    const parsedFile = parseStudentIdFormFile(formData);
     const school = String(formData.get("school") ?? "").trim();
-    const hasFile = file instanceof File && file.size > 0;
 
     if (!school) {
       return NextResponse.json({ error: "请填写学校名称" }, { status: 400 });
     }
 
-    const { data: existing } = await db
+    const { data: existing, error: existingErr } = await supabase
       .from("tutor_profiles")
       .select("id,student_id_url")
       .eq("user_id", user.id)
       .maybeSingle();
 
-    if (!hasFile) {
+    if (existingErr) {
+      return NextResponse.json({ error: existingErr.message }, { status: 500 });
+    }
+
+    if (!parsedFile) {
       if (!existing?.id) {
         return NextResponse.json(
           { error: "请先上传学生证照片" },
           { status: 400 }
         );
       }
-      const { error: schoolErr } = await db
+      const { error: schoolErr } = await supabase
         .from("tutor_profiles")
         .update({ school })
         .eq("id", existing.id);
@@ -65,10 +70,7 @@ export async function POST(request: Request) {
 
       let previewUrl: string | null = null;
       if (existing.student_id_url) {
-        const { data: signed } = await db.storage
-          .from("student-ids")
-          .createSignedUrl(existing.student_id_url, 3600);
-        previewUrl = signed?.signedUrl ?? null;
+        previewUrl = await signedStudentIdUrl(supabase, existing.student_id_url);
       }
 
       return NextResponse.json({
@@ -78,32 +80,16 @@ export async function POST(request: Request) {
       });
     }
 
-    const validationError = validateStudentIdImage(file);
-    if (validationError) {
-      return NextResponse.json({ error: validationError }, { status: 400 });
-    }
+    const { path, error: uploadError } = await uploadStudentIdWithFallback(
+      supabase,
+      user.id,
+      parsedFile.blob,
+      parsedFile.fileName
+    );
 
-    const contentType = inferStudentIdMime(file) ?? "image/jpeg";
-    const uploadMime =
-      contentType === "image/heic" ||
-      contentType === "image/heif" ||
-      contentType === "image/webp"
-        ? "image/jpeg"
-        : contentType;
-
-    const path = studentIdStoragePath(user.id, uploadMime);
-    const bytes = Buffer.from(await file.arrayBuffer());
-
-    const { error: uploadError } = await db.storage.from("student-ids").upload(path, bytes, {
-      upsert: true,
-      contentType: uploadMime,
-      cacheControl: "3600",
-    });
-
-    if (uploadError) {
-      console.error("student-id upload:", uploadError);
+    if (uploadError || !path) {
       return NextResponse.json(
-        { error: uploadError.message || "上传失败，请稍后重试" },
+        { error: uploadError ?? "上传失败，请稍后重试" },
         { status: 500 }
       );
     }
@@ -115,7 +101,7 @@ export async function POST(request: Request) {
     };
 
     if (existing?.id) {
-      const { error: updateError } = await db
+      const { error: updateError } = await supabase
         .from("tutor_profiles")
         .update(payload)
         .eq("id", existing.id);
@@ -123,7 +109,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: updateError.message }, { status: 500 });
       }
     } else {
-      const { error: insertError } = await db.from("tutor_profiles").insert({
+      const { error: insertError } = await supabase.from("tutor_profiles").insert({
         user_id: user.id,
         name: school,
         subjects: [],
@@ -135,17 +121,17 @@ export async function POST(request: Request) {
       }
     }
 
-    const { data: signed } = await db.storage
-      .from("student-ids")
-      .createSignedUrl(path, 3600);
+    const previewUrl = await signedStudentIdUrl(supabase, path);
 
     return NextResponse.json({
       success: true,
       path,
-      previewUrl: signed?.signedUrl ?? null,
+      previewUrl,
     });
   } catch (err) {
     console.error("POST /api/tutor/student-id:", err);
-    return NextResponse.json({ error: "上传失败，请稍后重试" }, { status: 500 });
+    const message =
+      err instanceof Error ? err.message : "上传失败，请稍后重试";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

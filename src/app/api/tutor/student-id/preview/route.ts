@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { isStudentIdStoragePath } from "@/lib/tutor/student-id-image";
+import { signedStudentIdUrl } from "@/lib/tutor/student-id-upload-server";
 
 export const runtime = "nodejs";
 
@@ -17,12 +18,15 @@ export async function GET() {
       return NextResponse.json({ url: null }, { status: 401 });
     }
 
-    const db = createAdminClient();
-    const { data: tutor } = await db
+    const { data: tutor, error: tutorErr } = await supabase
       .from("tutor_profiles")
       .select("student_id_url")
       .eq("user_id", user.id)
       .maybeSingle();
+
+    if (tutorErr) {
+      return NextResponse.json({ url: null, error: tutorErr.message }, { status: 500 });
+    }
 
     const stored = tutor?.student_id_url;
     if (!stored) {
@@ -33,15 +37,15 @@ export async function GET() {
       return NextResponse.json({ url: stored });
     }
 
-    const { data, error } = await db.storage
-      .from("student-ids")
-      .createSignedUrl(stored, 3600);
-
-    if (error) {
-      return NextResponse.json({ url: null, error: error.message }, { status: 500 });
+    let url = await signedStudentIdUrl(supabase, stored);
+    if (!url) {
+      const admin = tryCreateAdminClient();
+      if (admin) {
+        url = await signedStudentIdUrl(admin, stored);
+      }
     }
 
-    return NextResponse.json({ url: data?.signedUrl ?? null });
+    return NextResponse.json({ url });
   } catch (err) {
     console.error("GET /api/tutor/student-id/preview:", err);
     return NextResponse.json({ url: null }, { status: 500 });

@@ -97,6 +97,7 @@ export function StudentVerificationForm({
       const res = await fetch("/api/tutor/student-id", {
         method: "POST",
         body,
+        credentials: "include",
       });
 
       const data = (await res.json().catch(() => ({}))) as {
@@ -107,7 +108,7 @@ export function StudentVerificationForm({
       };
 
       if (!res.ok) {
-        setError(data.error || "保存失败，请检查网络后重试");
+        setError(data.error || `保存失败（${res.status}），请检查网络后重试`);
         return;
       }
 
