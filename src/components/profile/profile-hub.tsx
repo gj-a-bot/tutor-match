@@ -69,11 +69,9 @@ export function ProfileHub() {
   const { user, profile, authLoading, profileLoading, profileError, refreshProfile } =
     useUser();
   const {
-    totalUnread: totalUnreadRaw,
     parentApplicationsUnread: parentApplicationsUnreadRaw,
     refreshUnread,
   } = useUnreadMessages();
-  const messageUnread = normalizeUnreadCount(totalUnreadRaw);
   const parentApplicationsUnread = normalizeUnreadCount(
     parentApplicationsUnreadRaw
   );
@@ -212,16 +210,7 @@ export function ProfileHub() {
 
   return (
     <div className="page-container mx-auto max-w-lg pb-8 md:max-w-2xl">
-      <div className="relative mb-6 flex items-center gap-4 rounded-2xl border bg-gradient-to-br from-[#E8FFF3] to-white p-5 shadow-card">
-        {messageUnread > 0 && (
-          <Link
-            href="/messages"
-            className="absolute right-3 top-3 z-10 flex h-6 min-w-6 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white shadow-sm ring-2 ring-white"
-            aria-label={`${messageUnread} 条未读客服消息`}
-          >
-            {messageUnread > 99 ? "99+" : messageUnread}
-          </Link>
-        )}
+      <div className="mb-6 flex items-center gap-4 rounded-2xl border bg-gradient-to-br from-[#E8FFF3] to-white p-5 shadow-card">
         <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-white bg-[#E8FFF3] shadow-sm">
           {profile.avatar_url ? (
             <Image src={profile.avatar_url} alt="" fill className="object-cover" sizes="64px" />
@@ -255,11 +244,7 @@ export function ProfileHub() {
             key={item.href + item.label}
             item={item}
             badge={
-              item.href === "/messages"
-                ? messageUnread
-                : item.href === "/my-requests"
-                  ? parentApplicationsUnread
-                  : undefined
+              item.href === "/my-requests" ? parentApplicationsUnread : undefined
             }
           />
         ))}

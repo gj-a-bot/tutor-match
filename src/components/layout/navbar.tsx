@@ -130,10 +130,9 @@ function NavbarComponent({ immersive = false }: { immersive?: boolean }) {
               </Link>
               <Link
                 href="/profile"
-                className="relative flex items-center gap-2 rounded-lg px-3 py-1.5 hover:bg-gray-50 max-w-[120px]"
+                className="flex items-center gap-2 rounded-lg px-3 py-1.5 hover:bg-gray-50 max-w-[120px]"
               >
                 <User className="h-4 w-4 text-gray-500 shrink-0" />
-                <UnreadBadge count={totalUnread} className="-top-0.5 -right-0.5" />
                 {profileLoading && !profile ? (
                   <Skeleton className="h-4 w-12" />
                 ) : (
