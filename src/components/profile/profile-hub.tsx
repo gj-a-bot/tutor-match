@@ -23,6 +23,7 @@ import { UnreadBadge } from "@/components/common/unread-badge";
 import { isVipParent, getMembershipLabel } from "@/lib/platform/membership";
 import { NetworkFallback } from "@/components/common/network-fallback";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
+import { EmergencyCallButton } from "@/components/safety/emergency-call-button";
 import { cn } from "@/lib/utils";
 import { normalizeUnreadCount } from "@/lib/unread/normalize-count";
 import type { LucideIcon } from "lucide-react";
@@ -117,7 +118,7 @@ export function ProfileHub() {
     return (
       <div className="page-container py-16 text-center text-gray-500">
         <Link href="/auth/login" className="text-[#00BE6E] font-medium">
-          登录后查看个人中心
+          登录后查看个人中�?
         </Link>
       </div>
     );
@@ -130,7 +131,7 @@ export function ProfileHub() {
     {
       href: "/messages",
       label: "我的消息",
-      desc: "平台客服 · 撮合沟通",
+      desc: "平台客服 · 撮合沟�?,
       icon: MessageCircle,
       highlight: true,
     },
@@ -140,14 +141,14 @@ export function ProfileHub() {
     serviceItems.push(
       {
         href: "/requests/new",
-        label: "发布需求",
-        desc: "发布学习需求等待投递",
+        label: "发布需�?,
+        desc: "发布学习需求等待投�?,
         icon: FileText,
       },
       {
         href: "/my-requests",
-        label: "我的需求",
-        desc: "查看已发布的需求与收到的简历",
+        label: "我的需�?,
+        desc: "查看已发布的需求与收到的简�?,
         icon: ClipboardList,
         highlight: parentApplicationsUnread > 0,
       },
@@ -162,14 +163,14 @@ export function ProfileHub() {
     serviceItems.push({
       href: "/tutors",
       label: "辅导",
-      desc: "浏览大学生学习伙伴",
+      desc: "浏览大学生学习伙�?,
       icon: Search,
     });
     if (!isVip) {
       serviceItems.push({
         href: "/my-interested-tutors",
-        label: "对我感兴趣",
-        desc: "查看互动过的大学生",
+        label: "对我感兴�?,
+        desc: "查看互动过的大学�?,
         icon: Users,
       });
     }
@@ -179,7 +180,7 @@ export function ProfileHub() {
     serviceItems.push(
       {
         href: "/tutor/edit",
-        label: "我的简历",
+        label: "我的简�?,
         desc: tutorProfile
           ? `当前状态：${reviewLabel}`
           : "查看审核状态并编辑资料",
@@ -193,8 +194,8 @@ export function ProfileHub() {
       },
       {
         href: "/requests",
-        label: "找需求投递",
-        desc: "浏览家长发布的需求",
+        label: "找需求投�?,
+        desc: "浏览家长发布的需�?,
         icon: Search,
       }
     );
@@ -213,13 +214,13 @@ export function ProfileHub() {
     {
       href: "/policies/safety-notice",
       label: "安全须知",
-      desc: "违规处理与举报",
+      desc: "违规处理与举�?,
       icon: Shield,
     },
     {
       href: "/profile/settings",
       label: "账号设置",
-      desc: "昵称、联系方式",
+      desc: "昵称、联系方�?,
       icon: Settings,
     },
   ];
@@ -243,7 +244,7 @@ export function ProfileHub() {
               ? getMembershipLabel(profile.parent_membership)
               : profile.role === "tutor"
                 ? "学习伙伴"
-                : "管理员"}
+                : "管理�?}
           </p>
           {profile.role === "parent" && isVip && (
             <span className="mt-1 inline-block rounded-full bg-[#00BE6E] px-2 py-0.5 text-[10px] font-medium text-white">
@@ -270,6 +271,15 @@ export function ProfileHub() {
           />
         ))}
       </div>
+
+      {profile.role === "tutor" && (
+        <>
+          <p className="mb-2 text-xs font-medium text-gray-400 px-1">安全</p>
+          <div className="mb-6 rounded-xl border border-red-100 bg-red-50/40 p-4">
+            <EmergencyCallButton />
+          </div>
+        </>
+      )}
 
       <p className="mb-2 text-xs font-medium text-gray-400 px-1">更多</p>
       <div className="space-y-2.5">
