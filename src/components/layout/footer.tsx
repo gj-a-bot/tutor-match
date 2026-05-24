@@ -38,7 +38,7 @@ export function Footer({ className }: { className?: string }) {
             <h4 className="mb-3 font-semibold">关于我们</h4>
             <ul className="space-y-2 text-sm text-gray-500">
               <li><Link href="#" className="hover:text-[#00BE6E]">平台介绍</Link></li>
-              <li><Link href="/policies/privacy-policy" className="hover:text-[#00BE6E]">隐私政策</Link></li>
+              <li><Link href="/policies/privacy-policy" className="hover:text-[#00BE6E]">用户隐私协议</Link></li>
               <li><Link href="/policies/user-agreement" className="hover:text-[#00BE6E]">用户协议</Link></li>
             </ul>
           </div>

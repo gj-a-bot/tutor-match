@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Box } from "@/components/ui/box";
+import { AuthLegalConsent } from "@/components/auth/auth-legal-consent";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -37,6 +38,7 @@ export default function LoginPage() {
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -79,6 +81,10 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!agreedToTerms) {
+      setError("请先阅读并勾选同意《用户协议》和《用户隐私协议》");
+      return;
+    }
     setLoading(true);
     setError("");
     setInfo("");
@@ -221,7 +227,20 @@ export default function LoginPage() {
               />
             </Box>
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" variant="boss" className="w-full" disabled={loading}>
+            <AuthLegalConsent
+              checked={agreedToTerms}
+              onCheckedChange={(v) => {
+                setAgreedToTerms(v);
+                if (v) setError("");
+              }}
+              className="pt-1"
+            />
+            <Button
+              type="submit"
+              variant="boss"
+              className="w-full"
+              disabled={loading || !agreedToTerms}
+            >
               {loading ? "登录中…" : "登录"}
             </Button>
           </form>

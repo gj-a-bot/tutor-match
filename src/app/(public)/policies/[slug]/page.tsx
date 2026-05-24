@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Box } from "@/components/ui/box";
+import { PolicyDocumentView } from "@/components/policies/policy-document-view";
 import { POLICIES, POLICY_SLUGS } from "@/lib/policies";
 
 interface PageProps {
@@ -41,40 +42,8 @@ export default function PolicyPage({ params }: PageProps) {
         <Box className="rounded-2xl border bg-white p-6 shadow-card sm:p-8">
           <h1 className="text-3xl font-bold text-boss-dark">{policy.title}</h1>
 
-          <Box className="mt-4 space-y-2">
-            {policy.intro.map((paragraph) => (
-              <p key={paragraph} className="text-sm leading-7 text-gray-600">
-                {paragraph}
-              </p>
-            ))}
-          </Box>
-
-          <Box className="mt-8 space-y-8">
-            {policy.sections.map((section) => (
-              <section key={section.title}>
-                <h2 className="text-xl font-semibold text-boss-dark">{section.title}</h2>
-                {section.intro && (
-                  <p className="mt-3 text-sm leading-7 text-gray-600">{section.intro}</p>
-                )}
-                {section.items && (
-                  <ol className="mt-3 list-decimal space-y-3 pl-5 text-sm leading-7 text-gray-600">
-                    {section.items.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ol>
-                )}
-                {section.bullets && (
-                  <ul className="mt-3 space-y-2 pl-1 text-sm leading-7 text-gray-600">
-                    {section.bullets.map((item) => (
-                      <li key={item} className="flex gap-2">
-                        <span className="text-[#00BE6E]">•</span>
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            ))}
+          <Box className="mt-6">
+            <PolicyDocumentView document={policy} />
           </Box>
         </Box>
       </Box>

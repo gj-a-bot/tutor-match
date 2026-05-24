@@ -8,6 +8,10 @@ import { ApplicationStatusBadge } from "@/components/application/application-sta
 import type { MineApplicationItem } from "@/app/api/applications/mine/route";
 import { RequestLifecycleBadge } from "@/components/request/request-lifecycle-badge";
 import { TEACHING_MODE_LABELS } from "@/lib/constants";
+import {
+  formatCurrency,
+  resolveRequestTotalPrice,
+} from "@/lib/platform/request-pricing";
 import type { ParentRequest } from "@/types/database";
 
 interface TutorHomeRequestCardProps {
@@ -22,11 +26,7 @@ export function TutorHomeRequestCard({
   application = null,
 }: TutorHomeRequestCardProps) {
   const lifecycle = request.lifecycle_status ?? "open";
-  const hourly =
-    request.tutor_expected_income ??
-    request.hourly_rate ??
-    request.budget_max ??
-    request.budget_min;
+  const totalPrice = resolveRequestTotalPrice(request);
   const applicants = request.applicant_count ?? 0;
 
   return (
@@ -70,11 +70,10 @@ export function TutorHomeRequestCard({
             </div>
           </div>
           <div className="shrink-0 text-right">
-            <p className="text-[10px] text-gray-400">时薪</p>
+            <p className="text-[10px] text-gray-400">总费用</p>
             <p className="text-xl font-black leading-tight text-[#FF6F00]">
-              ¥{hourly ?? "面议"}
+              {totalPrice != null ? formatCurrency(totalPrice) : "面议"}
             </p>
-            {hourly != null && <p className="text-[10px] text-gray-400">/时</p>}
           </div>
         </div>
 

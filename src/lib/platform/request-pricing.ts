@@ -100,6 +100,27 @@ export function calcRequestPricing(
   return { estimatedTotalPrice, platformServiceFee, tutorExpectedIncome };
 }
 
+/** 需求卡片展示用：周期制总费用（非时薪） */
+export function resolveRequestTotalPrice(request: {
+  estimated_total_price?: number | null;
+  hourly_rate?: number | null;
+  lesson_hours?: number | null;
+  lesson_frequency?: number | null;
+  duration_weeks?: number | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  platform_service_fee?: number | null;
+  tutor_expected_income?: number | null;
+}): number | null {
+  const pricing = recalcStoredPricing(request);
+  if (pricing && pricing.estimatedTotalPrice > 0) {
+    return pricing.estimatedTotalPrice;
+  }
+  const stored = Number(request.estimated_total_price ?? 0);
+  if (stored > 0) return roundMoney(stored);
+  return null;
+}
+
 export function formatCurrency(amount: number | null | undefined): string {
   if (amount == null || Number.isNaN(Number(amount))) return "—";
   const n = roundMoney(Number(amount));
