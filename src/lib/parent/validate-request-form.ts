@@ -1,33 +1,58 @@
+import { calcRequestPricingFromPeriod } from "@/lib/platform/request-pricing";
+
 export interface ParentRequestFormValues {
   subject: string;
   grade: string;
   region: string;
   hourly_rate: string;
-  lesson_frequency_text: string;
-  expected_duration_text: string;
+  weekly_hours: number;
+  start_date: string;
+  end_date: string;
   detailed_address: string;
   description: string;
 }
 
 export function isParentRequestFormComplete(form: ParentRequestFormValues): boolean {
   const hourlyRate = parseInt(form.hourly_rate, 10);
+  const pricing = calcRequestPricingFromPeriod({
+    hourlyRate,
+    weeklyHours: form.weekly_hours,
+    startDate: form.start_date,
+    endDate: form.end_date,
+  });
+
   return (
     Boolean(form.subject?.trim()) &&
     Boolean(form.grade?.trim()) &&
     Boolean(form.region?.trim()) &&
     Boolean(form.description?.trim()) &&
-    Boolean(form.lesson_frequency_text?.trim()) &&
-    Boolean(form.expected_duration_text?.trim()) &&
     Boolean(form.detailed_address?.trim()) &&
     Boolean(form.hourly_rate?.trim()) &&
     !Number.isNaN(hourlyRate) &&
-    hourlyRate > 0
+    hourlyRate > 0 &&
+    form.weekly_hours >= 1 &&
+    Boolean(form.start_date) &&
+    Boolean(form.end_date) &&
+    pricing != null
   );
+}
+
+export function validateParentRequestDates(
+  startDate: string,
+  endDate: string
+): string | null {
+  if (!startDate || !endDate) return "请选择开始和结束日期";
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return "日期格式无效";
+  }
+  if (end <= start) return "结束日期必须晚于开始日期";
+  return null;
 }
 
 const REQUIRED_FIELD_MESSAGE = "请填写好必填选项";
 
-/** 将 Supabase / 网络错误转为用户可读文案 */
 export function mapParentRequestSubmitError(err: unknown): string {
   if (!err) return REQUIRED_FIELD_MESSAGE;
 

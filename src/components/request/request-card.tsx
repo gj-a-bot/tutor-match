@@ -10,9 +10,11 @@ import { RequestLifecycleBadge } from "@/components/request/request-lifecycle-ba
 import { RequestPricingDisplay } from "@/components/request/request-pricing-display";
 import { TEACHING_MODE_LABELS } from "@/lib/constants";
 import {
-  formatExpectedDuration,
-  formatLessonSchedule,
+  formatCurrency,
+  formatDateRange,
+  formatWeeklyHours,
   hasCyclePricing,
+  recalcStoredPricing,
 } from "@/lib/platform/request-pricing";
 import {
   getRequestClosedListHint,
@@ -26,12 +28,47 @@ import { zhCN } from "date-fns/locale";
 
 interface RequestCardProps {
   request: ParentRequest;
-  /** 大学生浏览列表时展示预计到手 + 接单按钮 */
   showTutorIncome?: boolean;
   initialApplied?: boolean;
   initialApplication?: MineApplicationItem | null;
   applicationsLoaded?: boolean;
   tutorProfileId?: string | null;
+}
+
+function RequestMetaLine({
+  request,
+  grayed,
+}: {
+  request: ParentRequest;
+  grayed: boolean;
+}) {
+  const pricing = recalcStoredPricing(request);
+  const weekly = formatWeeklyHours(Number(request.lesson_hours));
+  const dates = formatDateRange(request.start_date, request.end_date);
+  const textCls = grayed ? "text-gray-400" : "text-gray-600";
+
+  return (
+    <div className={`mt-2 space-y-1 text-xs ${textCls}`}>
+      {request.hourly_rate != null && request.hourly_rate > 0 && (
+        <p className="font-medium">
+          时薪 ¥{request.hourly_rate}/时
+          {weekly && <span className="text-gray-400"> · {weekly}</span>}
+        </p>
+      )}
+      {dates && <p>{dates}</p>}
+      {request.detailed_address && (
+        <p className="inline-flex items-start gap-1 line-clamp-2">
+          <MapPin className="h-3 w-3 shrink-0 mt-0.5" />
+          <span>{request.detailed_address}</span>
+        </p>
+      )}
+      {pricing && pricing.estimatedTotalPrice > 0 && (
+        <p className={`font-semibold ${grayed ? "" : "text-[#00A35C]"}`}>
+          总预算 {formatCurrency(pricing.estimatedTotalPrice)}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function RequestCardBody({
@@ -42,13 +79,6 @@ function RequestCardBody({
   showTutorIncome: boolean;
 }) {
   const cyclePricing = hasCyclePricing(request);
-  const scheduleLine = formatLessonSchedule(
-    request.lesson_frequency,
-    Number(request.lesson_hours),
-    request.lesson_frequency_text
-  );
-  const durationLabel = formatExpectedDuration(request);
-
   const lifecycle = request.lifecycle_status ?? "open";
   const grayed = isRequestGrayedInList(lifecycle);
   const canApply = isRequestOpenForApplications(lifecycle);
@@ -89,16 +119,8 @@ function RequestCardBody({
               <span className="text-gray-300">·</span>
               <span>{TEACHING_MODE_LABELS[request.teaching_mode]}</span>
             </div>
-            {cyclePricing && scheduleLine && (
-              <p className={`mt-1 text-xs ${grayed ? "text-gray-400" : "text-gray-600"}`}>
-                {scheduleLine}
-                {durationLabel && (
-                  <span className="text-gray-400"> · {durationLabel}</span>
-                )}
-                {request.detailed_address && (
-                  <span className="text-gray-400"> · {request.detailed_address}</span>
-                )}
-              </p>
+            {cyclePricing && (
+              <RequestMetaLine request={request} grayed={grayed} />
             )}
           </div>
           <RequestPricingDisplay
@@ -108,17 +130,13 @@ function RequestCardBody({
           />
         </div>
 
-        <p
-          className={`mt-2 line-clamp-1 text-xs sm:line-clamp-2 sm:text-sm ${
-            grayed ? "text-gray-400" : "text-gray-500"
-          }`}
-        >
-          {request.description}
-        </p>
-
-        {cyclePricing && !showTutorIncome && (
-          <p className="mt-1.5 text-[11px] text-gray-400">
-            含平台服务保障费 ¥{Math.round(Number(request.platform_service_fee ?? 0))}
+        {request.description?.trim() && (
+          <p
+            className={`mt-2 line-clamp-2 text-xs sm:text-sm ${
+              grayed ? "text-gray-400" : "text-gray-500"
+            }`}
+          >
+            {request.description}
           </p>
         )}
 

@@ -26,6 +26,9 @@ export type CsContextPayload = {
     budget_max: number | null;
     hourly_rate: number | null;
     lesson_frequency_text: string | null;
+    lesson_hours: number | null;
+    start_date: string | null;
+    end_date: string | null;
     expected_duration_text: string | null;
     detailed_address: string | null;
     estimated_total_price: number | null;
@@ -81,8 +84,13 @@ export function CsOrderContextCard({ ctx, loading }: CsOrderContextCardProps) {
   if (req?.expected_duration_text) {
     rows.push({ label: "周期", value: req.expected_duration_text });
   }
-  if (req?.lesson_frequency_text) {
+  if (req?.lesson_hours != null && Number(req.lesson_hours) > 0) {
+    rows.push({ label: "每周", value: `${req.lesson_hours} 小时` });
+  } else if (req?.lesson_frequency_text) {
     rows.push({ label: "频率", value: req.lesson_frequency_text });
+  }
+  if (req?.start_date && req?.end_date) {
+    rows.push({ label: "周期", value: `${req.start_date} 至 ${req.end_date}` });
   }
   const location =
     req?.detailed_address || req?.region || conv.match_teaching_mode;

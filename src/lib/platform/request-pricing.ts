@@ -1,40 +1,16 @@
-/** 周期制需求费用计算（平台服务费默认 15%） */
+/** 周期制需求费用计算（平台服务费默认 5%） */
 
-export const PLATFORM_FEE_RATE = 0.15;
+export const PLATFORM_FEE_RATE = 0.05;
 
-export const LESSON_FREQUENCY_OPTIONS = [
-  { value: 1, label: "每周1次" },
-  { value: 2, label: "每周2次" },
-  { value: 3, label: "每周3次" },
-] as const;
-
-export const LESSON_HOURS_OPTIONS = [
-  { value: 1, label: "1小时" },
-  { value: 1.5, label: "1.5小时" },
-  { value: 2, label: "2小时" },
-  { value: 2.5, label: "2.5小时" },
-  { value: 3, label: "3小时" },
-] as const;
-
-export type RequestDurationType = "short_term" | "long_term";
-
-export const EXPECTED_DURATION_OPTIONS: {
-  weeks: number;
-  label: string;
-  durationType: RequestDurationType;
-}[] = [
-  { weeks: 4, label: "1个月", durationType: "short_term" },
-  { weeks: 8, label: "2个月", durationType: "short_term" },
-  { weeks: 12, label: "3个月", durationType: "short_term" },
-  { weeks: 16, label: "一学期", durationType: "long_term" },
-  { weeks: 32, label: "一学年", durationType: "long_term" },
-];
+export function roundMoney(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}
 
 export interface RequestPricingInput {
   hourlyRate: number;
-  lessonHours: number;
-  lessonFrequency: number;
-  durationWeeks: number;
+  weeklyHours: number;
+  startDate: string;
+  endDate: string;
   feeRate?: number;
 }
 
@@ -42,59 +18,229 @@ export interface RequestPricingResult {
   estimatedTotalPrice: number;
   platformServiceFee: number;
   tutorExpectedIncome: number;
+  totalDays: number;
+  totalWeeks: number;
 }
 
-export function calcRequestPricing(input: RequestPricingInput): RequestPricingResult {
+/** 总费用 = 时薪 × 每周小时 × (结束-开始天数 / 7) */
+export function calcRequestPricingFromPeriod(
+  input: RequestPricingInput
+): RequestPricingResult | null {
+  const { hourlyRate, weeklyHours, startDate, endDate } = input;
+  if (
+    !hourlyRate ||
+    hourlyRate <= 0 ||
+    !weeklyHours ||
+    weeklyHours < 1 ||
+    !startDate ||
+    !endDate
+  ) {
+    return null;
+  }
+
+  const start = parseDateOnly(startDate);
+  const end = parseDateOnly(endDate);
+  if (!start || !end || end <= start) return null;
+
+  const totalDays = Math.ceil(
+    (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)
+  );
+  if (totalDays < 1) return null;
+
+  const totalWeeks = totalDays / 7;
+  const rate = input.feeRate ?? PLATFORM_FEE_RATE;
+  const estimatedTotalPrice = roundMoney(
+    hourlyRate * weeklyHours * totalWeeks
+  );
+  const platformServiceFee = roundMoney(estimatedTotalPrice * rate);
+  const tutorExpectedIncome = roundMoney(
+    estimatedTotalPrice - platformServiceFee
+  );
+
+  return {
+    estimatedTotalPrice,
+    platformServiceFee,
+    tutorExpectedIncome,
+    totalDays,
+    totalWeeks,
+  };
+}
+
+function parseDateOnly(iso: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (Number.isNaN(d.getTime())) return null;
+  return d;
+}
+
+/** @deprecated 旧模型：次数×课时×周数 */
+export interface LegacyRequestPricingInput {
+  hourlyRate: number;
+  lessonHours: number;
+  lessonFrequency: number;
+  durationWeeks: number;
+  feeRate?: number;
+}
+
+export function calcRequestPricing(
+  input: LegacyRequestPricingInput
+): Omit<RequestPricingResult, "totalDays" | "totalWeeks"> {
   const rate = input.feeRate ?? PLATFORM_FEE_RATE;
   const raw =
-    input.hourlyRate * input.lessonHours * input.lessonFrequency * input.durationWeeks;
-  const estimatedTotalPrice = Math.round(raw);
-  const platformServiceFee = Math.round(estimatedTotalPrice * rate);
-  const tutorExpectedIncome = estimatedTotalPrice - platformServiceFee;
-  return { estimatedTotalPrice, platformServiceFee, tutorExpectedIncome };
-}
-
-export function formatLessonFrequency(freq: number | null | undefined): string {
-  if (!freq) return "";
-  const opt = LESSON_FREQUENCY_OPTIONS.find((o) => o.value === freq);
-  return opt?.label ?? `每周${freq}次`;
-}
-
-export function formatLessonSchedule(
-  frequency: number | null | undefined,
-  hours: number | null | undefined,
-  frequencyText?: string | null
-): string {
-  if (frequencyText?.trim()) return frequencyText.trim();
-  if (!frequency && !hours) return "";
-  const freqLabel = frequency ? formatLessonFrequency(frequency) : "";
-  const hoursLabel = hours ? `每次${hours}小时` : "";
-  if (freqLabel && hoursLabel) return `${freqLabel}｜${hoursLabel}`;
-  return freqLabel || hoursLabel;
-}
-
-export function formatExpectedDuration(request: {
-  expected_duration_text?: string | null;
-  expected_duration?: string | null;
-}): string {
-  return request.expected_duration_text?.trim() || request.expected_duration?.trim() || "";
-}
-
-export function hasCyclePricing(request: {
-  estimated_total_price?: number | null;
-  lesson_frequency?: number | null;
-  lesson_frequency_text?: string | null;
-  hourly_rate?: number | null;
-}): boolean {
-  return (
-    (request.estimated_total_price != null && request.estimated_total_price > 0) ||
-    (request.lesson_frequency != null && request.lesson_frequency > 0) ||
-    Boolean(request.lesson_frequency_text?.trim()) ||
-    (request.hourly_rate != null && request.hourly_rate > 0)
+    input.hourlyRate *
+    input.lessonHours *
+    input.lessonFrequency *
+    input.durationWeeks;
+  const estimatedTotalPrice = roundMoney(raw);
+  const platformServiceFee = roundMoney(estimatedTotalPrice * rate);
+  const tutorExpectedIncome = roundMoney(
+    estimatedTotalPrice - platformServiceFee
   );
+  return { estimatedTotalPrice, platformServiceFee, tutorExpectedIncome };
 }
 
 export function formatCurrency(amount: number | null | undefined): string {
   if (amount == null || Number.isNaN(Number(amount))) return "—";
-  return `¥${Math.round(Number(amount))}`;
+  const n = roundMoney(Number(amount));
+  return `¥${n.toFixed(2)}`;
+}
+
+export function formatWeeklyHours(
+  weeklyHours: number | null | undefined
+): string {
+  if (!weeklyHours || weeklyHours <= 0) return "";
+  const h = Number(weeklyHours);
+  return h % 1 === 0 ? `每周 ${h} 小时` : `每周 ${h} 小时`;
+}
+
+export function formatDateRange(
+  startDate?: string | null,
+  endDate?: string | null
+): string {
+  if (!startDate || !endDate) return "";
+  const s = formatDateLabel(startDate);
+  const e = formatDateLabel(endDate);
+  if (!s || !e) return "";
+  return `${s} — ${e}`;
+}
+
+function formatDateLabel(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!m) return iso;
+  return `${m[1]}/${m[2]}/${m[3]}`;
+}
+
+export function formatLessonSchedule(
+  _frequency: number | null | undefined,
+  weeklyHours: number | null | undefined,
+  frequencyText?: string | null
+): string {
+  if (weeklyHours && weeklyHours > 0) {
+    return formatWeeklyHours(weeklyHours);
+  }
+  if (frequencyText?.trim()) return frequencyText.trim();
+  return "";
+}
+
+export function formatExpectedDuration(request: {
+  start_date?: string | null;
+  end_date?: string | null;
+  expected_duration_text?: string | null;
+  expected_duration?: string | null;
+}): string {
+  const range = formatDateRange(request.start_date, request.end_date);
+  if (range) return range;
+  return (
+    request.expected_duration_text?.trim() ||
+    request.expected_duration?.trim() ||
+    ""
+  );
+}
+
+export function hasCyclePricing(request: {
+  estimated_total_price?: number | null;
+  hourly_rate?: number | null;
+  lesson_hours?: number | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  lesson_frequency_text?: string | null;
+}): boolean {
+  if (request.estimated_total_price != null && request.estimated_total_price > 0) {
+    return true;
+  }
+  if (
+    request.hourly_rate &&
+    request.hourly_rate > 0 &&
+    request.lesson_hours &&
+    request.lesson_hours > 0 &&
+    request.start_date &&
+    request.end_date
+  ) {
+    return true;
+  }
+  return Boolean(
+    request.hourly_rate &&
+      request.lesson_frequency_text?.trim()
+  );
+}
+
+export function recalcStoredPricing(request: {
+  hourly_rate?: number | null;
+  lesson_hours?: number | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  estimated_total_price?: number | null;
+  platform_service_fee?: number | null;
+  tutor_expected_income?: number | null;
+  lesson_frequency?: number | null;
+  duration_weeks?: number | null;
+}): RequestPricingResult | null {
+  if (
+    request.hourly_rate &&
+    request.lesson_hours &&
+    request.start_date &&
+    request.end_date
+  ) {
+    return calcRequestPricingFromPeriod({
+      hourlyRate: request.hourly_rate,
+      weeklyHours: Number(request.lesson_hours),
+      startDate: request.start_date,
+      endDate: request.end_date,
+    });
+  }
+
+  if (
+    request.hourly_rate &&
+    request.lesson_hours &&
+    request.lesson_frequency &&
+    request.duration_weeks
+  ) {
+    const legacy = calcRequestPricing({
+      hourlyRate: request.hourly_rate,
+      lessonHours: Number(request.lesson_hours),
+      lessonFrequency: request.lesson_frequency,
+      durationWeeks: request.duration_weeks,
+    });
+    return { ...legacy, totalDays: 0, totalWeeks: request.duration_weeks };
+  }
+
+  const total = Number(request.estimated_total_price ?? 0);
+  if (total > 0) {
+    const platformServiceFee = roundMoney(
+      Number(request.platform_service_fee ?? total * PLATFORM_FEE_RATE)
+    );
+    const tutorExpectedIncome = roundMoney(
+      Number(request.tutor_expected_income ?? total - platformServiceFee)
+    );
+    return {
+      estimatedTotalPrice: total,
+      platformServiceFee,
+      tutorExpectedIncome,
+      totalDays: 0,
+      totalWeeks: 0,
+    };
+  }
+
+  return null;
 }

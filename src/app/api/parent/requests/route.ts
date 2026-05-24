@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { PLATFORM_FEE_RATE } from "@/lib/platform/request-pricing";
+import { calcRequestPricingFromPeriod } from "@/lib/platform/request-pricing";
 import {
   isParentRequestFormComplete,
   REQUIRED_FIELD_MESSAGE,
+  validateParentRequestDates,
   type ParentRequestFormValues,
 } from "@/lib/parent/validate-request-form";
 import type { TeachingMode } from "@/types/database";
@@ -31,7 +32,6 @@ export async function POST(request: Request) {
 
     const body = (await request.json()) as ParentRequestFormValues & {
       teaching_mode?: TeachingMode;
-      estimated_total?: string;
       schedule?: string;
     };
 
@@ -40,32 +40,41 @@ export async function POST(request: Request) {
       grade: body.grade ?? "",
       region: body.region ?? "",
       hourly_rate: String(body.hourly_rate ?? ""),
-      lesson_frequency_text: body.lesson_frequency_text ?? "",
-      expected_duration_text: body.expected_duration_text ?? "",
+      weekly_hours: Number(body.weekly_hours) || 0,
+      start_date: body.start_date ?? "",
+      end_date: body.end_date ?? "",
       detailed_address: body.detailed_address ?? "",
       description: body.description ?? "",
     };
 
     if (!isParentRequestFormComplete(form)) {
-      return NextResponse.json({ error: REQUIRED_FIELD_MESSAGE }, { status: 400 });
+      const dateErr = validateParentRequestDates(
+        form.start_date,
+        form.end_date
+      );
+      return NextResponse.json(
+        { error: dateErr ?? REQUIRED_FIELD_MESSAGE },
+        { status: 400 }
+      );
     }
 
     const hourlyRate = parseInt(form.hourly_rate, 10);
-    const estimatedTotal = body.estimated_total
-      ? parseInt(String(body.estimated_total), 10)
-      : null;
+    const pricing = calcRequestPricingFromPeriod({
+      hourlyRate,
+      weeklyHours: form.weekly_hours,
+      startDate: form.start_date,
+      endDate: form.end_date,
+    });
 
-    const split =
-      estimatedTotal && estimatedTotal > 0
-        ? {
-            estimatedTotalPrice: estimatedTotal,
-            platformServiceFee: Math.round(estimatedTotal * PLATFORM_FEE_RATE),
-            tutorExpectedIncome:
-              estimatedTotal - Math.round(estimatedTotal * PLATFORM_FEE_RATE),
-          }
-        : null;
+    if (!pricing) {
+      return NextResponse.json(
+        { error: "结束日期必须晚于开始日期" },
+        { status: 400 }
+      );
+    }
 
     const teachingMode = (body.teaching_mode ?? "both") as TeachingMode;
+    const durationWeeks = Math.max(1, Math.round(pricing.totalWeeks));
 
     const { data, error } = await supabase
       .from("parent_requests")
@@ -78,12 +87,14 @@ export async function POST(request: Request) {
         budget_min: hourlyRate,
         budget_max: hourlyRate,
         hourly_rate: hourlyRate,
-        lesson_frequency_text: form.lesson_frequency_text.trim(),
-        expected_duration_text: form.expected_duration_text.trim(),
+        lesson_hours: form.weekly_hours,
+        duration_weeks: durationWeeks,
+        start_date: form.start_date,
+        end_date: form.end_date,
         detailed_address: form.detailed_address.trim(),
-        estimated_total_price: split?.estimatedTotalPrice ?? null,
-        platform_service_fee: split?.platformServiceFee ?? null,
-        tutor_expected_income: split?.tutorExpectedIncome ?? null,
+        estimated_total_price: pricing.estimatedTotalPrice,
+        platform_service_fee: pricing.platformServiceFee,
+        tutor_expected_income: pricing.tutorExpectedIncome,
         schedule: body.schedule?.trim() || null,
         description: form.description.trim(),
         status: "pending",

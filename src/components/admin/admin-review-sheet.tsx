@@ -303,25 +303,45 @@ export function AdminReviewSheet({
                 />
                 <DetailRow label="预算" value={formatBudget(r.budget_min, r.budget_max)} />
                 <DetailRow
-                  label="上课频率"
+                  label="每周上课"
                   value={
-                    r.lesson_frequency_text ||
-                    (r.lesson_frequency != null ? `每周 ${r.lesson_frequency} 次` : null)
+                    r.lesson_hours != null && Number(r.lesson_hours) > 0
+                      ? `每周 ${r.lesson_hours} 小时`
+                      : r.lesson_frequency_text ||
+                        (r.lesson_frequency != null
+                          ? `每周 ${r.lesson_frequency} 次`
+                          : null)
                   }
                 />
                 <DetailRow
-                  label="周期"
+                  label="起止日期"
                   value={
-                    r.expected_duration_text ||
-                    r.expected_duration ||
-                    (r.duration_weeks != null ? `${r.duration_weeks} 周` : null)
+                    r.start_date && r.end_date
+                      ? `${r.start_date} 至 ${r.end_date}`
+                      : r.expected_duration_text ||
+                        r.expected_duration ||
+                        (r.duration_weeks != null ? `${r.duration_weeks} 周` : null)
                   }
                 />
                 <DetailRow label="单次时长" value={r.lesson_hours != null ? `${r.lesson_hours} 小时` : null} />
                 <DetailRow label="地点" value={r.detailed_address || r.region} />
                 <DetailRow label="排课" value={r.schedule} />
                 {r.estimated_total_price != null && (
-                  <DetailRow label="预估总价" value={`¥${r.estimated_total_price}`} />
+                  <>
+                    <DetailRow label="预计总费用" value={`¥${Number(r.estimated_total_price).toFixed(2)}`} />
+                    {r.platform_service_fee != null && (
+                      <DetailRow
+                        label="平台服务费"
+                        value={`¥${Number(r.platform_service_fee).toFixed(2)}`}
+                      />
+                    )}
+                    {r.tutor_expected_income != null && (
+                      <DetailRow
+                        label="老师预计收入"
+                        value={`¥${Number(r.tutor_expected_income).toFixed(2)}`}
+                      />
+                    )}
+                  </>
                 )}
               </Box>
 

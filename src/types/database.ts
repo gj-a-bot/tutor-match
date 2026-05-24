@@ -77,6 +77,8 @@ export interface ParentRequest {
   lesson_frequency?: number | null;
   lesson_hours?: number | null;
   lesson_frequency_text?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
   expected_duration_text?: string | null;
   detailed_address?: string | null;
   expected_duration?: string | null;

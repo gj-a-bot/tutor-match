@@ -19,14 +19,29 @@ import { SubjectSelectOptions } from "@/components/search/subject-select-options
 import type { TeachingMode } from "@/types/database";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { Box } from "@/components/ui/box";
-import { PLATFORM_FEE_RATE } from "@/lib/platform/request-pricing";
+import { NumberStepper } from "@/components/ui/number-stepper";
+import { AddressInput } from "@/components/parent/address-input";
+import {
+  calcRequestPricingFromPeriod,
+  formatCurrency,
+  PLATFORM_FEE_RATE,
+} from "@/lib/platform/request-pricing";
 import { isVipParent } from "@/lib/platform/membership";
 import { safeFetchJson } from "@/lib/api/request";
 import {
   isParentRequestFormComplete,
   mapParentRequestSubmitError,
   REQUIRED_FIELD_MESSAGE,
+  validateParentRequestDates,
 } from "@/lib/parent/validate-request-form";
+
+function todayIso() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
 
 export default function NewRequestPage() {
   const router = useRouter();
@@ -40,29 +55,49 @@ export default function NewRequestPage() {
     region: "",
     teaching_mode: "both" as TeachingMode,
     hourly_rate: "",
-    lesson_frequency_text: "",
-    expected_duration_text: "",
+    weekly_hours: 2,
+    start_date: todayIso(),
+    end_date: "",
     detailed_address: "",
-    estimated_total: "",
     schedule: "",
     description: "",
   });
 
+  const dateError = useMemo(
+    () =>
+      form.start_date && form.end_date
+        ? validateParentRequestDates(form.start_date, form.end_date)
+        : null,
+    [form.start_date, form.end_date]
+  );
+
   const feePreview = useMemo(() => {
-    const total = parseInt(form.estimated_total, 10);
-    if (!total || total <= 0) return null;
-    const platformServiceFee = Math.round(total * PLATFORM_FEE_RATE);
-    return {
-      estimatedTotalPrice: total,
-      platformServiceFee,
-      tutorExpectedIncome: total - platformServiceFee,
-    };
-  }, [form.estimated_total]);
+    const hourlyRate = parseInt(form.hourly_rate, 10);
+    if (!hourlyRate || hourlyRate <= 0 || form.weekly_hours < 1) return null;
+    if (dateError) return null;
+    return calcRequestPricingFromPeriod({
+      hourlyRate,
+      weeklyHours: form.weekly_hours,
+      startDate: form.start_date,
+      endDate: form.end_date,
+    });
+  }, [
+    form.hourly_rate,
+    form.weekly_hours,
+    form.start_date,
+    form.end_date,
+    dateError,
+  ]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
     setError("");
+
+    if (dateError) {
+      setError(dateError);
+      return;
+    }
 
     if (!isParentRequestFormComplete(form)) {
       setError(REQUIRED_FIELD_MESSAGE);
@@ -83,10 +118,10 @@ export default function NewRequestPage() {
             region: form.region,
             teaching_mode: form.teaching_mode,
             hourly_rate: form.hourly_rate,
-            lesson_frequency_text: form.lesson_frequency_text,
-            expected_duration_text: form.expected_duration_text,
+            weekly_hours: form.weekly_hours,
+            start_date: form.start_date,
+            end_date: form.end_date,
             detailed_address: form.detailed_address,
-            estimated_total: form.estimated_total,
             schedule: form.schedule,
             description: form.description,
           }),
@@ -122,149 +157,212 @@ export default function NewRequestPage() {
   }
 
   return (
-    <Box className="mx-auto max-w-2xl px-4 py-8 lg:px-8">
-      <h1 className="text-2xl font-bold text-boss-dark mb-8">发布学习需求</h1>
-      <form onSubmit={handleSubmit} className="space-y-6 rounded-xl border bg-white p-6 shadow-card">
-        <Box className="space-y-2">
-          <Label>学习方向 *</Label>
-          <Select value={form.subject} onValueChange={(v) => setForm({ ...form, subject: v })}>
-            <SelectTrigger>
-              <SelectValue placeholder="选择方向" />
-            </SelectTrigger>
-            <SelectContent className="max-h-72">
-              <SubjectSelectOptions />
-            </SelectContent>
-          </Select>
-        </Box>
-        <Box className="space-y-2">
-          <Label>年级 *</Label>
-          <Select value={form.grade} onValueChange={(v) => setForm({ ...form, grade: v })}>
-            <SelectTrigger>
-              <SelectValue placeholder="选择年级" />
-            </SelectTrigger>
-            <SelectContent>
-              {GRADES.map((g) => (
-                <SelectItem key={g} value={g}>{g}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Box>
-        <Box className="space-y-2">
-          <Label>区域 *</Label>
-          <Select value={form.region} onValueChange={(v) => setForm({ ...form, region: v })}>
-            <SelectTrigger>
-              <SelectValue placeholder="选择区域" />
-            </SelectTrigger>
-            <SelectContent className="max-h-72">
-              {REGIONS.map((c) => (
-                <SelectItem key={c} value={c}>{c}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Box>
-        <Box className="space-y-2">
-          <Label>授课方式</Label>
-          <Select
-            value={form.teaching_mode}
-            onValueChange={(v) => setForm({ ...form, teaching_mode: v as TeachingMode })}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="online">线上</SelectItem>
-              <SelectItem value="offline">线下</SelectItem>
-              <SelectItem value="both">线上/线下</SelectItem>
-            </SelectContent>
-          </Select>
+    <Box className="mx-auto max-w-2xl px-4 py-6 pb-24 lg:px-8 lg:py-8">
+      <h1 className="text-2xl font-bold text-boss-dark mb-2">发布学习需求</h1>
+      <p className="text-sm text-gray-500 mb-6">
+        填写时薪与上课周期后，平台将自动计算总费用（含 5% 服务保障费）
+      </p>
+
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <Box className="rounded-2xl border bg-white p-4 shadow-card space-y-4">
+          <Box className="space-y-2">
+            <Label>科目 / 学习方向 *</Label>
+            <Select
+              value={form.subject}
+              onValueChange={(v) => setForm({ ...form, subject: v })}
+            >
+              <SelectTrigger className="min-h-[48px] rounded-xl">
+                <SelectValue placeholder="例如：数学、英语、考研、编程" />
+              </SelectTrigger>
+              <SelectContent className="max-h-72">
+                <SubjectSelectOptions />
+              </SelectContent>
+            </Select>
+          </Box>
+
+          <Box className="grid gap-4 sm:grid-cols-2">
+            <Box className="space-y-2">
+              <Label>年级 *</Label>
+              <Select
+                value={form.grade}
+                onValueChange={(v) => setForm({ ...form, grade: v })}
+              >
+                <SelectTrigger className="min-h-[48px] rounded-xl">
+                  <SelectValue placeholder="选择年级" />
+                </SelectTrigger>
+                <SelectContent>
+                  {GRADES.map((g) => (
+                    <SelectItem key={g} value={g}>
+                      {g}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Box>
+            <Box className="space-y-2">
+              <Label>所在区域 *</Label>
+              <Select
+                value={form.region}
+                onValueChange={(v) => setForm({ ...form, region: v })}
+              >
+                <SelectTrigger className="min-h-[48px] rounded-xl">
+                  <SelectValue placeholder="选择区域" />
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {REGIONS.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Box>
+          </Box>
+
+          <Box className="space-y-2">
+            <Label>授课方式</Label>
+            <Select
+              value={form.teaching_mode}
+              onValueChange={(v) =>
+                setForm({ ...form, teaching_mode: v as TeachingMode })
+              }
+            >
+              <SelectTrigger className="min-h-[48px] rounded-xl">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="online">线上</SelectItem>
+                <SelectItem value="offline">线下</SelectItem>
+                <SelectItem value="both">线上/线下</SelectItem>
+              </SelectContent>
+            </Select>
+          </Box>
+
+          <AddressInput
+            value={form.detailed_address}
+            onChange={(detailed_address) =>
+              setForm({ ...form, detailed_address })
+            }
+          />
         </Box>
 
-        <Box className="rounded-lg border border-gray-100 bg-gray-50/80 p-4 space-y-4">
-          <h2 className="text-sm font-semibold text-boss-dark">学习周期与地点</h2>
+        <Box className="rounded-2xl border bg-white p-4 shadow-card space-y-4">
+          <h2 className="text-sm font-semibold text-boss-dark">费用与周期</h2>
+
           <Box className="space-y-2">
-            <Label>时薪 (元/时) *</Label>
+            <Label>时薪（元/小时）*</Label>
             <Input
               type="number"
+              inputMode="numeric"
               min={1}
               required
+              className="min-h-[48px] rounded-xl text-lg"
               value={form.hourly_rate}
               onChange={(e) => setForm({ ...form, hourly_rate: e.target.value })}
-              placeholder="例如：60"
+              placeholder="例如：80"
             />
           </Box>
+
           <Box className="space-y-2">
-            <Label>上课频率 *</Label>
-            <Input
-              required
-              value={form.lesson_frequency_text}
-              onChange={(e) => setForm({ ...form, lesson_frequency_text: e.target.value })}
-              placeholder="例如：每周一三五晚上、周末全天、考前集中辅导"
-            />
-          </Box>
-          <Box className="space-y-2">
-            <Label>预计持续时间 *</Label>
-            <Input
-              required
-              value={form.expected_duration_text}
-              onChange={(e) => setForm({ ...form, expected_duration_text: e.target.value })}
-              placeholder="例如：持续到期末、一个暑假、长期"
-            />
-          </Box>
-          <Box className="space-y-2">
-            <Label>具体地点 *</Label>
-            <Input
-              required
-              value={form.detailed_address}
-              onChange={(e) => setForm({ ...form, detailed_address: e.target.value })}
-              placeholder="例如：杭州市西湖区xx小区、凯里学院附近、线上"
-            />
-          </Box>
-          <Box className="space-y-2">
-            <Label>预计总预算 (元，选填)</Label>
-            <Input
-              type="number"
+            <Label>每周上课 *</Label>
+            <NumberStepper
+              value={form.weekly_hours}
+              onChange={(weekly_hours) => setForm({ ...form, weekly_hours })}
               min={1}
-              value={form.estimated_total}
-              onChange={(e) => setForm({ ...form, estimated_total: e.target.value })}
-              placeholder="可填写您的心理总价，便于大学生评估"
+              max={40}
+              unit="小时 / 周"
             />
           </Box>
+
+          <Box className="grid gap-4 sm:grid-cols-2">
+            <Box className="space-y-2">
+              <Label htmlFor="start_date">开始日期 *</Label>
+              <Input
+                id="start_date"
+                type="date"
+                required
+                className="min-h-[48px] rounded-xl"
+                value={form.start_date}
+                onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+              />
+            </Box>
+            <Box className="space-y-2">
+              <Label htmlFor="end_date">结束日期 *</Label>
+              <Input
+                id="end_date"
+                type="date"
+                required
+                className="min-h-[48px] rounded-xl"
+                value={form.end_date}
+                min={form.start_date || undefined}
+                onChange={(e) => setForm({ ...form, end_date: e.target.value })}
+              />
+            </Box>
+          </Box>
+          {dateError && (
+            <p className="text-sm text-red-600">{dateError}</p>
+          )}
+
           {feePreview && (
-            <Box className="rounded-lg border border-[#00BE6E]/25 bg-white p-3 space-y-1.5">
+            <Box className="rounded-2xl border border-[#00BE6E]/25 bg-[#F6FFFB] p-4 space-y-2">
+              <p className="text-xs text-gray-500">
+                共 {feePreview.totalDays} 天 · 约{" "}
+                {feePreview.totalWeeks.toFixed(2)} 周
+              </p>
               <p className="text-base font-bold text-boss-dark">
-                预计总费用：<span className="text-[#00BE6E]">¥{feePreview.estimatedTotalPrice}</span>
+                预计总费用：
+                <span className="text-[#00BE6E]">
+                  {formatCurrency(feePreview.estimatedTotalPrice)}
+                </span>
               </p>
               <p className="text-sm text-gray-600">
-                平台服务保障费：¥{feePreview.platformServiceFee}
+                平台服务保障费：
+                {formatCurrency(feePreview.platformServiceFee)}
+              </p>
+              <p className="text-sm font-medium text-boss-dark">
+                老师预计收入：
+                {formatCurrency(feePreview.tutorExpectedIncome)}
               </p>
               <p className="text-[11px] text-gray-400 leading-relaxed">
-                平台将抽取总费用的 {Math.round(PLATFORM_FEE_RATE * 100)}% 作为信息匹配、平台保障与客服撮合服务费
+                平台信息费为总费用的 {Math.round(PLATFORM_FEE_RATE * 100)}%
+                ，用于匹配、保障与客服撮合
               </p>
             </Box>
           )}
         </Box>
 
-        <Box className="space-y-2">
-          <Label>具体上课时间（选填）</Label>
-          <Input
-            value={form.schedule}
-            onChange={(e) => setForm({ ...form, schedule: e.target.value })}
-            placeholder="例如：每周六下午、工作日晚上"
-          />
+        <Box className="rounded-2xl border bg-white p-4 shadow-card space-y-4">
+          <Box className="space-y-2">
+            <Label>具体上课时间（选填）</Label>
+            <Input
+              className="min-h-[44px] rounded-xl"
+              value={form.schedule}
+              onChange={(e) => setForm({ ...form, schedule: e.target.value })}
+              placeholder="例如：周六下午、工作日晚上"
+            />
+          </Box>
+          <Box className="space-y-2">
+            <Label>需求描述 *</Label>
+            <Textarea
+              required
+              rows={5}
+              className="rounded-xl text-base"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder="请描述学生情况、辅导目标、对老师的要求等…"
+            />
+          </Box>
         </Box>
-        <Box className="space-y-2">
-          <Label>需求描述 *</Label>
-          <Textarea
-            required
-            rows={5}
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-            placeholder="请描述学生情况、辅导目标等…"
-          />
-        </Box>
+
         {error && <p className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" variant="boss" disabled={saving}>
-          {saving ? "提交中…" : "提交审核"}
+
+        <Button
+          type="submit"
+          variant="boss"
+          className="w-full min-h-[52px] rounded-2xl text-base font-semibold"
+          disabled={saving || Boolean(dateError)}
+        >
+          {saving ? "提交中…" : "发布需求"}
         </Button>
       </form>
     </Box>
