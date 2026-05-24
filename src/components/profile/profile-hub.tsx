@@ -118,7 +118,7 @@ export function ProfileHub() {
     return (
       <div className="page-container py-16 text-center text-gray-500">
         <Link href="/auth/login" className="text-[#00BE6E] font-medium">
-          登录后查看个人中�?
+          登录后查看个人中心
         </Link>
       </div>
     );
@@ -131,7 +131,7 @@ export function ProfileHub() {
     {
       href: "/messages",
       label: "我的消息",
-      desc: "平台客服 · 撮合沟�?,
+      desc: "平台客服 · 撮合沟通",
       icon: MessageCircle,
       highlight: true,
     },
@@ -141,14 +141,14 @@ export function ProfileHub() {
     serviceItems.push(
       {
         href: "/requests/new",
-        label: "发布需�?,
-        desc: "发布学习需求等待投�?,
+        label: "发布需求",
+        desc: "发布学习需求等待投递",
         icon: FileText,
       },
       {
         href: "/my-requests",
-        label: "我的需�?,
-        desc: "查看已发布的需求与收到的简�?,
+        label: "我的需求",
+        desc: "查看已发布的需求与收到的简历",
         icon: ClipboardList,
         highlight: parentApplicationsUnread > 0,
       },
@@ -163,14 +163,14 @@ export function ProfileHub() {
     serviceItems.push({
       href: "/tutors",
       label: "辅导",
-      desc: "浏览大学生学习伙�?,
+      desc: "浏览大学生学习伙伴",
       icon: Search,
     });
     if (!isVip) {
       serviceItems.push({
         href: "/my-interested-tutors",
-        label: "对我感兴�?,
-        desc: "查看互动过的大学�?,
+        label: "对我感兴趣",
+        desc: "查看互动过的大学生",
         icon: Users,
       });
     }
@@ -180,7 +180,7 @@ export function ProfileHub() {
     serviceItems.push(
       {
         href: "/tutor/edit",
-        label: "我的简�?,
+        label: "我的简历",
         desc: tutorProfile
           ? `当前状态：${reviewLabel}`
           : "查看审核状态并编辑资料",
@@ -194,8 +194,8 @@ export function ProfileHub() {
       },
       {
         href: "/requests",
-        label: "找需求投�?,
-        desc: "浏览家长发布的需�?,
+        label: "找需求投递",
+        desc: "浏览家长发布的需求",
         icon: Search,
       }
     );
@@ -214,13 +214,13 @@ export function ProfileHub() {
     {
       href: "/policies/safety-notice",
       label: "安全须知",
-      desc: "违规处理与举�?,
+      desc: "违规处理与举报",
       icon: Shield,
     },
     {
       href: "/profile/settings",
       label: "账号设置",
-      desc: "昵称、联系方�?,
+      desc: "昵称、联系方式",
       icon: Settings,
     },
   ];
@@ -244,7 +244,7 @@ export function ProfileHub() {
               ? getMembershipLabel(profile.parent_membership)
               : profile.role === "tutor"
                 ? "学习伙伴"
-                : "管理�?}
+                : "管理员"}
           </p>
           {profile.role === "parent" && isVip && (
             <span className="mt-1 inline-block rounded-full bg-[#00BE6E] px-2 py-0.5 text-[10px] font-medium text-white">
