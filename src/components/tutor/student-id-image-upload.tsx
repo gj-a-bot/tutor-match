@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
-import { ImagePlus, Trash2, Upload } from "lucide-react";
+import { ImagePlus, Loader2, Trash2, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   STUDENT_ID_ACCEPT,
   STUDENT_ID_MAX_BYTES,
-  validateStudentIdImage,
+  normalizeStudentIdFileForUpload,
 } from "@/lib/tutor/student-id-image";
 
 export interface StudentIdImageUploadProps {
@@ -30,6 +30,7 @@ export function StudentIdImageUpload({
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState("");
+  const [processing, setProcessing] = useState(false);
   const [localPreview, setLocalPreview] = useState<string | null>(null);
   const [localFile, setLocalFile] = useState<File | null>(null);
   const [showRemote, setShowRemote] = useState(!!remotePreviewUrl);
@@ -57,37 +58,46 @@ export function StudentIdImageUpload({
   }, [localPreview, onFileChange]);
 
   const applyFile = useCallback(
-    (file: File) => {
-      const validationError = validateStudentIdImage(file);
-      if (validationError) {
-        setError(validationError);
-        return;
-      }
+    async (file: File) => {
+      setProcessing(true);
       setError("");
-      if (localPreview?.startsWith("blob:")) {
-        URL.revokeObjectURL(localPreview);
+      try {
+        const normalized = await normalizeStudentIdFileForUpload(file);
+        if (localPreview?.startsWith("blob:")) {
+          URL.revokeObjectURL(localPreview);
+        }
+        const url = URL.createObjectURL(normalized);
+        setLocalPreview(url);
+        setLocalFile(normalized);
+        setShowRemote(false);
+        onFileChange(normalized);
+        if (inputRef.current) inputRef.current.value = "";
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "无法处理该图片");
+        onFileChange(null);
+      } finally {
+        setProcessing(false);
       }
-      const url = URL.createObjectURL(file);
-      setLocalPreview(url);
-      setLocalFile(file);
-      setShowRemote(false);
-      onFileChange(file);
-      if (inputRef.current) inputRef.current.value = "";
     },
     [localPreview, onFileChange]
   );
 
+  const openPicker = () => {
+    if (disabled || processing) return;
+    inputRef.current?.click();
+  };
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) applyFile(file);
+    if (file) void applyFile(file);
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDragOver(false);
-    if (disabled) return;
+    if (disabled || processing) return;
     const file = e.dataTransfer.files?.[0];
-    if (file) applyFile(file);
+    if (file) void applyFile(file);
   };
 
   const handleRemove = () => {
@@ -106,14 +116,14 @@ export function StudentIdImageUpload({
   const hasPreview = !!previewSrc;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-no-pull>
       <input
         ref={inputRef}
         id={inputId}
         type="file"
         accept={STUDENT_ID_ACCEPT}
         className="sr-only"
-        disabled={disabled}
+        disabled={disabled || processing}
         onChange={handleInputChange}
       />
 
@@ -133,7 +143,7 @@ export function StudentIdImageUpload({
             variant="destructive"
             size="sm"
             className="absolute right-2 top-2 gap-1 shadow-md"
-            disabled={disabled}
+            disabled={disabled || processing}
             onClick={handleRemove}
           >
             <Trash2 className="h-4 w-4" />
@@ -141,15 +151,23 @@ export function StudentIdImageUpload({
           </Button>
         </div>
       ) : (
-        <label
-          htmlFor={inputId}
+        <div
+          role="button"
+          tabIndex={disabled || processing ? -1 : 0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              openPicker();
+            }
+          }}
+          onClick={openPicker}
           onDragEnter={(e) => {
             e.preventDefault();
-            if (!disabled) setDragOver(true);
+            if (!disabled && !processing) setDragOver(true);
           }}
           onDragOver={(e) => {
             e.preventDefault();
-            if (!disabled) setDragOver(true);
+            if (!disabled && !processing) setDragOver(true);
           }}
           onDragLeave={(e) => {
             e.preventDefault();
@@ -160,33 +178,40 @@ export function StudentIdImageUpload({
             "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors",
             dragOver
               ? "border-[#00BE6E] bg-[#E8FFF3]"
-              : "border-gray-200 bg-gray-50/80 hover:border-[#00BE6E]/50 hover:bg-[#E8FFF3]/40",
-            disabled && "pointer-events-none cursor-not-allowed opacity-60"
+              : "border-gray-200 bg-gray-50 hover:border-[#00BE6E]/50 hover:bg-[#E8FFF3]/40",
+            (disabled || processing) &&
+              "pointer-events-none cursor-not-allowed opacity-60"
           )}
         >
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-sm">
-            <ImagePlus className="h-6 w-6 text-[#00A35C]" />
+            {processing ? (
+              <Loader2 className="h-6 w-6 animate-spin text-[#00A35C]" />
+            ) : (
+              <ImagePlus className="h-6 w-6 text-[#00A35C]" />
+            )}
           </div>
           <div>
             <p className="text-sm font-medium text-boss-dark">
-              点击或拖拽上传学生证照片
+              {processing ? "正在处理图片…" : "点击上传学生证照片"}
             </p>
             <p className="mt-1 text-xs text-gray-500">
-              支持 JPG、PNG，单张不超过 {STUDENT_ID_MAX_BYTES / 1024 / 1024}MB
+              支持 JPG、PNG、WEBP（iPhone 相册会自动转换），单张不超过{" "}
+              {STUDENT_ID_MAX_BYTES / 1024 / 1024}MB
             </p>
           </div>
           <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs text-gray-600 shadow-sm">
             <Upload className="h-3.5 w-3.5" />
             选择图片
           </span>
-        </label>
+        </div>
       )}
 
       {hasPreview && !disabled && (
         <button
           type="button"
-          className="text-sm text-[#00A35C] hover:underline"
-          onClick={() => inputRef.current?.click()}
+          className="text-sm text-[#00A35C] hover:underline disabled:opacity-50"
+          disabled={processing}
+          onClick={openPicker}
         >
           重新选择图片
         </button>

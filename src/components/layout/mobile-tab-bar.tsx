@@ -124,7 +124,7 @@ export function MobileTabBar() {
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-50 border-t border-[#f0f0f0] bg-white/98 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] md:hidden safe-area-pb"
+      className="fixed bottom-0 left-0 right-0 z-50 border-t border-[#f0f0f0] bg-white shadow-[0_-4px_20px_rgba(0,0,0,0.06)] md:hidden safe-area-pb"
       aria-label="主导航"
     >
       <div className="mx-auto flex h-[3.75rem] max-w-lg items-stretch justify-around px-1 pt-1">

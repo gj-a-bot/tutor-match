@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
+  inferStudentIdMime,
   studentIdStoragePath,
   validateStudentIdImage,
 } from "@/lib/tutor/student-id-image";
@@ -82,12 +83,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: validationError }, { status: 400 });
     }
 
-    const path = studentIdStoragePath(user.id, file.type);
+    const contentType = inferStudentIdMime(file) ?? "image/jpeg";
+    const uploadMime =
+      contentType === "image/heic" ||
+      contentType === "image/heif" ||
+      contentType === "image/webp"
+        ? "image/jpeg"
+        : contentType;
+
+    const path = studentIdStoragePath(user.id, uploadMime);
     const bytes = Buffer.from(await file.arrayBuffer());
 
     const { error: uploadError } = await db.storage.from("student-ids").upload(path, bytes, {
       upsert: true,
-      contentType: file.type,
+      contentType: uploadMime,
       cacheControl: "3600",
     });
 

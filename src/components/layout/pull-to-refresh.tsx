@@ -12,6 +12,16 @@ import { cn } from "@/lib/utils";
 
 const THRESHOLD = 64;
 
+/** 下拉刷新不抢占文件选择、按钮等交互 */
+function isPullRefreshBlockedTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return Boolean(
+    target.closest(
+      "input, textarea, select, button, label, a, [data-no-pull], [contenteditable='true']"
+    )
+  );
+}
+
 interface PullToRefreshProps {
   children: ReactNode;
   onRefresh: () => void | Promise<void>;
@@ -55,12 +65,18 @@ export function PullToRefresh({
 
     const onTouchStart = (e: TouchEvent) => {
       if (refreshing) return;
+      if (isPullRefreshBlockedTarget(e.target)) return;
       if (el.scrollTop > 2) return;
       pulling.current = true;
       startY.current = e.touches[0].clientY;
     };
 
     const onTouchMove = (e: TouchEvent) => {
+      if (isPullRefreshBlockedTarget(e.target)) {
+        pulling.current = false;
+        setPull(0);
+        return;
+      }
       if (!pulling.current || refreshing) return;
       if (el.scrollTop > 2) {
         pulling.current = false;

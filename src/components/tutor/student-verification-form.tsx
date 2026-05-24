@@ -130,7 +130,7 @@ export function StudentVerificationForm({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-no-pull>
       <Box className="rounded-lg bg-[#E8FFF3] p-3 text-sm text-[#00A35C]">
         上传学生证用于核实在校身份，仅平台审核使用，不会向家长公开展示证件原图。
       </Box>
