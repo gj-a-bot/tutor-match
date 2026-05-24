@@ -11,10 +11,15 @@ export async function GET(request: Request) {
   const tutorPage = Math.max(1, parseInt(searchParams.get("tutorPage") || "1", 10));
   const requestPage = Math.max(1, parseInt(searchParams.get("requestPage") || "1", 10));
   const unlockPage = Math.max(1, parseInt(searchParams.get("unlockPage") || "1", 10));
+  const studentIdPage = Math.max(
+    1,
+    parseInt(searchParams.get("studentIdPage") || "1", 10)
+  );
 
   const tutorFrom = (tutorPage - 1) * ADMIN_PAGE_SIZE;
   const requestFrom = (requestPage - 1) * ADMIN_PAGE_SIZE;
   const unlockFrom = (unlockPage - 1) * ADMIN_PAGE_SIZE;
+  const studentIdFrom = (studentIdPage - 1) * ADMIN_PAGE_SIZE;
 
   const admin = createAdminClient();
 
@@ -23,9 +28,11 @@ export async function GET(request: Request) {
     { count: requestCount },
     { count: userCount },
     { count: unlockCount },
+    { count: pendingStudentIdCount },
     { data: tutors },
     { data: requests },
     { data: unlocks },
+    { data: pendingStudentIds },
   ] = await Promise.all([
     admin.from("tutor_profiles").select("*", { count: "exact", head: true }),
     admin.from("parent_requests").select("*", { count: "exact", head: true }),
@@ -34,6 +41,11 @@ export async function GET(request: Request) {
       .from("unlock_requests")
       .select("*", { count: "exact", head: true })
       .eq("status", "pending"),
+    admin
+      .from("tutor_profiles")
+      .select("*", { count: "exact", head: true })
+      .not("student_id_url", "is", null)
+      .eq("school_verified", false),
     admin
       .from("tutor_profiles")
       .select("id,name,school,subjects,hourly_rate,status,created_at")
@@ -52,6 +64,13 @@ export async function GET(request: Request) {
       .eq("status", "pending")
       .order("created_at", { ascending: false })
       .range(unlockFrom, unlockFrom + ADMIN_PAGE_SIZE - 1),
+    admin
+      .from("tutor_profiles")
+      .select("id,name,school,subjects,hourly_rate,status,created_at,student_id_url,school_verified")
+      .not("student_id_url", "is", null)
+      .eq("school_verified", false)
+      .order("created_at", { ascending: false })
+      .range(studentIdFrom, studentIdFrom + ADMIN_PAGE_SIZE - 1),
   ]);
 
   return NextResponse.json({
@@ -60,9 +79,11 @@ export async function GET(request: Request) {
       requests: requestCount || 0,
       users: userCount || 0,
       unlocks: unlockCount || 0,
+      pendingStudentIds: pendingStudentIdCount || 0,
     },
     pendingTutors: tutors || [],
     pendingRequests: requests || [],
     unlockList: unlocks || [],
+    pendingStudentVerifications: pendingStudentIds || [],
   });
 }

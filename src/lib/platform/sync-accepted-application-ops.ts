@@ -1,8 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { TeachingMode } from "@/types/database";
 import { getSupportAdminId } from "@/lib/chat/support";
+import { insertHubMessage } from "@/lib/chat/support-hub";
 import { createEscrowOrder } from "@/lib/platform/orders";
 import { formatDateRange } from "@/lib/platform/request-pricing";
+import { resolveAcceptOrderAmount } from "@/lib/platform/resolve-accept-order-amount";
 
 export interface SyncAcceptedOpsInput {
   conversationId: string;
@@ -25,19 +27,12 @@ export async function syncConversationAfterApplicationAccepted(
   const { data: req } = await supabase
     .from("parent_requests")
     .select(
-      "id,estimated_total_price,budget_max,budget_min,hourly_rate,schedule,teaching_mode,lesson_hours,start_date,end_date,duration_weeks,lesson_frequency_text,expected_duration_text"
+      "id,estimated_total_price,platform_service_fee,tutor_expected_income,budget_max,budget_min,hourly_rate,schedule,teaching_mode,lesson_hours,lesson_frequency,start_date,end_date,duration_weeks,lesson_frequency_text,expected_duration_text"
     )
     .eq("id", input.requestId)
     .maybeSingle();
 
-  const amount =
-    req?.estimated_total_price != null && Number(req.estimated_total_price) > 0
-      ? Number(req.estimated_total_price)
-      : req?.budget_max != null
-        ? Number(req.budget_max)
-        : req?.hourly_rate != null
-          ? Number(req.hourly_rate)
-          : null;
+  const amount = resolveAcceptOrderAmount(req);
 
   const schedule =
     req?.schedule?.trim() ||
@@ -120,6 +115,31 @@ export async function syncConversationAfterApplicationAccepted(
   }
 
   const adminId = await getSupportAdminId(supabase);
+  if (orderId && adminId) {
+    const { data: chatRow } = await supabase
+      .from("support_conversations")
+      .select("chat_id")
+      .eq("id", input.conversationId)
+      .maybeSingle();
+
+    if (chatRow?.chat_id) {
+      await insertHubMessage(supabase, {
+        chatId: chatRow.chat_id as string,
+        conversationId: input.conversationId,
+        senderId: adminId,
+        content: `【系统】已生成待确认托管订单，成交金额 ¥${amount?.toFixed(2) ?? "—"}。请在管理后台「撮合收款」中核对后确认撮合并发送收款指引。`,
+        messageType: "system",
+        metadata: {
+          type: "order_pending_cs",
+          orderId,
+          applicationId: input.applicationId,
+          requestId: input.requestId,
+        },
+        fromUser: false,
+      });
+    }
+  }
+
   if (adminId) {
     const { count } = await supabase
       .from("admin_assignments")

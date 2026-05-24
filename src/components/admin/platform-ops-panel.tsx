@@ -337,6 +337,11 @@ export function PlatformOpsPanel() {
                     </span>
                     <Badge variant="outline">{c.intent}</Badge>
                     <Badge>{PAYMENT_LABELS[c.payment_status] ?? c.payment_status}</Badge>
+                    {c.order_id && (
+                      <Badge className="bg-amber-50 text-amber-800 border-amber-200">
+                        已预创建订单
+                      </Badge>
+                    )}
                     {c.chat_id && (
                       <a
                         href="/admin/support"
@@ -348,6 +353,11 @@ export function PlatformOpsPanel() {
                   </Box>
                   {c.summary && (
                     <p className="mt-2 text-sm text-gray-600">{c.summary}</p>
+                  )}
+                  {c.order_id && (
+                    <p className="mt-1 text-xs text-amber-800">
+                      托管订单已生成（待确认撮合/收款），订单号：{c.order_id.slice(0, 8)}…
+                    </p>
                   )}
 
                   <Box className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -535,7 +545,7 @@ export function PlatformOpsPanel() {
                         variant="boss"
                         onClick={() => confirmPayment(c.id)}
                       >
-                        确认到账并创建订单
+                        {c.order_id ? "确认到账" : "确认到账并创建订单"}
                       </Button>
                     </Box>
                   )}

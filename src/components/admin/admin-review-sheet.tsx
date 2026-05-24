@@ -16,7 +16,7 @@ import type { ParentRequest, TutorProfile } from "@/types/database";
 import { Loader2, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type ReviewType = "tutor" | "request";
+type ReviewType = "tutor" | "request" | "student_verification";
 
 interface AdminContact {
   email?: string | null;
@@ -99,7 +99,7 @@ export function AdminReviewSheet({
     setRequestDetail(null);
     try {
       const url =
-        type === "tutor"
+        type === "tutor" || type === "student_verification"
           ? `/api/admin/review/tutor/${itemId}`
           : `/api/admin/review/request/${itemId}`;
       const res = await fetch(url, { cache: "no-store" });
@@ -109,7 +109,9 @@ export function AdminReviewSheet({
         setLoading(false);
         return;
       }
-      if (type === "tutor") setTutorDetail(data as TutorDetailPayload);
+      if (type === "tutor" || type === "student_verification") {
+        setTutorDetail(data as TutorDetailPayload);
+      }
       else setRequestDetail(data as RequestDetailPayload);
     } catch {
       setError("网络错误");
@@ -124,15 +126,25 @@ export function AdminReviewSheet({
   const submit = async (action: "approved" | "rejected") => {
     if (!itemId) return;
     setActing(true);
-    await fetch("/api/admin/approve", {
+    const endpoint =
+      type === "student_verification"
+        ? "/api/admin/student-verification"
+        : "/api/admin/approve";
+    const body =
+      type === "student_verification"
+        ? { id: itemId, action }
+        : { type: type === "tutor" ? "tutor" : "request", id: itemId, action };
+    await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type, id: itemId, action }),
+      body: JSON.stringify(body),
     });
     setActing(false);
     onOpenChange(false);
     onReviewed();
   };
+
+  const isStudentVerification = type === "student_verification";
 
   const t = tutorDetail?.tutor;
   const r = requestDetail?.request;
@@ -149,7 +161,11 @@ export function AdminReviewSheet({
         <Box className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-gray-200" />
         <DialogHeader className="shrink-0 border-b px-4 pb-3 pt-2">
           <DialogTitle className="text-base pr-6">
-            {type === "tutor" ? "审核学习伙伴资料" : "审核家长需求"}
+            {isStudentVerification
+              ? "审核学生证"
+              : type === "tutor"
+                ? "审核学习伙伴资料"
+                : "审核家长需求"}
           </DialogTitle>
           {summaryTitle && (
             <p className="text-sm font-medium text-[#1a1a1a] truncate">{summaryTitle}</p>
@@ -170,7 +186,7 @@ export function AdminReviewSheet({
             <Box className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</Box>
           )}
 
-          {!loading && !error && type === "tutor" && t && (
+          {!loading && !error && (type === "tutor" || isStudentVerification) && t && (
             <Box className="space-y-4">
               <Box className="flex items-center gap-3">
                 {t.avatar_url ? (
@@ -226,7 +242,7 @@ export function AdminReviewSheet({
                 )}
               </Box>
 
-              {t.bio && (
+              {!isStudentVerification && t.bio && (
                 <Box>
                   <p className="text-xs font-semibold text-gray-500 mb-1">自我介绍</p>
                   <p className="text-sm text-[#1a1a1a] whitespace-pre-wrap rounded-2xl border p-3 bg-white">
@@ -235,7 +251,7 @@ export function AdminReviewSheet({
                 </Box>
               )}
 
-              {t.experience && (
+              {!isStudentVerification && t.experience && (
                 <Box>
                   <p className="text-xs font-semibold text-gray-500 mb-1">学习 / 陪伴经验</p>
                   <p className="text-sm text-[#1a1a1a] whitespace-pre-wrap rounded-2xl border p-3 bg-white">
@@ -245,7 +261,9 @@ export function AdminReviewSheet({
               )}
 
               <Box>
-                <p className="text-xs font-semibold text-gray-500 mb-2">学生证</p>
+                <p className="text-xs font-semibold text-gray-500 mb-2">
+                  {isStudentVerification ? "学生证（请核对学校与姓名）" : "学生证"}
+                </p>
                 {tutorDetail?.studentIdPreviewUrl ? (
                   <a
                     href={tutorDetail.studentIdPreviewUrl}
@@ -266,7 +284,8 @@ export function AdminReviewSheet({
                 )}
               </Box>
 
-              {tutorDetail?.certificatePreviewUrls &&
+              {!isStudentVerification &&
+                tutorDetail?.certificatePreviewUrls &&
                 tutorDetail.certificatePreviewUrls.length > 0 && (
                   <Box>
                     <p className="text-xs font-semibold text-gray-500 mb-2">证书</p>
@@ -286,7 +305,9 @@ export function AdminReviewSheet({
                   </Box>
                 )}
 
-              <ContactBlock contact={tutorDetail?.contact ?? null} />
+              {!isStudentVerification && (
+                <ContactBlock contact={tutorDetail?.contact ?? null} />
+              )}
             </Box>
           )}
 
@@ -366,7 +387,7 @@ export function AdminReviewSheet({
               disabled={acting || loading}
               onClick={() => void submit("rejected")}
             >
-              拒绝
+              {isStudentVerification ? "拒绝认证" : "拒绝"}
             </Button>
             <Button
               type="button"
@@ -375,7 +396,11 @@ export function AdminReviewSheet({
               disabled={acting || loading}
               onClick={() => void submit("approved")}
             >
-              {acting ? "处理中…" : "通过审核"}
+              {acting
+                ? "处理中…"
+                : isStudentVerification
+                  ? "通过学校认证"
+                  : "通过审核"}
             </Button>
           </Box>
         </Box>
