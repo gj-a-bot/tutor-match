@@ -15,7 +15,7 @@ export async function requireAdmin() {
     .from("profiles")
     .select("role")
     .eq("id", user.id)
-    .single();
+    .maybeSingle();
 
   if (profile?.role !== "admin") {
     return { error: NextResponse.json({ error: "无权限" }, { status: 403 }) };

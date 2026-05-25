@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { reviewApplication } from "@/lib/platform/applications";
+import { completeParentAcceptApplication } from "@/lib/platform/accept-application";
 
 /** 家长接收 / 拒绝学生投递 */
 export async function PATCH(
@@ -35,8 +37,20 @@ export async function PATCH(
       return NextResponse.json({ error: "仅家长可处理投递" }, { status: 403 });
     }
 
-    const result = await reviewApplication(supabase, id, user.id, action);
+    if (action === "accepted") {
+      const adminDb = createAdminClient();
+      const result = await completeParentAcceptApplication(adminDb, id, user.id);
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: 400 });
+      }
+      return NextResponse.json({
+        success: true,
+        status: "accepted",
+        redirect: result.redirect ?? "/messages",
+      });
+    }
 
+    const result = await reviewApplication(supabase, id, user.id, action);
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }

@@ -13,6 +13,7 @@ export async function GET() {
       .select(
         "id,parent_id,tutor_id,amount,platform_fee,tutor_income,status,escrow_status,lesson_count,payment_method,payment_confirmed_at,settled_at,created_at,updated_at"
       )
+      .is("admin_withdrawn_at", null)
       .order("created_at", { ascending: false })
       .limit(50);
 

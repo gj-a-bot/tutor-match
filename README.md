@@ -26,11 +26,16 @@ git clone <your-repo-url> tutor-match
 cd tutor-match
 npm install
 ```
+<<<<<<< HEAD
 
+=======
+#我是林鸿铟
+#我是吴有位
+>>>>>>> 296289ada39d603d5254345fc2160554d3bd67a1
 ### 2. 配置 Supabase
 
 1. 在 [Supabase](https://supabase.com) 创建项目
-2. 在 SQL Editor 执行 `supabase/schema.sql`（可选：`supabase/seed.sql`）
+2. 在 SQL Editor 依次执行 `supabase/schema.sql`，再按编号执行 `supabase/migrations/` 下全部迁移（可选：`supabase/seed.sql`）
 3. 在 Authentication → Providers 启用 Email
 4. 复制项目 URL 与 anon key、service role key
 
@@ -53,17 +58,7 @@ npm run dev
 
 访问 http://localhost:3000
 
-### 5. 修复注册报错（如遇 Database error saving new user）
-
-在 Supabase **SQL Editor** 执行：
-
-```bash
-supabase/fix-signup.sql
-```
-
-然后重新注册。常见原因是 `handle_new_user` 触发器未设置 `search_path` 或缺少 `profiles` 的 INSERT 策略。
-
-### 6. 创建管理员
+### 5. 创建管理员
 
 在 Supabase SQL Editor 将某用户设为管理员：
 
@@ -95,7 +90,9 @@ src/
   lib/              # Supabase、脱敏、常量
   types/            # 数据库类型
 supabase/
-  schema.sql        # 数据库结构
+  schema.sql        # 基础表结构
+  migrations/       # 增量迁移（002 起按编号执行）
+  seed.sql          # 可选示例数据
 ```
 
 ## 核心安全说明

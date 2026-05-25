@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { ensureProfile } from "@/lib/auth/ensure-profile";
+import { signInWithPasswordSafe } from "@/lib/auth/safe-auth";
+import { getUserFacingErrorMessage } from "@/lib/api/request";
 import {
   getRoleAwareLoginDestination,
   syncSessionToServer,
@@ -20,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Box } from "@/components/ui/box";
+import { AuthLegalConsent } from "@/components/auth/auth-legal-consent";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -35,6 +38,7 @@ export default function LoginPage() {
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -77,16 +81,21 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!agreedToTerms) {
+      setError("请先阅读并勾选同意《用户协议》和《用户隐私协议》");
+      return;
+    }
     setLoading(true);
     setError("");
     setInfo("");
 
     try {
       const normalizedEmail = normalizeEmail(email);
-      const { data: signInData, error: authError } = await supabase.auth.signInWithPassword({
-        email: normalizedEmail,
-        password,
-      });
+      const { data: signInData, error: authError } = await signInWithPasswordSafe(
+        supabase,
+        normalizedEmail,
+        password
+      );
 
       if (authError) {
         setError(getAuthErrorMessage(authError));
@@ -117,7 +126,13 @@ export default function LoginPage() {
       try {
         await syncSessionToServer(signInData.session);
       } catch (syncErr) {
-        console.warn("syncSessionToServer:", syncErr);
+        setError(
+          syncErr instanceof Error
+            ? `${syncErr.message}（请刷新后重试，或关闭代理/广告拦截）`
+            : "登录状态同步失败，请刷新页面后重试"
+        );
+        setLoading(false);
+        return;
       }
 
       await ensureProfile(supabase, authUser.id, {
@@ -146,7 +161,7 @@ export default function LoginPage() {
       router.refresh();
       router.replace(destination);
     } catch (err) {
-      setError(getAuthExceptionMessage(err));
+      setError(getUserFacingErrorMessage(err) || getAuthExceptionMessage(err));
       setLoading(false);
     }
   };
@@ -212,7 +227,20 @@ export default function LoginPage() {
               />
             </Box>
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" variant="boss" className="w-full" disabled={loading}>
+            <AuthLegalConsent
+              checked={agreedToTerms}
+              onCheckedChange={(v) => {
+                setAgreedToTerms(v);
+                if (v) setError("");
+              }}
+              className="pt-1"
+            />
+            <Button
+              type="submit"
+              variant="boss"
+              className="w-full"
+              disabled={loading || !agreedToTerms}
+            >
               {loading ? "登录中…" : "登录"}
             </Button>
           </form>

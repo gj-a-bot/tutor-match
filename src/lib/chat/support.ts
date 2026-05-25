@@ -97,7 +97,7 @@ export async function ensureSupportChat(
   userRole: UserRole
 ): Promise<{ chatId: string | null; error?: string }> {
   if (userRole === "admin") {
-    return { chatId: null, error: "管理员请在消息列表查看用户咨询" };
+    return { chatId: null, error: "请使用管理后台「客服工作台」处理用户咨询" };
   }
 
   const adminId = await getSupportAdminId(supabase);
@@ -112,6 +112,7 @@ export async function ensureSupportChat(
       .update({ chat_type: "support" })
       .eq("id", existingId)
       .neq("chat_type", "order");
+    await ensureChatParticipants(supabase, existingId, userId, adminId);
     return { chatId: existingId };
   }
 
@@ -135,14 +136,52 @@ export async function ensureSupportChat(
     return { chatId: null, error: error.message };
   }
 
-  await supabase.from("chat_participants").upsert(
-    {
-      chat_id: created.id,
-      user_id: userId,
-      last_read_at: new Date().toISOString(),
-    },
-    { onConflict: "chat_id,user_id" }
-  );
+  await ensureChatParticipants(supabase, created.id, userId, adminId);
 
   return { chatId: created.id };
+}
+
+/** 确保用户与客服双方均有已读游标（用于 Tab 未读红点） */
+export async function ensureChatParticipants(
+  supabase: SupabaseClient,
+  chatId: string,
+  userId: string,
+  adminId: string
+) {
+  const now = new Date().toISOString();
+  await supabase.from("chat_participants").upsert(
+    [
+      { chat_id: chatId, user_id: userId, last_read_at: now },
+      { chat_id: chatId, user_id: adminId, last_read_at: now },
+    ],
+    { onConflict: "chat_id,user_id" }
+  );
+}
+
+/** 管理员工作台：为指定用户创建或打开客服会话 */
+export async function ensureSupportChatForUser(
+  supabase: SupabaseClient,
+  targetUserId: string,
+  targetRole: UserRole
+): Promise<{ chatId: string | null; error?: string }> {
+  if (targetRole === "admin") {
+    return { chatId: null, error: "不能对管理员账号发起客服会话" };
+  }
+
+  const adminId = await getSupportAdminId(supabase);
+  if (!adminId) {
+    return { chatId: null, error: "暂无客服管理员账号" };
+  }
+
+  const existingId = await findSupportChat(supabase, targetUserId, adminId);
+  if (existingId) {
+    await supabase
+      .from("chats")
+      .update({ chat_type: "support" })
+      .eq("id", existingId);
+    await ensureChatParticipants(supabase, existingId, targetUserId, adminId);
+    return { chatId: existingId };
+  }
+
+  return ensureSupportChat(supabase, targetUserId, targetRole);
 }

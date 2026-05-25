@@ -2,8 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ManualPaymentStatus, PaymentQrSettings } from "@/types/platform";
 import type { TeachingMode } from "@/types/database";
 import { createEscrowOrder } from "@/lib/platform/orders";
-import { completeOrder } from "@/lib/platform/orders";
+import { dispatchTutorToRequest } from "@/lib/platform/dispatch";
+import { markRequestInProgress } from "@/lib/platform/order-lifecycle";
+import { completeOrderLifecycle } from "@/lib/platform/order-lifecycle";
 import { getSupportAdminId } from "@/lib/chat/support";
+import { KEFU_WECHAT_CARD_URL } from "@/lib/constants/support-assets";
 import { safeQuery } from "@/lib/supabase/safe-query";
 
 export interface ConfirmMatchInput {
@@ -64,6 +67,26 @@ export async function confirmMatchDetails(
         .eq("id", input.conversationId);
 
       if (error) return { ok: false, error: error.message };
+
+      const { data: conv } = await supabase
+        .from("support_conversations")
+        .select("id,related_request_id,related_application_id")
+        .eq("id", input.conversationId)
+        .single();
+
+      if (conv?.related_request_id) {
+        const dispatch = await dispatchTutorToRequest(supabase, {
+          requestId: conv.related_request_id,
+          tutorUserId: input.tutorId,
+          applicationId: conv.related_application_id,
+          adminId: input.adminId,
+          conversationId: input.conversationId,
+        });
+        if (!dispatch.ok) {
+          return { ok: false, error: dispatch.error };
+        }
+      }
+
       return { ok: true, error: undefined };
     },
     { ok: false, error: "确认撮合信息失败" }
@@ -99,9 +122,8 @@ export async function requestOfflinePayment(
         "【平台收款通知】",
         `应付金额：¥${amount.toFixed(2)}`,
         qr.instructions,
-        qr.wechatUrl ? `微信收款码：${qr.wechatUrl}` : "（微信收款码待管理员配置）",
-        qr.alipayUrl ? `支付宝收款码：${qr.alipayUrl}` : "（支付宝收款码待管理员配置）",
-        "付款后请在会话中回复「我已付款」，等待客服人工确认到账。",
+        "请长按识别下方企业微信名片，添加平台客服完成付款。",
+        "付款后请在会话中点击「我已付款」，等待客服人工确认到账。",
       ];
 
       const { error: msgError } = await supabase.from("messages").insert({
@@ -109,9 +131,25 @@ export async function requestOfflinePayment(
         sender_id: adminId,
         content: lines.join("\n"),
         content_masked: lines.join("\n"),
+        message_type: "system",
       });
 
       if (msgError) return { ok: false, error: msgError.message };
+
+      const { error: cardError } = await supabase.from("messages").insert({
+        chat_id: conv.chat_id,
+        sender_id: adminId,
+        content: "【企业微信客服名片】请添加客服微信",
+        content_masked: "【企业微信客服名片】请添加客服微信",
+        message_type: "image",
+        metadata: {
+          type: "kefu_wechat_card",
+          imageUrl: KEFU_WECHAT_CARD_URL,
+          alt: "优学平台企业微信客服",
+        },
+      });
+
+      if (cardError) return { ok: false, error: cardError.message };
 
       await supabase
         .from("chats")
@@ -204,11 +242,10 @@ export async function confirmPaymentAndCreateOrder(
         return { orderId: null, error: convError?.message ?? "会话不存在" };
       }
 
-      if (conv.order_id) {
-        return { orderId: conv.order_id, error: undefined };
-      }
+      const hasExistingOrder = Boolean(conv.order_id);
 
       if (
+        !hasExistingOrder &&
         conv.payment_status !== "payment_submitted" &&
         conv.payment_status !== "awaiting_payment"
       ) {
@@ -220,26 +257,69 @@ export async function confirmPaymentAndCreateOrder(
         return { orderId: null, error: "未指定学习伙伴，无法创建订单" };
       }
 
-      const amount = Number(conv.match_amount || 0);
+      let amount = Number(conv.match_amount || 0);
+      let orderSnapshot: {
+        lessonFrequency?: number;
+        lessonHours?: number;
+        durationWeeks?: number;
+        expectedDuration?: string;
+        hourlyRate?: number;
+        lessonCount?: number;
+      } = { lessonCount: conv.match_lesson_count ?? 1 };
+
+      if (conv.related_request_id) {
+        const { data: req } = await supabase
+          .from("parent_requests")
+          .select(
+            "estimated_total_price,lesson_frequency,lesson_hours,duration_weeks,expected_duration,hourly_rate"
+          )
+          .eq("id", conv.related_request_id)
+          .maybeSingle();
+
+        if (req?.estimated_total_price != null && Number(req.estimated_total_price) > 0) {
+          if (amount <= 0) amount = Number(req.estimated_total_price);
+          orderSnapshot = {
+            lessonFrequency: req.lesson_frequency ?? undefined,
+            lessonHours: req.lesson_hours != null ? Number(req.lesson_hours) : undefined,
+            durationWeeks: req.duration_weeks ?? undefined,
+            expectedDuration: req.expected_duration ?? undefined,
+            hourlyRate: req.hourly_rate ?? undefined,
+            lessonCount:
+              (req.lesson_frequency ?? 1) * (req.duration_weeks ?? 1) ||
+              conv.match_lesson_count ||
+              1,
+          };
+        }
+      }
+
       if (amount <= 0) {
         return { orderId: null, error: "金额无效" };
       }
 
-      const { order, error: orderError } = await createEscrowOrder(supabase, {
-        parentId: conv.user_id,
-        tutorId,
-        amount,
-        lessonCount: conv.match_lesson_count ?? 1,
-        requestId: conv.related_request_id ?? undefined,
-        applicationId: conv.related_application_id ?? undefined,
-        supportConversationId: conv.id,
-      });
-
-      if (orderError || !order?.id) {
-        return { orderId: null, error: orderError ?? "创建订单失败" };
-      }
-
       const now = new Date().toISOString();
+      let orderId = conv.order_id as string | null;
+
+      if (!orderId) {
+        const { order, error: orderError } = await createEscrowOrder(supabase, {
+          parentId: conv.user_id,
+          tutorId,
+          amount,
+          lessonCount: orderSnapshot.lessonCount,
+          lessonFrequency: orderSnapshot.lessonFrequency,
+          lessonHours: orderSnapshot.lessonHours,
+          durationWeeks: orderSnapshot.durationWeeks,
+          expectedDuration: orderSnapshot.expectedDuration,
+          hourlyRate: orderSnapshot.hourlyRate,
+          requestId: conv.related_request_id ?? undefined,
+          applicationId: conv.related_application_id ?? undefined,
+          supportConversationId: conv.id,
+        });
+
+        if (orderError || !order?.id) {
+          return { orderId: null, error: orderError ?? "创建订单失败" };
+        }
+        orderId = order.id as string;
+      }
 
       await supabase
         .from("orders")
@@ -253,7 +333,7 @@ export async function confirmPaymentAndCreateOrder(
           admin_note: opts?.adminNote ?? null,
           updated_at: now,
         })
-        .eq("id", order.id);
+        .eq("id", orderId);
 
       await supabase
         .from("support_conversations")
@@ -261,7 +341,7 @@ export async function confirmPaymentAndCreateOrder(
           payment_status: "payment_confirmed",
           payment_confirmed_at: now,
           payment_confirmed_by: adminId,
-          order_id: order.id,
+          order_id: orderId,
           status: "resolved",
           updated_at: now,
         })
@@ -269,18 +349,22 @@ export async function confirmPaymentAndCreateOrder(
 
       await supabase
         .from("admin_assignments")
-        .update({ order_id: order.id, status: "completed", updated_at: now })
+        .update({ order_id: orderId, status: "completed", updated_at: now })
         .eq("conversation_id", conversationId);
+
+      if (conv.related_request_id) {
+        await markRequestInProgress(supabase, conv.related_request_id, orderId);
+      }
 
       const adminSupportId = await getSupportAdminId(supabase);
       if (adminSupportId && conv.user_id) {
         await supabase
           .from("chats")
-          .update({ chat_type: "order", order_id: order.id })
+          .update({ chat_type: "order", order_id: orderId })
           .eq("support_conversation_id", conversationId);
       }
 
-      return { orderId: order.id, error: undefined };
+      return { orderId, error: undefined };
     },
     { orderId: null, error: "确认到账失败" }
   );
@@ -307,8 +391,8 @@ export async function settleOrderManually(
         return { ok: true, error: undefined };
       }
 
-      const { ok, error } = await completeOrder(supabase, orderId);
-      if (!ok) return { ok: false, error };
+      const lifecycle = await completeOrderLifecycle(supabase, orderId);
+      if (!lifecycle.ok) return { ok: false, error: lifecycle.error };
 
       const now = new Date().toISOString();
       await supabase
@@ -320,22 +404,6 @@ export async function settleOrderManually(
           updated_at: now,
         })
         .eq("id", orderId);
-
-      const { data: tutorProfile } = await supabase
-        .from("tutor_profiles")
-        .select("order_count")
-        .eq("user_id", order.tutor_id)
-        .maybeSingle();
-
-      if (tutorProfile) {
-        await supabase
-          .from("tutor_profiles")
-          .update({
-            order_count: (tutorProfile.order_count ?? 0) + 1,
-            updated_at: now,
-          })
-          .eq("user_id", order.tutor_id);
-      }
 
       return { ok: true, error: undefined };
     },

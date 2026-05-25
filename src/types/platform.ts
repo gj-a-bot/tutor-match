@@ -9,6 +9,16 @@ export type ManualPaymentStatus =
   | "payment_confirmed";
 
 export type ParentMembership = "free" | "vip";
+
+export type RequestLifecycleStatus =
+  | "open"
+  | "matching"
+  | "assigned"
+  | "in_progress"
+  | "completed"
+  | "cancelled";
+
+export type TutorCurrentStatus = "available" | "assigned" | "busy" | "offline";
 export type OrderStatus = "pending" | "in_progress" | "completed" | "cancelled" | "disputed";
 export type EscrowStatus = "pending" | "held" | "released" | "refunded";
 export type ApplicationStatus = "pending" | "reviewing" | "accepted" | "rejected" | "withdrawn";
@@ -20,6 +30,7 @@ export type SupportIntent =
   | "complaint"
   | "order_help";
 export type ConversationStatus = "open" | "assigned" | "resolved" | "closed";
+export type CsQueueStatus = "pending" | "replied" | "completed";
 export type ViolationCategory =
   | "private_contact"
   | "no_show"
@@ -43,6 +54,7 @@ export interface Application {
   parent_id: string;
   cover_message: string | null;
   status: ApplicationStatus;
+  parent_viewed_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -57,6 +69,12 @@ export interface SupportConversation {
   related_application_id: string | null;
   chat_id: string | null;
   summary: string | null;
+  last_message?: string | null;
+  last_message_at?: string | null;
+  unread_count_user?: number;
+  unread_count_admin?: number;
+  priority?: number;
+  cs_status?: CsQueueStatus;
   payment_status?: ManualPaymentStatus;
   match_amount?: number | null;
   match_lesson_count?: number | null;
@@ -129,6 +147,17 @@ export interface Penalty {
   reason: string | null;
   expires_at: string | null;
   created_by: string | null;
+  created_at: string;
+}
+
+export interface TutorReview {
+  id: string;
+  order_id: string;
+  parent_id: string;
+  tutor_user_id: string;
+  tutor_profile_id: string | null;
+  rating: number;
+  comment: string | null;
   created_at: string;
 }
 

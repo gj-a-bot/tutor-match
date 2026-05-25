@@ -2,8 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 
-/** 未登录可访问：认证页、政策页 */
+/** 未登录可访问：首页、认证页、政策页 */
 function isPublicPath(pathname: string) {
+  if (pathname === "/") return true;
   return pathname.startsWith("/auth/") || pathname.startsWith("/policies/");
 }
 
@@ -76,11 +77,9 @@ export async function updateSession(request: NextRequest) {
       }
     );
 
-    // 读本地 Cookie 即可，不走外网，避免整站每次请求卡 5 秒
     const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user ?? null;
+      data: { user },
+    } = await supabase.auth.getUser();
 
     const forceAuthView = request.nextUrl.searchParams.get("force") === "1";
 

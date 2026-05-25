@@ -24,19 +24,22 @@ export const CITIES = GUIZHOU_REGIONS;
 
 export const REGIONS = GUIZHOU_REGIONS;
 
+/** 大学生简历标签（大众化，适合双非及普通本科） */
 export const TAGS = [
-  "985院校",
-  "211院校",
+  "在校大学生",
+  "师范类专业",
+  "英语四级",
   "英语六级",
-  "英语专八",
-  "考研上岸",
-  "竞赛获奖",
-  "师范专业",
+  "有家教经验",
   "有陪学经验",
-  "擅长期末答疑",
-  "技能分享",
+  "期末辅导",
+  "作业答疑",
+  "基础薄弱可补",
+  "时间灵活",
+  "可线上",
   "可上门",
-  "耐心细致",
+  "耐心负责",
+  "沟通顺畅",
 ] as const;
 
 export const HOT_SEARCHES = [

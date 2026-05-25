@@ -72,7 +72,7 @@ function SearchBarComponent({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={placeholder}
-            className="h-12 pl-10 text-base rounded-xl border-gray-200 focus-visible:ring-[#00BE6E]"
+            className="h-12 pl-10 text-base rounded-xl border-gray-200 bg-white focus-visible:ring-[#FFD54F] focus-visible:ring-2"
           />
         </Box>
         <Button type="submit" variant="boss" size="lg" className="hidden sm:inline-flex px-8">

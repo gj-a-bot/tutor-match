@@ -1,0 +1,292 @@
+"use client";
+
+import { useEffect, type ReactNode } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import {
+  MessageCircle,
+  FileText,
+  GraduationCap,
+  Crown,
+  Shield,
+  ClipboardList,
+  ChevronRight,
+  Settings,
+  Search,
+  Users,
+} from "lucide-react";
+import { useUser } from "@/hooks/use-user";
+import { useTutorResumeStatus } from "@/hooks/use-tutor-resume-status";
+import { TutorResumeReviewBadge } from "@/components/tutor/tutor-resume-review-status";
+import { useUnreadMessages } from "@/hooks/use-unread-messages";
+import { UnreadBadge } from "@/components/common/unread-badge";
+import { isVipParent, getMembershipLabel } from "@/lib/platform/membership";
+import { NetworkFallback } from "@/components/common/network-fallback";
+import { ProfileFormSkeleton } from "@/components/ui/skeleton";
+import { EmergencyCallButton } from "@/components/safety/emergency-call-button";
+import { cn } from "@/lib/utils";
+import { normalizeUnreadCount } from "@/lib/unread/normalize-count";
+import type { LucideIcon } from "lucide-react";
+
+type MenuItem = {
+  href: string;
+  label: string;
+  desc?: string;
+  icon: LucideIcon;
+  highlight?: boolean;
+};
+
+function MenuCard({
+  item,
+  badge,
+  trailing,
+}: {
+  item: MenuItem;
+  badge?: number;
+  trailing?: ReactNode;
+}) {
+  const Icon = item.icon;
+  const badgeCount = normalizeUnreadCount(badge);
+
+  return (
+    <Link
+      href={item.href}
+      className={cn(
+        "flex items-center gap-3 rounded-xl border bg-white p-4 shadow-card active:bg-gray-50",
+        item.highlight && "border-[#00BE6E]/30 bg-[#E8FFF3]/30"
+      )}
+    >
+      <div
+        className={cn(
+          "relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl",
+          item.highlight ? "bg-[#00BE6E] text-white" : "bg-gray-100 text-gray-600"
+        )}
+      >
+        <Icon className="h-5 w-5" />
+        {badgeCount > 0 && (
+          <UnreadBadge count={badgeCount} className="-right-0.5 -top-0.5" />
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-semibold text-boss-dark">{item.label}</p>
+          {trailing}
+        </div>
+        {item.desc && <p className="mt-0.5 text-xs text-gray-500">{item.desc}</p>}
+      </div>
+      <ChevronRight className="h-5 w-5 shrink-0 text-gray-300" />
+    </Link>
+  );
+}
+
+export function ProfileHub() {
+  const { user, profile, authLoading, profileLoading, profileError, refreshProfile } =
+    useUser();
+  const { tutorProfile, reviewLabel } = useTutorResumeStatus();
+  const {
+    parentApplicationsUnread: parentApplicationsUnreadRaw,
+    refreshUnread,
+  } = useUnreadMessages();
+  const parentApplicationsUnread = normalizeUnreadCount(
+    parentApplicationsUnreadRaw
+  );
+
+  useEffect(() => {
+    void refreshUnread();
+  }, [refreshUnread]);
+
+  if (authLoading || profileLoading) {
+    return (
+      <div className="page-container">
+        <ProfileFormSkeleton />
+      </div>
+    );
+  }
+
+  if (user && profileError && !profile) {
+    return (
+      <div className="page-container py-8">
+        <NetworkFallback
+          description={profileError}
+          onRetry={() => void refreshProfile()}
+        />
+      </div>
+    );
+  }
+
+  if (!user || !profile) {
+    return (
+      <div className="page-container py-16 text-center text-gray-500">
+        <Link href="/auth/login" className="text-[#00BE6E] font-medium">
+          登录后查看个人中心
+        </Link>
+      </div>
+    );
+  }
+
+  const isVip = isVipParent(profile);
+  const displayName = profile.display_name || profile.email?.split("@")[0] || "用户";
+
+  const serviceItems: MenuItem[] = [
+    {
+      href: "/messages",
+      label: "我的消息",
+      desc: "平台客服 · 撮合沟通",
+      icon: MessageCircle,
+      highlight: true,
+    },
+  ];
+
+  if (profile.role === "parent") {
+    serviceItems.push(
+      {
+        href: "/requests/new",
+        label: "发布需求",
+        desc: "发布学习需求等待投递",
+        icon: FileText,
+      },
+      {
+        href: "/my-requests",
+        label: "我的需求",
+        desc: "查看已发布的需求与收到的简历",
+        icon: ClipboardList,
+        highlight: parentApplicationsUnread > 0,
+      },
+      {
+        href: "/membership",
+        label: isVip ? "VIP 会员" : "升级 VIP",
+        desc: getMembershipLabel(profile.parent_membership),
+        icon: Crown,
+        highlight: !isVip,
+      }
+    );
+    serviceItems.push({
+      href: "/tutors",
+      label: "辅导",
+      desc: "浏览大学生学习伙伴",
+      icon: Search,
+    });
+    if (!isVip) {
+      serviceItems.push({
+        href: "/my-interested-tutors",
+        label: "对我感兴趣",
+        desc: "查看互动过的大学生",
+        icon: Users,
+      });
+    }
+  }
+
+  if (profile.role === "tutor") {
+    serviceItems.push(
+      {
+        href: "/tutor/edit",
+        label: "我的简历",
+        desc: tutorProfile
+          ? `当前状态：${reviewLabel}`
+          : "查看审核状态并编辑资料",
+        icon: GraduationCap,
+        highlight: true,
+      },
+      {
+        href: "/tutor/verify",
+        label: "学生认证",
+        icon: Shield,
+      },
+      {
+        href: "/requests",
+        label: "找需求投递",
+        desc: "浏览家长发布的需求",
+        icon: Search,
+      }
+    );
+  }
+
+  if (profile.role === "admin") {
+    serviceItems.push({
+      href: "/admin",
+      label: "管理后台",
+      icon: Settings,
+      highlight: true,
+    });
+  }
+
+  const helpItems: MenuItem[] = [
+    {
+      href: "/policies/safety-notice",
+      label: "安全须知",
+      desc: "违规处理与举报",
+      icon: Shield,
+    },
+    {
+      href: "/profile/settings",
+      label: "账号设置",
+      desc: "昵称、联系方式",
+      icon: Settings,
+    },
+  ];
+
+  return (
+    <div className="page-container mx-auto max-w-lg pb-8 md:max-w-2xl">
+      <div className="mb-6 flex items-center gap-4 rounded-2xl border bg-gradient-to-br from-[#E8FFF3] to-white p-5 shadow-card">
+        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-white bg-[#E8FFF3] shadow-sm">
+          {profile.avatar_url ? (
+            <Image src={profile.avatar_url} alt="" fill className="object-cover" sizes="64px" />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center text-xl font-bold text-[#00A35C]">
+              {displayName.slice(0, 1)}
+            </span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-lg font-bold text-boss-dark">{displayName}</p>
+          <p className="text-sm text-gray-500">
+            {profile.role === "parent"
+              ? getMembershipLabel(profile.parent_membership)
+              : profile.role === "tutor"
+                ? "学习伙伴"
+                : "管理员"}
+          </p>
+          {profile.role === "parent" && isVip && (
+            <span className="mt-1 inline-block rounded-full bg-[#00BE6E] px-2 py-0.5 text-[10px] font-medium text-white">
+              VIP
+            </span>
+          )}
+        </div>
+      </div>
+
+      <p className="mb-2 text-xs font-medium text-gray-400 px-1">常用服务</p>
+      <div className="space-y-2.5 mb-6">
+        {serviceItems.map((item) => (
+          <MenuCard
+            key={item.href + item.label}
+            item={item}
+            badge={
+              item.href === "/my-requests" ? parentApplicationsUnread : undefined
+            }
+            trailing={
+              item.href === "/tutor/edit" ? (
+                <TutorResumeReviewBadge profile={tutorProfile} />
+              ) : undefined
+            }
+          />
+        ))}
+      </div>
+
+      {profile.role === "tutor" && (
+        <>
+          <p className="mb-2 text-xs font-medium text-gray-400 px-1">安全</p>
+          <div className="mb-6 rounded-xl border border-red-100 bg-red-50/40 p-4">
+            <EmergencyCallButton />
+          </div>
+        </>
+      )}
+
+      <p className="mb-2 text-xs font-medium text-gray-400 px-1">更多</p>
+      <div className="space-y-2.5">
+        {helpItems.map((item) => (
+          <MenuCard key={item.href} item={item} />
+        ))}
+      </div>
+    </div>
+  );
+}

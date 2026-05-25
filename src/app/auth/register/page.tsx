@@ -20,6 +20,7 @@ import {
   normalizeEmail,
 } from "@/lib/auth/messages";
 import { Box } from "@/components/ui/box";
+import { AuthLegalConsent } from "@/components/auth/auth-legal-consent";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -29,10 +30,15 @@ export default function RegisterPage() {
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
   const supabase = createClient();
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!agreedToTerms) {
+      setError("请先阅读并勾选同意《用户协议》和《用户隐私协议》");
+      return;
+    }
     setLoading(true);
     setError("");
 
@@ -54,7 +60,7 @@ export default function RegisterPage() {
         const msg = authError.message;
         if (msg.toLowerCase().includes("database error")) {
           setError(
-            "注册时数据库写入失败。请在 Supabase SQL Editor 执行项目中的 supabase/fix-signup.sql 后重试。"
+            "注册时数据库写入失败。请在 Supabase SQL Editor 执行 supabase/schema.sql 中的注册触发器与 profiles 策略后重试。"
           );
         } else {
           setError(getAuthErrorMessage(authError));
@@ -161,7 +167,20 @@ export default function RegisterPage() {
               />
             </Box>
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" variant="boss" className="w-full" disabled={loading}>
+            <AuthLegalConsent
+              checked={agreedToTerms}
+              onCheckedChange={(v) => {
+                setAgreedToTerms(v);
+                if (v) setError("");
+              }}
+              className="pt-1"
+            />
+            <Button
+              type="submit"
+              variant="boss"
+              className="w-full"
+              disabled={loading || !agreedToTerms}
+            >
               {loading ? "注册中…" : "注册"}
             </Button>
           </form>

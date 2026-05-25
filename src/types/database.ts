@@ -18,6 +18,7 @@ export interface Profile {
   is_banned: boolean;
   contact_unlocked: boolean;
   parent_membership?: ParentMembership;
+  parent_contact_quota?: number;
   vip_expires_at?: string | null;
   trial_lesson_used?: boolean;
   replacement_count?: number;
@@ -51,6 +52,12 @@ export interface TutorProfile {
   order_count?: number;
   completion_rate?: number;
   no_show_count?: number;
+  current_status?: import("@/types/platform").TutorCurrentStatus;
+  active_order_count?: number;
+  completed_order_count?: number;
+  max_concurrent_orders?: number;
+  response_speed_label?: string | null;
+  avg_rating?: number | null;
   is_suspended?: boolean;
   suspended_until?: string | null;
   created_at: string;
@@ -67,9 +74,33 @@ export interface ParentRequest {
   teaching_mode: TeachingMode;
   budget_min: number | null;
   budget_max: number | null;
+  lesson_frequency?: number | null;
+  lesson_hours?: number | null;
+  lesson_frequency_text?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  expected_duration_text?: string | null;
+  detailed_address?: string | null;
+  expected_duration?: string | null;
+  duration_weeks?: number | null;
+  duration_type?: "short_term" | "long_term" | null;
+  hourly_rate?: number | null;
+  estimated_total_price?: number | null;
+  platform_service_fee?: number | null;
+  tutor_expected_income?: number | null;
   schedule: string | null;
   description: string;
   status: ContentStatus;
+  lifecycle_status?: import("@/types/platform").RequestLifecycleStatus;
+  assigned_tutor_user_id?: string | null;
+  assigned_application_id?: string | null;
+  assigned_at?: string | null;
+  matching_started_at?: string | null;
+  applicant_count?: number;
+  closed_at?: string | null;
+  admin_withdrawn_at?: string | null;
+  admin_withdrawn_by?: string | null;
+  admin_withdraw_note?: string | null;
   view_count: number;
   created_at: string;
   updated_at: string;
@@ -92,6 +123,13 @@ export interface Chat {
   tutor?: Profile;
 }
 
+export type MessageType =
+  | "text"
+  | "contact_intent"
+  | "system"
+  | "card_tutor"
+  | "card_request";
+
 export interface Message {
   id: string;
   chat_id: string;
@@ -99,6 +137,8 @@ export interface Message {
   content: string;
   content_masked: string;
   is_read: boolean;
+  message_type?: MessageType | string;
+  metadata?: Record<string, unknown> | null;
   created_at: string;
   sender?: Profile;
 }

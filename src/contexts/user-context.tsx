@@ -10,8 +10,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
+import { getUserSafe } from "@/lib/auth/safe-auth";
 import { fetchProfileOnce, invalidateProfileCache } from "@/lib/profile/fetch-profile";
+import { readProfileSessionCache } from "@/lib/profile/session-cache";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { useToast } from "@/contexts/toast-context";
 import type { Profile } from "@/types/database";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
@@ -31,7 +35,14 @@ interface UserContextValue {
 
 const UserContext = createContext<UserContextValue | null>(null);
 
+function isAuthRoute(pathname: string | null) {
+  return pathname?.startsWith("/auth/") ?? false;
+}
+
 export function UserProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const authRoute = isAuthRoute(pathname);
+  const { error: toastError } = useToast();
   const supabase = useMemo(() => getSupabaseBrowserClient(), []);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -74,7 +85,11 @@ export function UserProvider({ children }: { children: ReactNode }) {
         data: { user: authUser },
       } = await supabase.auth.getUser();
       userIdRef.current = authUser?.id ?? null;
-      setUser(authUser);
+      setUser((prev) => {
+        if (!authUser) return null;
+        if (prev?.id === authUser.id) return prev;
+        return authUser;
+      });
       if (authUser) {
         invalidateProfileCache(authUser.id);
         profileLoadedForRef.current = null;
@@ -119,15 +134,29 @@ export function UserProvider({ children }: { children: ReactNode }) {
     };
 
     const init = async () => {
+      if (authRoute) {
+        if (mounted) setAuthLoading(false);
+        return;
+      }
       try {
         const {
-          data: { session },
-        } = await supabase.auth.getSession();
+          data: { user: authUser },
+        } = await getUserSafe(supabase);
         if (!mounted) return;
-        syncUser(session?.user ?? null, true);
+        if (authUser) {
+          const cached = readProfileSessionCache(authUser.id);
+          if (cached) {
+            profileLoadedForRef.current = authUser.id;
+            setProfile(cached);
+          }
+        }
+        syncUser(authUser, true);
       } catch (err) {
-        console.warn("auth getSession:", err);
-        if (mounted) syncUser(null, false);
+        console.warn("auth getUser:", err);
+        if (mounted) {
+          toastError("网络异常，登录状态加载失败");
+          syncUser(null, false);
+        }
       } finally {
         if (mounted) setAuthLoading(false);
       }
@@ -138,6 +167,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
+      if (authRoute && event !== "SIGNED_IN" && event !== "SIGNED_OUT") return;
       if (event === "TOKEN_REFRESHED") return;
 
       const authUser = session?.user ?? null;
@@ -159,7 +189,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [supabase, loadProfile]);
+  }, [supabase, loadProfile, authRoute, toastError]);
 
   const value = useMemo(
     () => ({

@@ -1,0 +1,370 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useUser } from "@/hooks/use-user";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { GRADES, REGIONS } from "@/lib/constants";
+import { SubjectSelectOptions } from "@/components/search/subject-select-options";
+import type { TeachingMode } from "@/types/database";
+import { ProfileFormSkeleton } from "@/components/ui/skeleton";
+import { Box } from "@/components/ui/box";
+import { NumberStepper } from "@/components/ui/number-stepper";
+import { AddressInput } from "@/components/parent/address-input";
+import {
+  calcRequestPricingFromPeriod,
+  formatCurrency,
+  PLATFORM_FEE_RATE,
+} from "@/lib/platform/request-pricing";
+import { isVipParent } from "@/lib/platform/membership";
+import { safeFetchJson } from "@/lib/api/request";
+import {
+  isParentRequestFormComplete,
+  mapParentRequestSubmitError,
+  REQUIRED_FIELD_MESSAGE,
+  validateParentRequestDates,
+} from "@/lib/parent/validate-request-form";
+
+function todayIso() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export default function NewRequestPage() {
+  const router = useRouter();
+  const { user, profile, authLoading, profileLoading } = useUser();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const [form, setForm] = useState({
+    subject: "",
+    grade: "",
+    region: "",
+    teaching_mode: "both" as TeachingMode,
+    hourly_rate: "",
+    weekly_hours: 2,
+    start_date: todayIso(),
+    end_date: "",
+    detailed_address: "",
+    schedule: "",
+    description: "",
+  });
+
+  const dateError = useMemo(
+    () =>
+      form.start_date && form.end_date
+        ? validateParentRequestDates(form.start_date, form.end_date)
+        : null,
+    [form.start_date, form.end_date]
+  );
+
+  const feePreview = useMemo(() => {
+    const hourlyRate = parseInt(form.hourly_rate, 10);
+    if (!hourlyRate || hourlyRate <= 0 || form.weekly_hours < 1) return null;
+    if (dateError) return null;
+    return calcRequestPricingFromPeriod({
+      hourlyRate,
+      weeklyHours: form.weekly_hours,
+      startDate: form.start_date,
+      endDate: form.end_date,
+    });
+  }, [
+    form.hourly_rate,
+    form.weekly_hours,
+    form.start_date,
+    form.end_date,
+    dateError,
+  ]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setError("");
+
+    if (dateError) {
+      setError(dateError);
+      return;
+    }
+
+    if (!isParentRequestFormComplete(form)) {
+      setError(REQUIRED_FIELD_MESSAGE);
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const { error: submitError } = await safeFetchJson<{ success?: boolean }>(
+        "/api/parent/requests",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            subject: form.subject,
+            grade: form.grade,
+            region: form.region,
+            teaching_mode: form.teaching_mode,
+            hourly_rate: form.hourly_rate,
+            weekly_hours: form.weekly_hours,
+            start_date: form.start_date,
+            end_date: form.end_date,
+            detailed_address: form.detailed_address,
+            schedule: form.schedule,
+            description: form.description,
+          }),
+        },
+        { timeoutMs: 20000, label: "发布需求", retries: 1 }
+      );
+
+      if (submitError) {
+        setError(submitError.message || mapParentRequestSubmitError(submitError));
+        return;
+      }
+
+      router.push(isVipParent(profile ?? null) ? "/requests" : "/my-interested-tutors");
+      router.refresh();
+    } catch (err) {
+      setError(mapParentRequestSubmitError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (authLoading || profileLoading) {
+    return (
+      <Box className="mx-auto max-w-2xl px-4 py-8 lg:px-8">
+        <h1 className="text-2xl font-bold text-boss-dark mb-8">发布学习需求</h1>
+        <ProfileFormSkeleton />
+      </Box>
+    );
+  }
+  if (!user) return <Box className="p-8 text-center">请先登录</Box>;
+  if (profile?.role !== "parent") {
+    return <Box className="p-8 text-center">仅家长可发布需求</Box>;
+  }
+
+  return (
+    <Box className="mx-auto max-w-2xl px-4 py-6 pb-24 lg:px-8 lg:py-8">
+      <h1 className="text-2xl font-bold text-boss-dark mb-2">发布学习需求</h1>
+      <p className="text-sm text-gray-500 mb-6">
+        填写时薪与上课周期后，平台将自动计算总费用（含 5% 服务保障费）
+      </p>
+
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <Box className="rounded-2xl border bg-white p-4 shadow-card space-y-4">
+          <Box className="space-y-2">
+            <Label>科目 / 学习方向 *</Label>
+            <Select
+              value={form.subject}
+              onValueChange={(v) => setForm({ ...form, subject: v })}
+            >
+              <SelectTrigger className="min-h-[48px] rounded-xl">
+                <SelectValue placeholder="例如：数学、英语、考研、编程" />
+              </SelectTrigger>
+              <SelectContent className="max-h-72">
+                <SubjectSelectOptions />
+              </SelectContent>
+            </Select>
+          </Box>
+
+          <Box className="grid gap-4 sm:grid-cols-2">
+            <Box className="space-y-2">
+              <Label>年级 *</Label>
+              <Select
+                value={form.grade}
+                onValueChange={(v) => setForm({ ...form, grade: v })}
+              >
+                <SelectTrigger className="min-h-[48px] rounded-xl">
+                  <SelectValue placeholder="选择年级" />
+                </SelectTrigger>
+                <SelectContent>
+                  {GRADES.map((g) => (
+                    <SelectItem key={g} value={g}>
+                      {g}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Box>
+            <Box className="space-y-2">
+              <Label>所在区域 *</Label>
+              <Select
+                value={form.region}
+                onValueChange={(v) => setForm({ ...form, region: v })}
+              >
+                <SelectTrigger className="min-h-[48px] rounded-xl">
+                  <SelectValue placeholder="选择区域" />
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {REGIONS.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Box>
+          </Box>
+
+          <Box className="space-y-2">
+            <Label>授课方式</Label>
+            <Select
+              value={form.teaching_mode}
+              onValueChange={(v) =>
+                setForm({ ...form, teaching_mode: v as TeachingMode })
+              }
+            >
+              <SelectTrigger className="min-h-[48px] rounded-xl">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="online">线上</SelectItem>
+                <SelectItem value="offline">线下</SelectItem>
+                <SelectItem value="both">线上/线下</SelectItem>
+              </SelectContent>
+            </Select>
+          </Box>
+
+          <AddressInput
+            value={form.detailed_address}
+            onChange={(detailed_address) =>
+              setForm({ ...form, detailed_address })
+            }
+          />
+        </Box>
+
+        <Box className="rounded-2xl border bg-white p-4 shadow-card space-y-4">
+          <h2 className="text-sm font-semibold text-boss-dark">费用与周期</h2>
+
+          <Box className="space-y-2">
+            <Label>时薪（元/小时）*</Label>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              required
+              className="min-h-[48px] rounded-xl text-lg"
+              value={form.hourly_rate}
+              onChange={(e) => setForm({ ...form, hourly_rate: e.target.value })}
+              placeholder="例如：80"
+            />
+          </Box>
+
+          <Box className="space-y-2">
+            <Label>每周上课 *</Label>
+            <NumberStepper
+              value={form.weekly_hours}
+              onChange={(weekly_hours) => setForm({ ...form, weekly_hours })}
+              min={1}
+              max={40}
+              unit="小时 / 周"
+            />
+          </Box>
+
+          <Box className="grid gap-4 sm:grid-cols-2">
+            <Box className="space-y-2">
+              <Label htmlFor="start_date">开始日期 *</Label>
+              <Input
+                id="start_date"
+                type="date"
+                required
+                className="min-h-[48px] rounded-xl"
+                value={form.start_date}
+                onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+              />
+            </Box>
+            <Box className="space-y-2">
+              <Label htmlFor="end_date">结束日期 *</Label>
+              <Input
+                id="end_date"
+                type="date"
+                required
+                className="min-h-[48px] rounded-xl"
+                value={form.end_date}
+                min={form.start_date || undefined}
+                onChange={(e) => setForm({ ...form, end_date: e.target.value })}
+              />
+            </Box>
+          </Box>
+          {dateError && (
+            <p className="text-sm text-red-600">{dateError}</p>
+          )}
+
+          {feePreview && (
+            <Box className="rounded-2xl border border-[#00BE6E]/25 bg-[#F6FFFB] p-4 space-y-2">
+              <p className="text-xs text-gray-500">
+                共 {feePreview.totalDays} 天 · 约{" "}
+                {feePreview.totalWeeks.toFixed(2)} 周
+              </p>
+              <p className="text-base font-bold text-boss-dark">
+                预计总费用：
+                <span className="text-[#00BE6E]">
+                  {formatCurrency(feePreview.estimatedTotalPrice)}
+                </span>
+              </p>
+              <p className="text-sm text-gray-600">
+                平台服务保障费：
+                {formatCurrency(feePreview.platformServiceFee)}
+              </p>
+              <p className="text-sm font-medium text-boss-dark">
+                老师预计收入：
+                {formatCurrency(feePreview.tutorExpectedIncome)}
+              </p>
+              <p className="text-[11px] text-gray-400 leading-relaxed">
+                平台信息费为总费用的 {Math.round(PLATFORM_FEE_RATE * 100)}%
+                ，用于匹配、保障与客服撮合
+              </p>
+            </Box>
+          )}
+        </Box>
+
+        <Box className="rounded-2xl border bg-white p-4 shadow-card space-y-4">
+          <Box className="space-y-2">
+            <Label>具体上课时间（选填）</Label>
+            <Input
+              className="min-h-[44px] rounded-xl"
+              value={form.schedule}
+              onChange={(e) => setForm({ ...form, schedule: e.target.value })}
+              placeholder="例如：周六下午、工作日晚上"
+            />
+          </Box>
+          <Box className="space-y-2">
+            <Label>需求描述 *</Label>
+            <Textarea
+              required
+              rows={5}
+              className="rounded-xl text-base"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder="请描述学生情况、辅导目标、对老师的要求等…"
+            />
+          </Box>
+        </Box>
+
+        {error && <p className="text-sm text-destructive">{error}</p>}
+
+        <Button
+          type="submit"
+          variant="boss"
+          className="w-full min-h-[52px] rounded-2xl text-base font-semibold"
+          disabled={saving || Boolean(dateError)}
+        >
+          {saving ? "提交中…" : "发布需求"}
+        </Button>
+      </form>
+    </Box>
+  );
+}
