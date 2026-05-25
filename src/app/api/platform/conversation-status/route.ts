@@ -21,7 +21,7 @@ export async function GET(request: Request) {
     const { data, error } = await supabase
       .from("support_conversations")
       .select(
-        "id,payment_status,match_amount,match_schedule,match_teaching_mode,order_id"
+        "id,intent,summary,payment_status,match_amount,match_schedule,match_teaching_mode,order_id"
       )
       .eq("chat_id", chatId)
       .eq("user_id", user.id)

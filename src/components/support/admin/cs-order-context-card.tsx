@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { isMembershipUpgradeConversation } from "@/lib/platform/membership-upgrade";
 import {
   ORDER_STATUS_LABEL,
   PAYMENT_STATUS_LABEL,
@@ -106,6 +107,29 @@ export function CsOrderContextCard({ ctx, loading }: CsOrderContextCardProps) {
             ? `约 ¥${req.estimated_total_price}`
             : null;
   if (budget) rows.push({ label: "预算", value: budget });
+
+  if (isMembershipUpgradeConversation(conv)) {
+    return (
+      <div className="shrink-0 border-b bg-[#f5f6f8] px-3 py-2">
+        <div className="rounded-2xl border border-amber-200/80 bg-white p-3 shadow-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                "rounded-lg px-2 py-0.5 text-xs font-semibold",
+                paymentBadgeClass(payStatus)
+              )}
+            >
+              {payLabel}
+            </span>
+            <span className="text-sm font-semibold text-amber-900">VIP 会员开通</span>
+          </div>
+          <p className="mt-2 text-xs text-gray-700">
+            会员费 ¥{conv.match_amount ?? 99}/年 · {conv.summary ?? "待家长付款"}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (!req && rows.length === 0 && !orderLabel) return null;
 

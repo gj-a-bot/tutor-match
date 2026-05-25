@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Box } from "@/components/ui/box";
 import type { ManualPaymentStatus } from "@/types/platform";
+import { isMembershipUpgradeConversation } from "@/lib/platform/membership-upgrade";
 
 const STATUS_HINT: Partial<Record<ManualPaymentStatus, string>> = {
   match_confirmed: "客服已确认学习安排，请等待收款码。",
@@ -21,6 +22,7 @@ export function PaymentStatusBar({ chatId, isParent }: PaymentStatusBarProps) {
   const [status, setStatus] = useState<ManualPaymentStatus | null>(null);
   const [amount, setAmount] = useState<number | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [isMembership, setIsMembership] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -36,6 +38,7 @@ export function PaymentStatusBar({ chatId, isParent }: PaymentStatusBarProps) {
       setConversationId(data.conversation.id);
       setStatus(data.conversation.payment_status);
       setAmount(data.conversation.match_amount);
+      setIsMembership(isMembershipUpgradeConversation(data.conversation));
     } catch {
       // ignore
     }
@@ -73,11 +76,17 @@ export function PaymentStatusBar({ chatId, isParent }: PaymentStatusBarProps) {
     return null;
   }
 
-  const hint = STATUS_HINT[status];
+  const hint = isMembership
+    ? status === "payment_submitted"
+      ? "已提交付款，请等待客服核实到账后自动开通 VIP。"
+      : "请添加企业微信客服并完成 ¥99 会员费付款，付款后点击「我已付款」。"
+    : STATUS_HINT[status];
 
   return (
     <Box className="border-b bg-amber-50/80 px-4 py-3">
-      <p className="text-sm font-medium text-amber-900">人工收款流程</p>
+      <p className="text-sm font-medium text-amber-900">
+        {isMembership ? "VIP 会员开通" : "人工收款流程"}
+      </p>
       {amount != null && amount > 0 && (
         <p className="mt-1 text-xs text-amber-800">应付金额：¥{Number(amount).toFixed(2)}</p>
       )}

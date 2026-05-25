@@ -151,7 +151,11 @@ export async function getOrCreateSupportSession(
         });
       }
 
-      if (input.intent === "contact_tutor" || input.relatedTutorId) {
+      if (
+        input.intent === "contact_tutor" ||
+        input.intent === "membership_upgrade" ||
+        input.relatedTutorId
+      ) {
         const { count } = await supabase
           .from("admin_assignments")
           .select("id", { count: "exact", head: true })
@@ -164,7 +168,10 @@ export async function getOrCreateSupportSession(
             tutor_id: input.relatedTutorId ?? null,
             parent_id: input.userRole === "parent" ? input.userId : null,
             status: "pending",
-            notes: input.summary ?? "待客服撮合",
+            notes:
+              input.intent === "membership_upgrade"
+                ? (input.summary ?? "VIP会员开通")
+                : (input.summary ?? "待客服撮合"),
           });
         }
       }

@@ -1,0 +1,30 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
+import { startMembershipUpgradeFlow } from "@/lib/platform/membership-upgrade";
+
+/** 家长开通 VIP：跳转客服并自动发送企业微信名片与付款指引 */
+export async function POST() {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: "请先登录" }, { status: 401 });
+    }
+
+    const db = tryCreateAdminClient() ?? supabase;
+    const result = await startMembershipUpgradeFlow(db, user.id);
+
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: 400 });
+    }
+
+    return NextResponse.json({ ok: true, redirect: result.redirect });
+  } catch (err) {
+    console.error("POST /api/membership/start-upgrade:", err);
+    return NextResponse.json({ error: "服务器错误" }, { status: 500 });
+  }
+}

@@ -22,11 +22,15 @@ export default function MembershipPage() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/membership/upgrade", { method: "POST" });
+      const res = await fetch("/api/membership/start-upgrade", { method: "POST" });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "开通失败");
         setLoading(false);
+        return;
+      }
+      if (data.redirect) {
+        router.push(data.redirect);
         return;
       }
       await refreshProfile();
@@ -90,7 +94,7 @@ export default function MembershipPage() {
           </ul>
           {!vip ? (
             <Button className="mt-6 w-full" variant="boss" onClick={upgrade} disabled={loading}>
-              {loading ? "处理中…" : "立即开通（演示）"}
+              {loading ? "跳转客服中…" : "立即开通"}
             </Button>
           ) : (
             <p className="mt-6 text-center text-sm text-[#00A35C]">您已是 VIP 会员</p>

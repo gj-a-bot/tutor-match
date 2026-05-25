@@ -21,6 +21,8 @@ import {
   CsOrderContextCard,
   type CsContextPayload,
 } from "@/components/support/admin/cs-order-context-card";
+import { CsMembershipActions } from "@/components/support/admin/cs-membership-actions";
+import { isMembershipUpgradeConversation } from "@/lib/platform/membership-upgrade";
 import { MobileTopBar } from "@/components/layout/mobile-top-bar";
 import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 import { safeFetchJson } from "@/lib/api/request";
@@ -200,6 +202,16 @@ export function AdminSupportDesk() {
         <CsChatHeader {...headerProps} className="hidden md:block" />
         <CsUserContactCard contact={userContact} className="hidden md:block" />
         <CsOrderContextCard ctx={ctx} loading={ctxLoading} />
+        {ctx && isMembershipUpgradeConversation(ctx.conversation) && active && (
+          <CsMembershipActions
+            conversationId={active.id}
+            paymentStatus={ctx.conversation.payment_status}
+            onConfirmed={() => {
+              void load(true);
+              void loadContext(active.id);
+            }}
+          />
+        )}
         <Box className="flex min-h-0 flex-1 flex-col">{chatPanel}</Box>
       </Box>
     ) : (
@@ -260,6 +272,16 @@ export function AdminSupportDesk() {
             <CsChatHeader {...headerProps} className="md:hidden" />
             <CsUserContactCard contact={userContact} className="md:hidden" />
             <CsOrderContextCard ctx={ctx} loading={ctxLoading} />
+            {ctx && isMembershipUpgradeConversation(ctx.conversation) && (
+              <CsMembershipActions
+                conversationId={active.id}
+                paymentStatus={ctx.conversation.payment_status}
+                onConfirmed={() => {
+                  void load(true);
+                  void loadContext(active.id);
+                }}
+              />
+            )}
             <Box className="flex min-h-0 flex-1 flex-col">{chatPanel}</Box>
           </Box>
         )}

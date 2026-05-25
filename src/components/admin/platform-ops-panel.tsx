@@ -7,6 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Box } from "@/components/ui/box";
 import { KefuCardDialog } from "@/components/admin/kefu-card-dialog";
 import type { ManualPaymentStatus } from "@/types/platform";
+import {
+  isMembershipUpgradeConversation,
+  VIP_MEMBERSHIP_PRICE,
+} from "@/lib/platform/membership-upgrade";
 
 const PAYMENT_LABELS: Record<ManualPaymentStatus, string> = {
   none: "待确认",
@@ -221,6 +225,22 @@ export function PlatformOpsPanel() {
     load();
   };
 
+  const confirmMembership = async (convId: string) => {
+    const res = await fetch(`/api/admin/conversations/${convId}/confirm-membership`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (!res.ok) {
+      const d = await res.json();
+      alert(d.error || "确认失败");
+      return;
+    }
+    const d = await res.json();
+    alert(`已开通 VIP，有效期至 ${d.expiresAt ? new Date(d.expiresAt).toLocaleDateString("zh-CN") : "1 年后"}`);
+    load();
+  };
+
   const confirmPayment = async (convId: string) => {
     const res = await fetch(`/api/admin/conversations/${convId}/confirm-payment`, {
       method: "POST",
@@ -328,6 +348,43 @@ export function PlatformOpsPanel() {
               const isSelfMatch = Boolean(tutorUserId && tutorUserId === c.user_id);
               const hasTutor = Boolean(tutorUserId) && !isSelfMatch;
               const requestAlreadyAssigned = Boolean(req?.assigned_tutor_user_id);
+              const isMembership = isMembershipUpgradeConversation(c);
+
+              if (isMembership) {
+                return (
+                  <Box key={c.id} className="rounded-xl border-2 border-amber-200 bg-amber-50/30 p-4 shadow-card">
+                    <Box className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">
+                        {c.profiles?.display_name || c.profiles?.email || "家长"}
+                      </span>
+                      <Badge className="bg-amber-100 text-amber-800">VIP 会员开通</Badge>
+                      <Badge>{PAYMENT_LABELS[c.payment_status] ?? c.payment_status}</Badge>
+                      {c.chat_id && (
+                        <a href="/admin/support" className="text-xs text-[#00BE6E] hover:underline">
+                          打开客服会话
+                        </a>
+                      )}
+                    </Box>
+                    <p className="mt-2 text-sm text-gray-700">
+                      {c.summary ?? `会员费 ¥${VIP_MEMBERSHIP_PRICE}/年`}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-500">
+                      家长点击开通后已自动发送企业微信名片；核实到账后点击下方按钮开通 VIP。
+                    </p>
+                    {(c.payment_status === "payment_submitted" ||
+                      c.payment_status === "awaiting_payment") && (
+                      <Button
+                        size="sm"
+                        className="mt-3"
+                        variant="boss"
+                        onClick={() => confirmMembership(c.id)}
+                      >
+                        确认会员费到账并开通 VIP
+                      </Button>
+                    )}
+                  </Box>
+                );
+              }
 
               return (
                 <Box key={c.id} className="rounded-xl border bg-white p-4 shadow-card">
