@@ -99,8 +99,9 @@ export default function MembershipPage() {
         </Box>
       </Box>
 
-      <Box className="mt-8 rounded-lg bg-boss-light p-4 text-sm text-gray-600">
-        第一节课可免费试听；不满意可更换学习伙伴（更换后新课节正常计费）。所有联系与结算均通过平台客服与托管订单完成。
+      <Box className="mt-8 rounded-lg bg-boss-light p-4 text-sm text-gray-600 leading-relaxed">
+        第一节课可免费试听，不满意支持免费更换学生/教员；若试听后取消后续合作且不在平台继续匹配，该节试听课将按实际课时费的
+        5% 收取基础服务费。所有联系与结算均需通过平台客服与托管订单完成。
       </Box>
     </Box>
   );
