@@ -1,5 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isVipParent } from "@/lib/platform/membership";
+import {
+  ensureParentMonthlyContactQuota,
+  FREE_MONTHLY_CONTACT_QUOTA,
+} from "@/lib/platform/parent-limits";
 import type { Profile } from "@/types/database";
 
 export type ParentContactCheck =
@@ -7,7 +11,7 @@ export type ParentContactCheck =
   | { ok: false; code: "QUOTA_EXCEEDED"; message: string };
 
 const QUOTA_MESSAGE =
-  "普通家长仅可主动联系 1 位同学，升级会员后可无限撮合";
+  "本月主动联系额度已用完（普通家长每月 1 次），升级 VIP 可联系更多学生";
 
 /** 大学生是否已向该家长的需求投递（可免额度联系） */
 export async function tutorHasAppliedToParent(
@@ -38,12 +42,14 @@ export async function checkParentContactTutor(
     return { ok: true, deductQuota: false };
   }
 
+  profile = await ensureParentMonthlyContactQuota(supabase, profile);
+
   const hasApplication = await tutorHasAppliedToParent(supabase, profile.id, tutorUserId);
   if (hasApplication) {
     return { ok: true, deductQuota: false };
   }
 
-  const quota = profile.parent_contact_quota ?? 1;
+  const quota = profile.parent_contact_quota ?? FREE_MONTHLY_CONTACT_QUOTA;
   if (quota <= 0) {
     return { ok: false, code: "QUOTA_EXCEEDED", message: QUOTA_MESSAGE };
   }

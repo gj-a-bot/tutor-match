@@ -99,11 +99,11 @@ export function HomeRoleEntries({ role }: HomeRoleEntriesProps) {
           </div>
           {!isVip && (
             <p className="mt-2.5 text-center text-[11px] text-gray-500">
-              普通家长可浏览全部大学生；主动联系客服限 1 次，
+              普通家长每月可发布 3 次需求、主动联系 1 位学生（经客服审核），
               <Link href="/membership" className="mx-0.5 font-medium text-amber-800 underline">
                 升级 VIP
               </Link>
-              无限撮合
+              享无限发布与优先展示
             </p>
           )}
         </motion.section>

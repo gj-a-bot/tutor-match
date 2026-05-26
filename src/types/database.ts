@@ -19,6 +19,7 @@ export interface Profile {
   contact_unlocked: boolean;
   parent_membership?: ParentMembership;
   parent_contact_quota?: number;
+  parent_quota_period?: string | null;
   vip_expires_at?: string | null;
   trial_lesson_used?: boolean;
   replacement_count?: number;
@@ -102,6 +103,7 @@ export interface ParentRequest {
   admin_withdrawn_by?: string | null;
   admin_withdraw_note?: string | null;
   view_count: number;
+  featured_priority?: number;
   created_at: string;
   updated_at: string;
   profiles?: Profile;

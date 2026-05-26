@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { fetchProfileOnce } from "@/lib/profile/fetch-profile";
+import { isVipParent } from "@/lib/platform/membership";
+import {
+  checkParentCanPublishRequest,
+  VIP_REQUEST_FEATURED_PRIORITY,
+} from "@/lib/platform/parent-limits";
 import { calcRequestPricingFromPeriod } from "@/lib/platform/request-pricing";
 import {
   isParentRequestFormComplete,
@@ -20,15 +26,29 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "请先登录" }, { status: 401 });
     }
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle();
+    const profile = await fetchProfileOnce(supabase, user.id);
 
     if (profile?.role !== "parent" && profile?.role !== "admin") {
       return NextResponse.json({ error: "仅家长可发布需求" }, { status: 403 });
     }
+
+    if (profile?.role === "parent") {
+      const publishCheck = await checkParentCanPublishRequest(supabase, profile);
+      if (!publishCheck.ok) {
+        return NextResponse.json(
+          {
+            error: publishCheck.message,
+            code: publishCheck.code,
+            used: publishCheck.used,
+            limit: publishCheck.limit,
+          },
+          { status: 403 }
+        );
+      }
+    }
+
+    const featuredPriority =
+      profile && isVipParent(profile) ? VIP_REQUEST_FEATURED_PRIORITY : 0;
 
     const body = (await request.json()) as ParentRequestFormValues & {
       teaching_mode?: TeachingMode;
@@ -98,6 +118,7 @@ export async function POST(request: Request) {
         schedule: body.schedule?.trim() || null,
         description: form.description.trim(),
         status: "pending",
+        featured_priority: featuredPriority,
       })
       .select("id")
       .single();

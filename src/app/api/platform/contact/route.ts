@@ -8,6 +8,7 @@ import {
 import { openSupportSession } from "@/lib/platform/support-flow";
 import { getSupportMessagesPath } from "@/lib/chat/support-hub";
 import { buildContactTutorSystemMessage } from "@/lib/chat/contact-intent";
+import { ensureParentMonthlyContactQuota } from "@/lib/platform/parent-limits";
 import { assertRequestAllowsContact } from "@/lib/platform/dispatch";
 import { isContactDisabledForTutor } from "@/lib/platform/tutor-status";
 import type { SupportIntent } from "@/types/platform";
@@ -23,9 +24,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "请先登录" }, { status: 401 });
     }
 
-    const profile = await fetchProfileOnce(supabase, user.id);
+    let profile = await fetchProfileOnce(supabase, user.id);
     if (!profile) {
       return NextResponse.json({ error: "无法加载账号信息" }, { status: 400 });
+    }
+
+    if (profile.role === "parent") {
+      profile = await ensureParentMonthlyContactQuota(supabase, profile);
     }
 
     const body = await request.json();

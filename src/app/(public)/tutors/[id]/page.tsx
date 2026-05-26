@@ -10,6 +10,7 @@ import { TutorDetailActions } from "@/components/tutor/tutor-detail-actions";
 import { TutorReputationPanel } from "@/components/tutor/tutor-reputation-panel";
 import { MobileBackLink } from "@/components/layout/mobile-top-bar";
 import { isVipParent } from "@/lib/platform/membership";
+import { ensureParentMonthlyContactQuota } from "@/lib/platform/parent-limits";
 import { isContactDisabledForTutor } from "@/lib/platform/tutor-status";
 import type { Profile, TutorProfile } from "@/types/database";
 
@@ -41,10 +42,14 @@ export default async function TutorDetailPage({ params }: PageProps) {
   if (user) {
     const { data } = await supabase
       .from("profiles")
-      .select("id,role,parent_membership,parent_contact_quota,vip_expires_at,is_banned,ban_until")
+      .select(
+        "id,role,parent_membership,parent_contact_quota,parent_quota_period,vip_expires_at,is_banned,ban_until"
+      )
       .eq("id", user.id)
       .maybeSingle();
-    viewerProfile = data as Profile | null;
+    viewerProfile = data
+      ? await ensureParentMonthlyContactQuota(supabase, data as Profile)
+      : null;
   }
 
   const isParent = viewerProfile?.role === "parent";
@@ -130,7 +135,11 @@ export default async function TutorDetailPage({ params }: PageProps) {
           </Box>
         )}
 
-        <TutorReputationPanel tutor={tutor as TutorProfile} viewerProfile={viewerProfile} />
+        <TutorReputationPanel
+          tutor={tutor as TutorProfile}
+          viewerProfile={viewerProfile}
+          viewerUserId={user?.id ?? null}
+        />
 
         <Box className="mt-6 flex flex-col gap-3 border-t pt-6 sm:mt-8 sm:pt-8">
           <TutorDetailActions

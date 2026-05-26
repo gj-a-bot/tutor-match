@@ -16,7 +16,7 @@ export function VipTutorsBlocked({
     return (
       <Box className="mx-auto max-w-lg px-4 py-16 text-center">
         <h1 className="text-2xl font-bold text-boss-dark">找学长学姐</h1>
-        <p className="mt-3 text-gray-600">登录并开通 VIP 会员后，可主动搜索学习伙伴。</p>
+        <p className="mt-3 text-gray-600">登录后可浏览大学生家教简历，并发布学习需求。</p>
         <Link href={`/auth/login?redirect=${encodeURIComponent(tutorsRedirect)}`} className="mt-6 inline-block">
           <Button variant="boss">登录</Button>
         </Link>

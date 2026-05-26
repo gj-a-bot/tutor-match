@@ -9,15 +9,13 @@ import { Pagination } from "@/components/ui/pagination";
 import { BROWSE_PAGE_SIZE } from "@/lib/constants/pagination";
 import { SearchBarSkeleton } from "@/components/ui/skeleton";
 import { checkTutorsBrowseAccess } from "@/lib/platform/tutors-access";
-import { isVipParent } from "@/lib/platform/membership";
+import { getParentBrowseContext } from "@/lib/platform/parent-browse-context";
 import { fetchTutorsBrowsePage } from "@/lib/browse/fetch-tutors-browse";
 import {
   tutorFiltersFromSearchParams,
   tutorFiltersToSearchParams,
 } from "@/lib/browse/tutor-browse-filters";
 import { VipTutorsBlocked } from "@/components/platform/vip-tutors-blocked";
-import type { Profile } from "@/types/database";
-
 export const revalidate = 30;
 
 interface PageProps {
@@ -37,17 +35,12 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
     return <VipTutorsBlocked reason={access.reason} />;
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
   let isVip = false;
-  if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role,parent_membership,vip_expires_at,is_banned,ban_until")
-      .eq("id", user.id)
-      .maybeSingle();
-    isVip = isVipParent(profile as Profile | null);
+  let contactQuota = 1;
+  if (access.allowed && access.profile.role === "parent") {
+    const ctx = await getParentBrowseContext(supabase, access.profile);
+    isVip = ctx.isVip;
+    contactQuota = ctx.contactQuota;
   }
 
   const browseResult = await fetchTutorsBrowsePage(supabase, filters, page);
@@ -62,7 +55,9 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
     <div className="page-container">
       <div className="mb-4">
         <h1 className="text-xl font-bold text-boss-dark sm:text-2xl">辅导</h1>
-        <p className="mt-1 text-sm text-gray-500">学长学姐 · VIP 可浏览全平台大学生</p>
+        <p className="mt-1 text-sm text-gray-500">
+          学长学姐 · 所有家长可免费浏览；普通家长每月可主动联系 1 位（经客服审核）
+        </p>
       </div>
 
       <div className="lg:grid lg:grid-cols-[240px_1fr] lg:gap-8">
@@ -85,6 +80,7 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
             initialPage={page}
             hasMore={browseResult.hasMore}
             isVip={isVip}
+            contactQuota={contactQuota}
           />
 
           <div className="mt-6 hidden md:block">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -14,6 +14,7 @@ import {
   Settings,
   Search,
   Users,
+  Package,
 } from "lucide-react";
 import { useUser } from "@/hooks/use-user";
 import { useTutorResumeStatus } from "@/hooks/use-tutor-resume-status";
@@ -90,10 +91,22 @@ export function ProfileHub() {
   const parentApplicationsUnread = normalizeUnreadCount(
     parentApplicationsUnreadRaw
   );
+  const [pendingReviewCount, setPendingReviewCount] = useState(0);
 
   useEffect(() => {
     void refreshUnread();
   }, [refreshUnread]);
+
+  useEffect(() => {
+    if (!user || profile?.role !== "parent" || !isVipParent(profile)) {
+      setPendingReviewCount(0);
+      return;
+    }
+    void fetch("/api/parent/orders", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setPendingReviewCount(d.pendingReviewCount ?? 0))
+      .catch(() => setPendingReviewCount(0));
+  }, [user, profile]);
 
   if (authLoading || profileLoading) {
     return (
@@ -158,7 +171,18 @@ export function ProfileHub() {
         desc: getMembershipLabel(profile.parent_membership),
         icon: Crown,
         highlight: !isVip,
-      }
+      },
+      ...(isVip
+        ? [
+            {
+              href: "/my-orders",
+              label: "我的订单",
+              desc: "结课后为学习伙伴评分",
+              icon: Package,
+              highlight: pendingReviewCount > 0,
+            },
+          ]
+        : [])
     );
     serviceItems.push({
       href: "/tutors",
@@ -261,7 +285,11 @@ export function ProfileHub() {
             key={item.href + item.label}
             item={item}
             badge={
-              item.href === "/my-requests" ? parentApplicationsUnread : undefined
+              item.href === "/my-requests"
+                ? parentApplicationsUnread
+                : item.href === "/my-orders"
+                  ? pendingReviewCount
+                  : undefined
             }
             trailing={
               item.href === "/tutor/edit" ? (

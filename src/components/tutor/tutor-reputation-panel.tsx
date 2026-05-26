@@ -1,17 +1,22 @@
 import { createClient } from "@/lib/supabase/server";
 import { isVipParent } from "@/lib/platform/membership";
+import { findReviewableOrderForTutor } from "@/lib/platform/tutor-reviews";
 import type { Profile, TutorProfile } from "@/types/database";
-import { TutorReviewForm } from "@/components/tutor/tutor-review-form";
+import { TutorReviewForm } from "@/components/reviews/tutor-review-form";
+import { StarRatingDisplay } from "@/components/reviews/star-rating-input";
 import { Star } from "lucide-react";
+import Link from "next/link";
 
 interface TutorReputationPanelProps {
   tutor: TutorProfile;
   viewerProfile: Profile | null;
+  viewerUserId: string | null;
 }
 
 export async function TutorReputationPanel({
   tutor,
   viewerProfile,
+  viewerUserId,
 }: TutorReputationPanelProps) {
   const supabase = await createClient();
 
@@ -27,10 +32,19 @@ export async function TutorReputationPanel({
   const noShow = tutor.no_show_count ?? 0;
   const avgRating = tutor.avg_rating;
 
+  let reviewableOrder: Awaited<ReturnType<typeof findReviewableOrderForTutor>> = null;
+  if (viewerProfile && viewerUserId && isVipParent(viewerProfile)) {
+    reviewableOrder = await findReviewableOrderForTutor(
+      supabase,
+      viewerUserId,
+      tutor.user_id
+    );
+  }
+
   return (
     <div className="mt-8 rounded-xl border bg-white p-5 shadow-card">
-      <h2 className="font-semibold text-boss-dark mb-4">信誉与服务数据</h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-center">
+      <h2 className="mb-4 font-semibold text-boss-dark">信誉与家长评价</h2>
+      <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
         <div className="rounded-lg bg-boss-light p-3">
           <p className="text-lg font-bold text-[#00BE6E]">{completed}</p>
           <p className="text-xs text-gray-500">已完成订单</p>
@@ -44,7 +58,7 @@ export async function TutorReputationPanel({
           <p className="text-xs text-gray-500">爽约次数</p>
         </div>
         <div className="rounded-lg bg-boss-light p-3">
-          <p className="text-lg font-bold text-boss-dark flex items-center justify-center gap-1">
+          <p className="flex items-center justify-center gap-1 text-lg font-bold text-boss-dark">
             {avgRating != null ? (
               <>
                 <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
@@ -54,7 +68,7 @@ export async function TutorReputationPanel({
               "—"
             )}
           </p>
-          <p className="text-xs text-gray-500">家长评分</p>
+          <p className="text-xs text-gray-500">综合评分</p>
         </div>
       </div>
       <p className="mt-3 text-xs text-gray-500">
@@ -70,26 +84,50 @@ export async function TutorReputationPanel({
               id: string;
               rating: number;
               comment: string | null;
+              created_at: string;
             };
             return (
-              <div key={row.id} className="rounded-lg bg-gray-50 p-3 text-sm">
-                <p className="font-medium text-amber-600">
-                  {"★".repeat(row.rating)}
-                  <span className="text-gray-300">{"★".repeat(5 - row.rating)}</span>
-                  <span className="ml-2 text-xs text-gray-400">VIP 家长</span>
+              <div key={row.id} className="rounded-xl bg-gray-50 p-3 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <StarRatingDisplay rating={row.rating} />
+                  <span className="text-[10px] text-gray-400">VIP 家长</span>
+                </div>
+                {row.comment && (
+                  <p className="mt-2 whitespace-pre-wrap leading-relaxed text-gray-600">
+                    {row.comment}
+                  </p>
+                )}
+                <p className="mt-1 text-[10px] text-gray-400">
+                  {new Date(row.created_at).toLocaleDateString("zh-CN")}
                 </p>
-                {row.comment && <p className="mt-1 text-gray-600">{row.comment}</p>}
               </div>
             );
           })}
         </div>
       )}
 
-      {viewerProfile && isVipParent(viewerProfile) && (
-        <div className="mt-4 border-t pt-4">
-          <p className="text-xs text-gray-500 mb-2">VIP 家长可在订单完成后点评</p>
-          <TutorReviewForm tutorUserId={tutor.user_id} tutorProfileId={tutor.id} />
+      {viewerProfile && isVipParent(viewerProfile) && reviewableOrder && (
+        <div className="mt-6 border-t pt-4">
+          <TutorReviewForm
+            orderId={reviewableOrder.orderId}
+            tutorUserId={tutor.user_id}
+            tutorProfileId={tutor.id}
+            tutorName={tutor.name}
+            tutorSchool={tutor.school}
+            tutorAvatarUrl={tutor.avatar_url}
+            orderAmount={reviewableOrder.amount}
+            completedAt={reviewableOrder.completedAt}
+          />
         </div>
+      )}
+
+      {viewerProfile && isVipParent(viewerProfile) && !reviewableOrder && (
+        <p className="mt-4 border-t pt-4 text-center text-xs text-gray-500">
+          <Link href="/my-orders" className="text-[#00BE6E] hover:underline">
+            前往「我的订单」
+          </Link>
+          查看可评价的已完成订单
+        </p>
       )}
     </div>
   );

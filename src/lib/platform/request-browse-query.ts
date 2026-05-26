@@ -51,7 +51,9 @@ export function applyRequestBrowseFilters(
     q = q.eq("teaching_mode", filters.mode);
   }
 
-  return q.order("created_at", { ascending: false });
+  return q
+    .order("featured_priority", { ascending: false })
+    .order("created_at", { ascending: false });
 }
 
 export async function fetchBrowseRequests(

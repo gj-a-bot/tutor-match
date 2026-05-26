@@ -65,7 +65,7 @@ export function TutorDetailActions({
             href="/membership"
             className="mt-2 inline-block text-xs font-semibold underline"
           >
-            升级 VIP 无限撮合 →
+            升级 VIP 可联系更多学生 →
           </Link>
         </div>
       )}

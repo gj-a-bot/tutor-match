@@ -27,6 +27,7 @@ import {
   PLATFORM_FEE_RATE,
 } from "@/lib/platform/request-pricing";
 import { isVipParent } from "@/lib/platform/membership";
+import { ParentPublishLimitsHint } from "@/components/parent/parent-publish-limits";
 import { safeFetchJson } from "@/lib/api/request";
 import {
   isParentRequestFormComplete,
@@ -159,9 +160,11 @@ export default function NewRequestPage() {
   return (
     <Box className="mx-auto max-w-2xl px-4 py-6 pb-24 lg:px-8 lg:py-8">
       <h1 className="text-2xl font-bold text-boss-dark mb-2">发布学习需求</h1>
-      <p className="text-sm text-gray-500 mb-6">
+      <p className="text-sm text-gray-500 mb-4">
         填写时薪与上课周期后，平台将自动计算总费用（含 5% 服务保障费）
       </p>
+
+      <ParentPublishLimitsHint />
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <Box className="rounded-2xl border bg-white p-4 shadow-card space-y-4">

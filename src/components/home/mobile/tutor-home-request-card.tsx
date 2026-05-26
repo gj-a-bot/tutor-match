@@ -36,6 +36,11 @@ export function TutorHomeRequestCard({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <RequestLifecycleBadge lifecycle={lifecycle} compact />
+              {(request.featured_priority ?? 0) > 0 && (
+                <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                  VIP 优先
+                </span>
+              )}
               {application && (
                 <ApplicationStatusBadge
                   label={application.label}

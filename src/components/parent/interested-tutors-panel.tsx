@@ -15,9 +15,15 @@ interface InterestedTutorsPanelProps {
   tutors: InterestedTutorRow[];
   stats: ParentExposureStats;
   isVip: boolean;
+  contactQuota?: number;
 }
 
-export function InterestedTutorsPanel({ tutors, stats, isVip }: InterestedTutorsPanelProps) {
+export function InterestedTutorsPanel({
+  tutors,
+  stats,
+  isVip,
+  contactQuota = 1,
+}: InterestedTutorsPanelProps) {
   const hasActiveRequest = stats.activeRequestCount > 0;
   const hasTutors = tutors.length > 0;
 
@@ -86,7 +92,12 @@ export function InterestedTutorsPanel({ tutors, stats, isVip }: InterestedTutors
                 </span>
               ))}
             </div>
-            <TutorCard tutor={row.tutorProfile} showContact={isVip} isVip={isVip} />
+            <TutorCard
+              tutor={row.tutorProfile}
+              showContact
+              isVip={isVip}
+              contactQuota={contactQuota}
+            />
           </div>
         ))}
       </div>

@@ -4,7 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Crown, Check } from "lucide-react";
 import { useUser } from "@/hooks/use-user";
-import { isVipParent, VIP_BENEFITS, FREE_PARENT_LIMITS } from "@/lib/platform/membership";
+import {
+  isVipParent,
+  VIP_BENEFITS,
+  FREE_PARENT_BENEFITS,
+} from "@/lib/platform/membership";
 import { VipBadge } from "@/components/platform/vip-badge";
 import { Button } from "@/components/ui/button";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
@@ -65,29 +69,36 @@ export default function MembershipPage() {
         <p className="mt-2 text-gray-600">
           平台担保 · 客服撮合 · 防私下交易 · 学习互助更安心
         </p>
-        {vip && <Box className="mt-3 flex justify-center"><VipBadge /></Box>}
+        {vip && (
+          <Box className="mt-3 flex justify-center">
+            <VipBadge />
+          </Box>
+        )}
       </Box>
 
       <Box className="grid gap-6 md:grid-cols-2">
         <Box className="rounded-xl border bg-white p-6 shadow-card">
-          <h2 className="font-semibold text-boss-dark">普通会员</h2>
+          <h2 className="font-semibold text-boss-dark">普通家长（免费）</h2>
           <p className="mt-2 text-3xl font-bold">免费</p>
-          <ul className="mt-4 space-y-2 text-sm text-gray-600">
-            {FREE_PARENT_LIMITS.map((item) => (
-              <li key={item}>· {item}</li>
+          <ul className="mt-4 space-y-2.5 text-sm text-gray-700">
+            {FREE_PARENT_BENEFITS.map((item) => (
+              <li key={item} className="flex gap-2 leading-relaxed">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
+                {item}
+              </li>
             ))}
           </ul>
         </Box>
 
         <Box className="rounded-xl border-2 border-[#00BE6E] bg-[#E8FFF3]/30 p-6 shadow-card">
-          <h2 className="font-semibold text-[#00A35C]">VIP 会员</h2>
+          <h2 className="font-semibold text-[#00A35C]">VIP 家长（会员）</h2>
           <p className="mt-2 text-3xl font-bold text-[#00BE6E]">
             ¥99<span className="text-base font-normal text-gray-500">/年</span>
           </p>
-          <ul className="mt-4 space-y-2 text-sm text-gray-700">
+          <ul className="mt-4 space-y-2.5 text-sm text-gray-700">
             {VIP_BENEFITS.map((item) => (
-              <li key={item} className="flex gap-2">
-                <Check className="h-4 w-4 shrink-0 text-[#00BE6E]" />
+              <li key={item} className="flex gap-2 leading-relaxed">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#00BE6E]" />
                 {item}
               </li>
             ))}
@@ -104,7 +115,7 @@ export default function MembershipPage() {
       </Box>
 
       <Box className="mt-8 rounded-lg bg-boss-light p-4 text-sm text-gray-600 leading-relaxed">
-        第一节课可免费试听，不满意支持免费更换学生/教员；若试听后取消后续合作且不在平台继续匹配，该节试听课将按实际课时费的
+        第一节课可免费试听，不满意支持通过客服更换老师；若试听后取消后续合作且不在平台继续匹配，该节试听课将按实际课时费的
         5% 收取基础服务费。所有联系与结算均需通过平台客服与托管订单完成。
       </Box>
     </Box>

@@ -99,6 +99,11 @@ function RequestCardBody({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <RequestLifecycleBadge lifecycle={lifecycle} compact />
+              {(request.featured_priority ?? 0) > 0 && (
+                <Badge variant="outline" className="border-amber-300 text-[10px] text-amber-800">
+                  VIP 优先
+                </Badge>
+              )}
               <Badge
                 variant="green"
                 className={`text-xs font-semibold ${grayed ? "opacity-60" : ""}`}
