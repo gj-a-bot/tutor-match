@@ -37,10 +37,12 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
 
   let isVip = false;
   let contactQuota = 1;
+  let lockedContactTutorId: string | null = null;
   if (access.allowed && access.profile.role === "parent") {
     const ctx = await getParentBrowseContext(supabase, access.profile);
     isVip = ctx.isVip;
     contactQuota = ctx.contactQuota;
+    lockedContactTutorId = ctx.lockedContactTutorId;
   }
 
   const browseResult = await fetchTutorsBrowsePage(supabase, filters, page);
@@ -56,7 +58,7 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
       <div className="mb-4">
         <h1 className="text-xl font-bold text-boss-dark sm:text-2xl">辅导</h1>
         <p className="mt-1 text-sm text-gray-500">
-          学长学姐 · 所有家长可免费浏览；普通家长每月可主动联系 1 位（经客服审核）
+          学长学姐 · 可免费浏览；学生可向您的需求投递简历，普通家长每月仅可主动联系 1 位
         </p>
       </div>
 
@@ -81,6 +83,7 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
             hasMore={browseResult.hasMore}
             isVip={isVip}
             contactQuota={contactQuota}
+            lockedContactTutorId={lockedContactTutorId}
           />
 
           <div className="mt-6 hidden md:block">

@@ -8,12 +8,23 @@ import { Button } from "@/components/ui/button";
 interface TutorCardContactProps {
   tutorUserId: string;
   tutorName: string;
-  /** 是否 VIP（影响提示，不阻止联系） */
   isVip?: boolean;
-  /** 本月剩余主动联系次数（普通家长） */
   contactQuota?: number;
+  /** 本月已联系的学生 ID（额度用完后仅可继续该会话） */
+  lockedContactTutorId?: string | null;
   disabled?: boolean;
   disabledReason?: string;
+}
+
+function canParentContactTutor(
+  isVip: boolean,
+  contactQuota: number,
+  lockedContactTutorId: string | null | undefined,
+  tutorUserId: string
+): boolean {
+  if (isVip) return true;
+  if (contactQuota > 0) return true;
+  return lockedContactTutorId === tutorUserId;
 }
 
 function TutorCardContactComponent({
@@ -21,19 +32,25 @@ function TutorCardContactComponent({
   tutorName,
   isVip = false,
   contactQuota = 1,
+  lockedContactTutorId = null,
   disabled = false,
   disabledReason,
 }: TutorCardContactProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
+  const canContact = canParentContactTutor(
+    isVip,
+    contactQuota,
+    lockedContactTutorId,
+    tutorUserId
+  );
+
   const handleContact = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (disabled || loading) return;
-
-    if (!isVip && contactQuota <= 0) {
-      router.push("/membership");
+    if (disabled || loading || !canContact) {
+      if (!isVip && !canContact) router.push("/membership");
       return;
     }
 
@@ -67,9 +84,11 @@ function TutorCardContactComponent({
 
   const label = loading
     ? "接入中…"
-    : !isVip && contactQuota <= 0
+    : !canContact
       ? "本月额度已用完"
-      : "联系 TA";
+      : !isVip && contactQuota <= 0
+        ? "继续联系"
+        : "联系 TA";
 
   return (
     <div className="mt-3 w-full sm:mt-0">
@@ -79,14 +98,18 @@ function TutorCardContactComponent({
         size="sm"
         className="h-10 w-full text-sm font-semibold sm:w-auto sm:min-w-[100px]"
         onClick={handleContact}
-        disabled={disabled || loading || (!isVip && contactQuota <= 0)}
+        disabled={disabled || loading || !canContact}
       >
         <Headphones className="mr-1.5 h-4 w-4" />
         {label}
       </Button>
       {!isVip && !disabled && (
         <p className="mt-1 text-[10px] text-gray-500">
-          本月还可主动联系 {Math.max(0, contactQuota)} 位 · 经客服审核
+          {contactQuota > 0
+            ? `本月还可主动联系 ${contactQuota} 位 · 经客服审核`
+            : canContact
+              ? "本月额度已用于该学生，可继续客服会话"
+              : "本月已联系过其他学生，升级 VIP 可联系更多"}
         </p>
       )}
     </div>

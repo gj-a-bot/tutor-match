@@ -18,6 +18,24 @@ export function monthStartIso(): string {
   return new Date(d.getFullYear(), d.getMonth(), 1).toISOString();
 }
 
+/** 本月已用于主动联系的学生（客服会话关联对象） */
+export async function getParentLockedContactTutorId(
+  supabase: SupabaseClient,
+  parentId: string
+): Promise<string | null> {
+  const { data } = await supabase
+    .from("support_conversations")
+    .select("related_tutor_id")
+    .eq("user_id", parentId)
+    .eq("intent", "contact_tutor")
+    .not("related_tutor_id", "is", null)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  return data?.related_tutor_id ?? null;
+}
+
 /** 自然月内已发布需求数（含待审核） */
 export async function countParentRequestsThisMonth(
   supabase: SupabaseClient,
@@ -96,7 +114,7 @@ export async function ensureParentMonthlyContactQuota(
     .single();
 
   if (error || !data) {
-    return { ...profile, parent_contact_quota: FREE_MONTHLY_CONTACT_QUOTA };
+    return profile;
   }
 
   return { ...profile, ...(data as Profile) };
@@ -109,6 +127,8 @@ export type ParentLimitsSummary = {
   requestsRemaining: number | null;
   contactQuota: number;
   contactQuotaPeriod: string;
+  /** 本月已联系的学生（额度用完后仅可继续该会话） */
+  lockedContactTutorId: string | null;
 };
 
 export async function getParentLimitsSummary(
@@ -119,12 +139,24 @@ export async function getParentLimitsSummary(
   const vip = isVipParent(refreshed);
   const used = await countParentRequestsThisMonth(supabase, refreshed.id);
 
+  const contactQuota = vip
+    ? 999
+    : refreshed.parent_contact_quota == null
+      ? FREE_MONTHLY_CONTACT_QUOTA
+      : Math.max(0, refreshed.parent_contact_quota);
+
+  const lockedContactTutorId =
+    !vip && contactQuota <= 0
+      ? await getParentLockedContactTutorId(supabase, refreshed.id)
+      : null;
+
   return {
     isVip: vip,
     requestsUsedThisMonth: used,
     requestsLimit: vip ? null : FREE_MONTHLY_REQUEST_LIMIT,
     requestsRemaining: vip ? null : Math.max(0, FREE_MONTHLY_REQUEST_LIMIT - used),
-    contactQuota: vip ? 999 : Math.max(0, refreshed.parent_contact_quota ?? 0),
+    contactQuota,
     contactQuotaPeriod: currentQuotaPeriod(),
+    lockedContactTutorId,
   };
 }

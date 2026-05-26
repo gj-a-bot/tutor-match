@@ -10,7 +10,7 @@ import { TutorDetailActions } from "@/components/tutor/tutor-detail-actions";
 import { TutorReputationPanel } from "@/components/tutor/tutor-reputation-panel";
 import { MobileBackLink } from "@/components/layout/mobile-top-bar";
 import { isVipParent } from "@/lib/platform/membership";
-import { ensureParentMonthlyContactQuota } from "@/lib/platform/parent-limits";
+import { getParentBrowseContext } from "@/lib/platform/parent-browse-context";
 import { isContactDisabledForTutor } from "@/lib/platform/tutor-status";
 import type { Profile, TutorProfile } from "@/types/database";
 
@@ -47,13 +47,19 @@ export default async function TutorDetailPage({ params }: PageProps) {
       )
       .eq("id", user.id)
       .maybeSingle();
-    viewerProfile = data
-      ? await ensureParentMonthlyContactQuota(supabase, data as Profile)
-      : null;
+    viewerProfile = (data as Profile) ?? null;
   }
 
   const isParent = viewerProfile?.role === "parent";
-  const isVip = isVipParent(viewerProfile);
+  let isVip = isVipParent(viewerProfile);
+  let contactQuota = 1;
+  let lockedContactTutorId: string | null = null;
+  if (viewerProfile && isParent) {
+    const ctx = await getParentBrowseContext(supabase, viewerProfile);
+    isVip = ctx.isVip;
+    contactQuota = ctx.contactQuota;
+    lockedContactTutorId = ctx.lockedContactTutorId;
+  }
   const showFullDetail = true;
   const contactDisabled = isContactDisabledForTutor(tutor as TutorProfile);
 
@@ -147,7 +153,8 @@ export default async function TutorDetailPage({ params }: PageProps) {
             tutorName={tutor.name}
             isParent={isParent}
             isVip={isVip}
-            contactQuota={viewerProfile?.parent_contact_quota ?? 1}
+            contactQuota={contactQuota}
+            lockedContactTutorId={lockedContactTutorId}
             contactDisabled={contactDisabled}
             tutorStatus={tutor.current_status}
           />

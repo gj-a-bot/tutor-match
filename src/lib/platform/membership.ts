@@ -18,9 +18,9 @@ export function getMembershipLabel(m: ParentMembership | null | undefined) {
 }
 
 export const FREE_PARENT_BENEFITS = [
-  "发布家教需求（每月最多 3 次），等待学生主动投递简历",
+  "发布家教需求（每月最多 3 次），学生可主动投递简历",
   "浏览所有大学生家教简历",
-  "每月可主动联系 1 位学生（须通过平台客服审核撮合）",
+  "每月可主动联系 1 位学生（用完后仅能处理投递，无法再联系其他学生）",
 ] as const;
 
 export const VIP_BENEFITS = [

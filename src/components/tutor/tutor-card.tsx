@@ -15,6 +15,7 @@ interface TutorCardProps {
   showContact?: boolean;
   isVip?: boolean;
   contactQuota?: number;
+  lockedContactTutorId?: string | null;
 }
 
 function TutorCardComponent({
@@ -22,6 +23,7 @@ function TutorCardComponent({
   showContact = false,
   isVip = false,
   contactQuota = 1,
+  lockedContactTutorId = null,
 }: TutorCardProps) {
   const region = tutor.regions?.[0] || "全省/线上";
   const completed = tutor.completed_order_count ?? tutor.order_count ?? 0;
@@ -96,6 +98,7 @@ function TutorCardComponent({
             tutorName={tutor.name}
             isVip={isVip}
             contactQuota={contactQuota}
+            lockedContactTutorId={lockedContactTutorId}
             disabled={contactDisabled}
             disabledReason={
               tutor.current_status === "busy"

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Crown, FilePlus, Sparkles, Users } from "lucide-react";
 import { TutorCard } from "@/components/tutor/tutor-card";
+import { InterestedTutorCardActions } from "@/components/parent/interested-tutor-card-actions";
 import { Button } from "@/components/ui/button";
 import type { InterestedTutorRow, ParentExposureStats } from "@/lib/platform/request-views";
 
@@ -16,6 +17,7 @@ interface InterestedTutorsPanelProps {
   stats: ParentExposureStats;
   isVip: boolean;
   contactQuota?: number;
+  lockedContactTutorId?: string | null;
 }
 
 export function InterestedTutorsPanel({
@@ -23,6 +25,7 @@ export function InterestedTutorsPanel({
   stats,
   isVip,
   contactQuota = 1,
+  lockedContactTutorId = null,
 }: InterestedTutorsPanelProps) {
   const hasActiveRequest = stats.activeRequestCount > 0;
   const hasTutors = tutors.length > 0;
@@ -76,7 +79,7 @@ export function InterestedTutorsPanel({
       <div>
         <h2 className="text-base font-semibold text-boss-dark">对你感兴趣的人</h2>
         <p className="mt-1 text-xs text-gray-500">
-          仅展示浏览过、标记感兴趣或已投递您当前有效需求的大学生
+          学生可继续向您投递简历；普通家长额度用完后请在此处理投递，无法再主动联系其他学生
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -92,11 +95,12 @@ export function InterestedTutorsPanel({
                 </span>
               ))}
             </div>
-            <TutorCard
-              tutor={row.tutorProfile}
-              showContact
+            <TutorCard tutor={row.tutorProfile} showContact={false} isVip={isVip} />
+            <InterestedTutorCardActions
+              row={row}
               isVip={isVip}
               contactQuota={contactQuota}
+              lockedContactTutorId={lockedContactTutorId}
             />
           </div>
         ))}

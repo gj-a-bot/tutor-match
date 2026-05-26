@@ -1,8 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isVipParent } from "@/lib/platform/membership";
 import {
+  currentQuotaPeriod,
   ensureParentMonthlyContactQuota,
   FREE_MONTHLY_CONTACT_QUOTA,
+  getParentLockedContactTutorId,
 } from "@/lib/platform/parent-limits";
 import type { Profile } from "@/types/database";
 
@@ -11,22 +13,13 @@ export type ParentContactCheck =
   | { ok: false; code: "QUOTA_EXCEEDED"; message: string };
 
 const QUOTA_MESSAGE =
-  "本月主动联系额度已用完（普通家长每月 1 次），升级 VIP 可联系更多学生";
+  "本月主动联系额度已用完（普通家长每月仅可联系 1 位学生），升级 VIP 可联系更多";
 
-/** 大学生是否已向该家长的需求投递（可免额度联系） */
-export async function tutorHasAppliedToParent(
-  supabase: SupabaseClient,
-  parentId: string,
-  tutorUserId: string
-): Promise<boolean> {
-  const { data } = await supabase
-    .from("applications")
-    .select("id")
-    .eq("parent_id", parentId)
-    .eq("tutor_id", tutorUserId)
-    .in("status", ["pending", "reviewing", "accepted"])
-    .limit(1);
-  return (data?.length ?? 0) > 0;
+function readContactQuota(profile: Profile): number {
+  if (profile.parent_contact_quota == null) {
+    return FREE_MONTHLY_CONTACT_QUOTA;
+  }
+  return profile.parent_contact_quota;
 }
 
 export async function checkParentContactTutor(
@@ -43,14 +36,16 @@ export async function checkParentContactTutor(
   }
 
   profile = await ensureParentMonthlyContactQuota(supabase, profile);
+  const quota = readContactQuota(profile);
 
-  const hasApplication = await tutorHasAppliedToParent(supabase, profile.id, tutorUserId);
-  if (hasApplication) {
-    return { ok: true, deductQuota: false };
-  }
-
-  const quota = profile.parent_contact_quota ?? FREE_MONTHLY_CONTACT_QUOTA;
   if (quota <= 0) {
+    const lockedTutorId = await getParentLockedContactTutorId(
+      supabase,
+      profile.id
+    );
+    if (lockedTutorId && lockedTutorId === tutorUserId) {
+      return { ok: true, deductQuota: false };
+    }
     return { ok: false, code: "QUOTA_EXCEEDED", message: QUOTA_MESSAGE };
   }
 
@@ -63,17 +58,18 @@ export async function deductParentContactQuota(
 ): Promise<void> {
   const { data: row } = await supabase
     .from("profiles")
-    .select("parent_contact_quota")
+    .select("parent_contact_quota, parent_quota_period")
     .eq("id", parentId)
     .single();
 
-  const current = row?.parent_contact_quota ?? 1;
-  if (current <= 0) return;
+  const current = row?.parent_contact_quota;
+  if (current == null || current <= 0) return;
 
   await supabase
     .from("profiles")
     .update({
       parent_contact_quota: Math.max(0, current - 1),
+      parent_quota_period: row?.parent_quota_period ?? currentQuotaPeriod(),
       updated_at: new Date().toISOString(),
     })
     .eq("id", parentId);

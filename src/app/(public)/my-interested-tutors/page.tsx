@@ -71,6 +71,7 @@ export default async function MyInterestedTutorsPage() {
         stats={stats}
         isVip={isVip}
         contactQuota={browseCtx.contactQuota}
+        lockedContactTutorId={browseCtx.lockedContactTutorId}
       />
     </div>
   );

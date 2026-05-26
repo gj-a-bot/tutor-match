@@ -12,6 +12,7 @@ interface TutorDetailActionsProps {
   isParent: boolean;
   isVip: boolean;
   contactQuota?: number;
+  lockedContactTutorId?: string | null;
   contactDisabled?: boolean;
   tutorStatus?: TutorCurrentStatus | string | null;
 }
@@ -22,12 +23,20 @@ export function TutorDetailActions({
   isParent,
   isVip,
   contactQuota = 1,
+  lockedContactTutorId = null,
   contactDisabled = false,
   tutorStatus,
 }: TutorDetailActionsProps) {
   const statusUi =
     TUTOR_STATUS_UI[(tutorStatus ?? "available") as TutorCurrentStatus] ??
     TUTOR_STATUS_UI.available;
+
+  const canContact =
+    isVip ||
+    contactQuota > 0 ||
+    lockedContactTutorId === tutorUserId;
+
+  const quotaBlocked = isParent && !isVip && !canContact;
 
   if (!isParent) {
     return (
@@ -44,22 +53,32 @@ export function TutorDetailActions({
         intent="contact_tutor"
         relatedTutorId={tutorUserId}
         summary={`家长希望联系学习伙伴：${tutorName}`}
-        label="联系平台客服撮合"
+        label={
+          quotaBlocked
+            ? "本月额度已用完"
+            : !isVip && contactQuota <= 0
+              ? "继续联系客服"
+              : "联系平台客服撮合"
+        }
         className="w-full"
-        disabled={contactDisabled}
+        disabled={contactDisabled || quotaBlocked}
         disabledReason={
           contactDisabled
             ? `${statusUi.dot} ${statusUi.label}：当前无法联系，请选择其他伙伴`
-            : undefined
+            : quotaBlocked
+              ? "本月已联系过其他学生，升级 VIP 后可联系更多"
+              : undefined
         }
       />
       {!isVip && (
         <div className="rounded-2xl border border-[#FFE082] bg-[#FFF8E1] p-3.5 text-sm text-[#5c4d00]">
           <p className="font-semibold">普通家长说明</p>
           <p className="mt-1 text-xs leading-relaxed">
-            可浏览全部大学生资料。主动联系客服剩余{" "}
-            <span className="font-bold">{Math.max(0, contactQuota)}</span> 次；
-            若该同学已投递您的需求，联系不扣次数。
+            {contactQuota > 0
+              ? `每月可主动联系 1 位学生（剩余 ${contactQuota} 次），经平台客服审核撮合。`
+              : canContact
+                ? "本月额度已用于该学生，可继续通过客服沟通；无法再联系其他学生。"
+                : "本月已用完主动联系额度，无法再向其他学生发起联系。"}
           </p>
           <Link
             href="/membership"

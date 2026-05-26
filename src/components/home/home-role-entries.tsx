@@ -86,7 +86,7 @@ export function HomeRoleEntries({ role }: HomeRoleEntriesProps) {
             <HomeEntryCard
               icon={FilePlus}
               title="发布需求"
-              description="免费发布，等大学生投递"
+              description="发布需求，等学生投递"
               href={publishHref}
               highlight
             />
@@ -99,7 +99,7 @@ export function HomeRoleEntries({ role }: HomeRoleEntriesProps) {
           </div>
           {!isVip && (
             <p className="mt-2.5 text-center text-[11px] text-gray-500">
-              普通家长每月可发布 3 次需求、主动联系 1 位学生（经客服审核），
+              普通家长每月发布 3 次需求、主动联系 1 位；学生仍可投递，用完后仅能处理简历，
               <Link href="/membership" className="mx-0.5 font-medium text-amber-800 underline">
                 升级 VIP
               </Link>
