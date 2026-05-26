@@ -147,8 +147,12 @@ export default function ProfileSettingsPage() {
         </div>
 
         <div className="space-y-2">
-          <Label>邮箱</Label>
-          <Input value={profile.email} disabled className="bg-gray-50" />
+          <Label>手机号</Label>
+          <Input
+            value={profile.phone || "未填写"}
+            disabled
+            className="bg-gray-50"
+          />
         </div>
         <div className="space-y-2">
           <Label>昵称</Label>

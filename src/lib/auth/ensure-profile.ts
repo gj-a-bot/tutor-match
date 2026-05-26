@@ -7,6 +7,7 @@ export async function ensureProfile(
   userId: string,
   options: {
     email?: string | null;
+    phone?: string | null;
     role?: UserRole;
     displayName?: string;
   }
@@ -14,8 +15,10 @@ export async function ensureProfile(
   const email =
     options.email?.trim() ||
     `${userId.slice(0, 8)}@users.local`;
+  const phone = options.phone?.trim() || null;
   const displayName =
     options.displayName?.trim() ||
+    phone ||
     email.split("@")[0] ||
     "用户";
   const role = options.role ?? "parent";
@@ -24,6 +27,7 @@ export async function ensureProfile(
     {
       id: userId,
       email,
+      phone,
       role,
       display_name: displayName,
     },

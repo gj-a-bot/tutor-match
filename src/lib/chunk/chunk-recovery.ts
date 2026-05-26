@@ -1,45 +1,114 @@
-/** Chunk / 动态 import 失败检测与自动恢复（生产 + 微信 WebView） */
+/** Chunk / 动态 import 失败检测与自动恢复（生产 + 开发 + 微信 WebView） */
 
-export const CHUNK_RELOAD_STORAGE_KEY = "tutor-match-chunk-reload";
+export const CHUNK_RELOAD_STORAGE_KEY = "chunk_reload_count";
+/** @deprecated 旧版 key，读取后迁移 */
+const LEGACY_CHUNK_RELOAD_KEY = "tutor-match-chunk-reload";
+
 export const BUILD_ID_STORAGE_KEY = "tutor-match-app-build-id";
 export const BUILD_RELOAD_STORAGE_KEY = "tutor-match-build-reload";
 
-export const MAX_CHUNK_AUTO_RELOADS = 2;
+/** 单次会话最多自动刷新 1 次，防止无限循环 */
+export const MAX_CHUNK_AUTO_RELOADS = 1;
 export const MAX_BUILD_AUTO_RELOADS = 2;
+
+export const CHUNK_RELOAD_TOAST = "页面已更新，正在刷新…";
+
+const RELOAD_SCHEDULED_KEY = "chunk_reload_scheduled";
 
 export function isChunkLoadError(message: string): boolean {
   const m = message.toLowerCase();
   return (
     m.includes("chunkloaderror") ||
     m.includes("loading chunk") ||
+    m.includes("loading chunk failed") ||
     m.includes("failed to fetch dynamically imported module") ||
+    m.includes("dynamic import failed") ||
     m.includes("loading css chunk") ||
     m.includes("importing a module script failed") ||
     m.includes("error loading dynamically imported module")
   );
 }
 
+export function isChunkLoadErrorReason(reason: unknown): boolean {
+  if (reason instanceof Error) {
+    if (reason.name === "ChunkLoadError") return true;
+    return isChunkLoadError(reason.message);
+  }
+  return isChunkLoadError(typeof reason === "string" ? reason : String(reason ?? ""));
+}
+
 export function getChunkReloadCount(): number {
   if (typeof sessionStorage === "undefined") return 0;
-  return Number(sessionStorage.getItem(CHUNK_RELOAD_STORAGE_KEY) || "0");
+  const current = sessionStorage.getItem(CHUNK_RELOAD_STORAGE_KEY);
+  if (current != null) return Number(current) || 0;
+  const legacy = sessionStorage.getItem(LEGACY_CHUNK_RELOAD_KEY);
+  if (legacy != null) {
+    sessionStorage.setItem(CHUNK_RELOAD_STORAGE_KEY, legacy);
+    sessionStorage.removeItem(LEGACY_CHUNK_RELOAD_KEY);
+    return Number(legacy) || 0;
+  }
+  return 0;
 }
 
 export function clearChunkReloadCount(): void {
   if (typeof sessionStorage === "undefined") return;
   sessionStorage.removeItem(CHUNK_RELOAD_STORAGE_KEY);
+  sessionStorage.removeItem(LEGACY_CHUNK_RELOAD_KEY);
+  sessionStorage.removeItem(RELOAD_SCHEDULED_KEY);
 }
 
-/** 自动刷新页面恢复 chunk；返回是否已触发 reload */
-export function tryChunkAutoReload(message: string): boolean {
+function getReloadDelayMs(): number {
+  return process.env.NODE_ENV === "production" ? 900 : 400;
+}
+
+export type ChunkReloadOptions = {
+  /** 刷新前回调（toast 等） */
+  onBeforeReload?: () => void;
+};
+
+/**
+ * 自动刷新页面恢复 chunk；返回是否已安排 reload。
+ * 使用 sessionStorage chunk_reload_count 限制次数。
+ */
+export function tryChunkAutoReload(
+  message: string,
+  options?: ChunkReloadOptions
+): boolean {
   if (typeof window === "undefined") return false;
   if (!isChunkLoadError(message)) return false;
+
+  if (sessionStorage.getItem(RELOAD_SCHEDULED_KEY) === "1") {
+    return true;
+  }
 
   const count = getChunkReloadCount();
   if (count >= MAX_CHUNK_AUTO_RELOADS) return false;
 
+  sessionStorage.setItem(RELOAD_SCHEDULED_KEY, "1");
   sessionStorage.setItem(CHUNK_RELOAD_STORAGE_KEY, String(count + 1));
-  window.location.reload();
+
+  options?.onBeforeReload?.();
+
+  const delay = getReloadDelayMs();
+  window.setTimeout(() => {
+    window.location.reload();
+  }, delay);
+
   return true;
+}
+
+export function tryChunkAutoReloadFromReason(
+  reason: unknown,
+  options?: ChunkReloadOptions
+): boolean {
+  if (!isChunkLoadErrorReason(reason)) return false;
+  const message =
+    reason instanceof Error
+      ? reason.message
+      : typeof reason === "string"
+        ? reason
+        : String(reason ?? "");
+  return tryChunkAutoReload(message, options);
 }
 
 export function getAppBuildId(): string {

@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { DynamicLoadingFallback } from "@/components/system/dynamic-loading-fallback";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useUser } from "@/hooks/use-user";
@@ -21,7 +22,7 @@ const MobileHomePage = dynamic(
     })),
   {
     ssr: false,
-    loading: () => null,
+    loading: () => <DynamicLoadingFallback label="加载首页…" />,
   }
 );
 

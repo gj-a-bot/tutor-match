@@ -96,11 +96,20 @@ export function useToast() {
 
 /** 非 React 环境回调（request.ts onError） */
 let globalToastError: ((msg: string) => void) | null = null;
+let globalToastInfo: ((msg: string) => void) | null = null;
 
 export function bindGlobalToastError(fn: (msg: string) => void) {
   globalToastError = fn;
 }
 
+export function bindGlobalToastInfo(fn: (msg: string) => void) {
+  globalToastInfo = fn;
+}
+
 export function toastErrorGlobal(message: string) {
   globalToastError?.(message);
+}
+
+export function toastInfoGlobal(message: string) {
+  globalToastInfo?.(message);
 }

@@ -21,15 +21,19 @@ export function getAuthErrorMessage(error: AuthError): string {
     msg.includes("email not confirmed") ||
     msg.includes("email_not_confirmed")
   ) {
-    return "邮箱尚未验证，请先打开注册邮件中的确认链接，或点击下方「重新发送验证邮件」。";
+    return "账号尚未完成验证。手机号用户请重试登录，系统将自动激活；若仍失败请联系客服。";
   }
 
   if (msg.includes("invalid login credentials") || code === "invalid_credentials") {
-    return "无法登录：邮箱或密码不正确。若刚注册，请先查收邮件并点击确认链接；忘记密码可使用「重置密码」。";
+    return "账号不存在或密码错误";
+  }
+
+  if (msg.includes("user not found")) {
+    return "账号不存在";
   }
 
   if (msg.includes("user already registered") || msg.includes("already been registered")) {
-    return "该邮箱已注册，请直接登录或使用「重置密码」。";
+    return "该手机号或邮箱已注册，请直接登录";
   }
 
   if (msg.includes("email rate limit") || msg.includes("rate limit")) {

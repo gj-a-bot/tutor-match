@@ -17,21 +17,36 @@ import {
   getAuthExceptionMessage,
   normalizeEmail,
 } from "@/lib/auth/messages";
+import {
+  emailToPhone,
+  normalizePhone,
+  phoneToEmail,
+  validatePasswordForAuth,
+  validatePhoneForAuth,
+  validateEmailForAuth,
+} from "@/lib/auth/phone-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Box } from "@/components/ui/box";
 import { AuthLegalConsent } from "@/components/auth/auth-legal-consent";
+import { PhoneInput } from "@/components/auth/phone-input";
+import {
+  AuthMethodSwitch,
+  type AuthMethod,
+} from "@/components/auth/auth-method-switch";
 
 export default function LoginPage() {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
+  const [method, setMethod] = useState<AuthMethod>("phone");
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
   const [registered, setRegistered] = useState(false);
   const [needConfirm, setNeedConfirm] = useState(false);
   const [callbackError, setCallbackError] = useState(false);
   const [resetDone, setResetDone] = useState(false);
+  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -44,11 +59,13 @@ export default function LoginPage() {
     const params = new URLSearchParams(window.location.search);
     setRedirectTo(params.get("redirect"));
     setRegistered(params.get("registered") === "1");
-    setNeedConfirm(params.get("confirm") === "1");
-    setCallbackError(params.get("error") === "callback");
+    const confirm = params.get("confirm") === "1";
+    const cbErr = params.get("error") === "callback";
+    setNeedConfirm(confirm);
+    setCallbackError(cbErr);
     setResetDone(params.get("reset") === "1");
+    if (confirm || cbErr) setMethod("email");
 
-    // 切换账号：后台尝试退出，不阻塞页面展示
     if (params.get("force") === "1") {
       void supabase.auth.signOut().catch(() => {});
     }
@@ -56,8 +73,9 @@ export default function LoginPage() {
 
   const handleResendConfirmation = async () => {
     const normalized = normalizeEmail(email);
-    if (!normalized) {
-      setError("请先填写注册邮箱");
+    const emailError = validateEmailForAuth(normalized);
+    if (emailError) {
+      setError(emailError);
       return;
     }
     setResending(true);
@@ -85,19 +103,106 @@ export default function LoginPage() {
       setError("请先阅读并勾选同意《用户协议》和《用户隐私协议》");
       return;
     }
+
+    let authEmail: string;
+    let profilePhone: string | null = null;
+
+    if (method === "phone") {
+      const phoneError = validatePhoneForAuth(phone);
+      if (phoneError) {
+        setError(phoneError);
+        return;
+      }
+      profilePhone = normalizePhone(phone);
+      authEmail = phoneToEmail(profilePhone);
+    } else {
+      const normalized = normalizeEmail(email);
+      const emailError = validateEmailForAuth(normalized);
+      if (emailError) {
+        setError(emailError);
+        return;
+      }
+      authEmail = normalized;
+      profilePhone = emailToPhone(authEmail);
+    }
+
+    const passwordError = validatePasswordForAuth(password);
+    if (passwordError) {
+      setError(passwordError);
+      return;
+    }
+
     setLoading(true);
     setError("");
     setInfo("");
 
     try {
-      const normalizedEmail = normalizeEmail(email);
       const { data: signInData, error: authError } = await signInWithPasswordSafe(
         supabase,
-        normalizedEmail,
+        authEmail,
         password
       );
 
       if (authError) {
+        const code = (authError.code || "").toLowerCase();
+        const isUnconfirmed =
+          code === "email_not_confirmed" ||
+          authError.message.toLowerCase().includes("email not confirmed");
+
+        if (method === "phone" && isUnconfirmed && profilePhone) {
+          const activateRes = await fetch("/api/auth/activate-phone", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ phone: profilePhone }),
+          });
+          if (activateRes.ok) {
+            const retry = await signInWithPasswordSafe(supabase, authEmail, password);
+            if (!retry.error && retry.data.session && retry.data.user) {
+              const authUser = retry.data.user;
+              const meta = authUser.user_metadata as {
+                role?: string;
+                display_name?: string;
+              };
+              const { data: existing } = await supabase
+                .from("profiles")
+                .select("role")
+                .eq("id", authUser.id)
+                .maybeSingle();
+
+              let role: "parent" | "tutor" | "admin" = "parent";
+              if (existing?.role === "admin") role = "admin";
+              else if (existing?.role === "tutor" || meta.role === "tutor")
+                role = "tutor";
+
+              await syncSessionToServer(retry.data.session);
+              await ensureProfile(supabase, authUser.id, {
+                email: authUser.email ?? authEmail,
+                phone: profilePhone,
+                role,
+                displayName: meta.display_name,
+              });
+
+              let hasCompleteResume = true;
+              if (role === "tutor") {
+                const { data: tp } = await supabase
+                  .from("tutor_profiles")
+                  .select(
+                    "name,school,subjects,hourly_rate,bio,experience,available_times"
+                  )
+                  .eq("user_id", authUser.id)
+                  .maybeSingle();
+                hasCompleteResume = isTutorResumeComplete(tp);
+              }
+
+              router.refresh();
+              router.replace(
+                getRoleAwareLoginDestination(redirectTo, role, hasCompleteResume)
+              );
+              return;
+            }
+          }
+        }
+
         setError(getAuthErrorMessage(authError));
         setLoading(false);
         return;
@@ -105,7 +210,9 @@ export default function LoginPage() {
 
       if (!signInData.session || !signInData.user) {
         setError(
-          "登录未完成。若刚注册，请先查收邮件并点击确认链接；或检查邮箱与密码是否正确。"
+          method === "email"
+            ? "登录未完成。若刚注册，请先查收邮件并点击确认链接；或检查邮箱与密码。"
+            : "登录未完成，请检查手机号与密码"
         );
         setLoading(false);
         return;
@@ -136,7 +243,8 @@ export default function LoginPage() {
       }
 
       await ensureProfile(supabase, authUser.id, {
-        email: authUser.email ?? normalizedEmail,
+        email: authUser.email ?? authEmail,
+        phone: profilePhone,
         role,
         displayName: meta.display_name,
       });
@@ -169,24 +277,30 @@ export default function LoginPage() {
   return (
     <Box className="flex min-h-screen items-center justify-center bg-boss-light px-4 py-12">
       <Card className="w-full max-w-md shadow-card">
-        <CardHeader className="text-center">
+        <CardHeader className="text-center pb-2">
           <CardTitle className="text-2xl">
             登录<span className="text-[#00BE6E]">优学家教</span>
           </CardTitle>
-          <CardDescription>使用邮箱登录您的账号</CardDescription>
+          <CardDescription>
+            {method === "phone"
+              ? "使用手机号与密码登录"
+              : "使用注册邮箱与密码登录（旧账号）"}
+          </CardDescription>
         </CardHeader>
         <CardContent>
+          <AuthMethodSwitch method={method} onChange={setMethod} className="mb-5" />
+
           {registered && !needConfirm && (
             <Box className="mb-4 rounded-lg bg-[#E8FFF3] px-4 py-3 text-sm text-[#00A35C]">
-              注册成功，请登录后使用平台
+              注册成功，请使用手机号登录
             </Box>
           )}
-          {needConfirm && (
+          {method === "email" && needConfirm && (
             <Box className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              我们已向您的邮箱发送确认链接，请先点击邮件中的链接完成验证，再使用下方登录。
+              我们已向您的邮箱发送确认链接，请先点击邮件中的链接完成验证，再登录。
             </Box>
           )}
-          {callbackError && (
+          {method === "email" && callbackError && (
             <Box className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               邮箱验证链接无效或已过期，请重新发送验证邮件或重置密码。
             </Box>
@@ -201,19 +315,34 @@ export default function LoginPage() {
               {info}
             </Box>
           )}
+
           <form onSubmit={handleLogin} className="space-y-4">
-            <Box className="space-y-2">
-              <Label htmlFor="email">邮箱</Label>
-              <Input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                autoComplete="email"
-              />
-            </Box>
+            {method === "phone" ? (
+              <Box className="space-y-2">
+                <Label htmlFor="phone">手机号</Label>
+                <PhoneInput
+                  id="phone"
+                  value={phone}
+                  onChange={setPhone}
+                  autoComplete="tel-national"
+                />
+              </Box>
+            ) : (
+              <Box className="space-y-2">
+                <Label htmlFor="email">邮箱</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="h-12 rounded-xl border-gray-200/80 bg-[#f7f7f7] text-base focus-visible:ring-[#00BE6E]/20"
+                />
+              </Box>
+            )}
+
             <Box className="space-y-2">
               <Label htmlFor="password">密码</Label>
               <Input
@@ -222,11 +351,14 @@ export default function LoginPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="至少 6 位"
                 autoComplete="current-password"
+                className="h-12 rounded-xl border-gray-200/80 bg-[#f7f7f7] text-base focus-visible:ring-[#00BE6E]/20"
               />
             </Box>
+
             {error && <p className="text-sm text-destructive">{error}</p>}
+
             <AuthLegalConsent
               checked={agreedToTerms}
               onCheckedChange={(v) => {
@@ -235,32 +367,37 @@ export default function LoginPage() {
               }}
               className="pt-1"
             />
+
             <Button
               type="submit"
               variant="boss"
-              className="w-full"
+              className="h-12 w-full rounded-xl text-base"
               disabled={loading || !agreedToTerms}
             >
-              {loading ? "登录中…" : "登录"}
+              {loading ? "登录中…" : method === "phone" ? "手机号登录" : "邮箱登录"}
             </Button>
           </form>
+
           <Box className="mt-4 flex flex-col gap-2 text-center text-sm">
-            <button
-              type="button"
-              onClick={handleResendConfirmation}
-              disabled={resending}
-              className="text-[#00BE6E] hover:underline disabled:opacity-50"
-            >
-              {resending ? "发送中…" : "重新发送验证邮件"}
-            </button>
+            {method === "email" && (
+              <button
+                type="button"
+                onClick={handleResendConfirmation}
+                disabled={resending}
+                className="text-[#00BE6E] hover:underline disabled:opacity-50"
+              >
+                {resending ? "发送中…" : "重新发送验证邮件"}
+              </button>
+            )}
             <Link href="/auth/reset-password" className="text-gray-500 hover:text-[#00BE6E]">
-              忘记密码？重置密码
+              忘记密码？
             </Link>
           </Box>
+
           <p className="mt-6 text-center text-sm text-gray-500">
             还没有账号？{" "}
             <Link href="/auth/register" className="text-[#00BE6E] hover:underline">
-              立即注册
+              手机号注册
             </Link>
           </p>
         </CardContent>

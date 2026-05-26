@@ -5,16 +5,18 @@ import { UserProvider } from "@/contexts/user-context";
 import {
   ToastProvider,
   bindGlobalToastError,
+  bindGlobalToastInfo,
   useToast,
 } from "@/contexts/toast-context";
-import { GlobalChunkRecovery } from "@/components/common/global-chunk-recovery";
+import { GlobalChunkRecovery } from "@/components/system/global-chunk-recovery";
 import { BuildVersionGuard } from "@/components/common/build-version-guard";
 
 function ToastGlobalBinder() {
-  const { error } = useToast();
+  const { error, info } = useToast();
   useEffect(() => {
     bindGlobalToastError(error);
-  }, [error]);
+    bindGlobalToastInfo(info);
+  }, [error, info]);
   return null;
 }
 

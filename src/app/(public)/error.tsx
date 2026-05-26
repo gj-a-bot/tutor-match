@@ -7,8 +7,10 @@ import { NetworkFallback } from "@/components/common/network-fallback";
 import { ChunkRecoveryFallback } from "@/components/common/chunk-recovery-fallback";
 import {
   isChunkLoadError,
-  tryChunkAutoReload,
+  tryChunkAutoReloadFromReason,
+  CHUNK_RELOAD_TOAST,
 } from "@/lib/chunk/chunk-recovery";
+import { toastChunkRecoveryGlobal } from "@/lib/chunk/chunk-recovery-notify";
 
 export default function PublicError({
   error,
@@ -19,21 +21,24 @@ export default function PublicError({
 }) {
   const [recovering, setRecovering] = useState(false);
   const msg = error?.message ?? "";
-  const chunkError = isChunkLoadError(msg);
+  const chunkError = isChunkLoadError(msg) || error?.name === "ChunkLoadError";
 
   useEffect(() => {
-    console.error(error);
-    if (!chunkError) return;
+    if (!chunkError) {
+      console.error(error);
+      return;
+    }
 
     setRecovering(true);
-    const timer = window.setTimeout(() => {
-      if (!tryChunkAutoReload(msg)) {
-        setRecovering(false);
-      }
-    }, 400);
+    const scheduled = tryChunkAutoReloadFromReason(error, {
+      onBeforeReload: () => toastChunkRecoveryGlobal(CHUNK_RELOAD_TOAST),
+    });
 
-    return () => window.clearTimeout(timer);
-  }, [error, msg, chunkError]);
+    if (!scheduled) {
+      setRecovering(false);
+      console.error(error);
+    }
+  }, [error, chunkError]);
 
   if (chunkError && recovering) {
     return (

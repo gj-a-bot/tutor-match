@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ProviderShell } from "@/components/providers/provider-shell";
 
+/** GlobalChunkRecovery 在 ProviderShell 内挂载（监听 chunk 错误并自动恢复） */
+
 export const metadata: Metadata = {
   title: "优学家教 - 大学生学习陪伴平台",
   description: "功课答疑、技能分享、习惯陪伴，连接靠谱大学生与有学习需求的用户",
