@@ -6,11 +6,15 @@ import {
   checkParentCanPublishRequest,
   VIP_REQUEST_FEATURED_PRIORITY,
 } from "@/lib/platform/parent-limits";
-import { calcRequestPricingFromPeriod } from "@/lib/platform/request-pricing";
+import {
+  calcRequestPricingFromWeeks,
+  endDateFromStartAndWeeks,
+} from "@/lib/platform/request-pricing";
 import {
   isParentRequestFormComplete,
   REQUIRED_FIELD_MESSAGE,
-  validateParentRequestDates,
+  validateParentRequestDurationWeeks,
+  validateParentRequestStartDate,
   type ParentRequestFormValues,
 } from "@/lib/parent/validate-request-form";
 import type { TeachingMode } from "@/types/database";
@@ -62,39 +66,40 @@ export async function POST(request: Request) {
       hourly_rate: String(body.hourly_rate ?? ""),
       weekly_hours: Number(body.weekly_hours) || 0,
       start_date: body.start_date ?? "",
-      end_date: body.end_date ?? "",
+      duration_weeks: Math.floor(Number(body.duration_weeks) || 0),
       detailed_address: body.detailed_address ?? "",
       description: body.description ?? "",
     };
 
+    const startErr = validateParentRequestStartDate(form.start_date);
+    const weeksErr = validateParentRequestDurationWeeks(form.duration_weeks);
+    if (startErr || weeksErr) {
+      return NextResponse.json({ error: startErr ?? weeksErr }, { status: 400 });
+    }
+
     if (!isParentRequestFormComplete(form)) {
-      const dateErr = validateParentRequestDates(
-        form.start_date,
-        form.end_date
-      );
-      return NextResponse.json(
-        { error: dateErr ?? REQUIRED_FIELD_MESSAGE },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: REQUIRED_FIELD_MESSAGE }, { status: 400 });
     }
 
     const hourlyRate = parseInt(form.hourly_rate, 10);
-    const pricing = calcRequestPricingFromPeriod({
+    const durationWeeks = form.duration_weeks;
+    const endDate = endDateFromStartAndWeeks(form.start_date, durationWeeks);
+
+    if (!endDate) {
+      return NextResponse.json({ error: "开始日期或上课周数无效" }, { status: 400 });
+    }
+
+    const pricing = calcRequestPricingFromWeeks({
       hourlyRate,
       weeklyHours: form.weekly_hours,
-      startDate: form.start_date,
-      endDate: form.end_date,
+      durationWeeks,
     });
 
     if (!pricing) {
-      return NextResponse.json(
-        { error: "结束日期必须晚于开始日期" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: REQUIRED_FIELD_MESSAGE }, { status: 400 });
     }
 
     const teachingMode = (body.teaching_mode ?? "both") as TeachingMode;
-    const durationWeeks = Math.max(1, Math.round(pricing.totalWeeks));
 
     const { data, error } = await supabase
       .from("parent_requests")
@@ -109,8 +114,9 @@ export async function POST(request: Request) {
         hourly_rate: hourlyRate,
         lesson_hours: form.weekly_hours,
         duration_weeks: durationWeeks,
+        expected_duration_text: `${durationWeeks} 周`,
         start_date: form.start_date,
-        end_date: form.end_date,
+        end_date: endDate,
         detailed_address: form.detailed_address.trim(),
         estimated_total_price: pricing.estimatedTotalPrice,
         platform_service_fee: pricing.platformServiceFee,

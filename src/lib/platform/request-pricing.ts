@@ -1,6 +1,8 @@
 /** 周期制需求费用计算（平台服务费默认 5%） */
 
 export const PLATFORM_FEE_RATE = 0.05;
+export const DURATION_WEEKS_MIN = 1;
+export const DURATION_WEEKS_MAX = 52;
 
 export function roundMoney(amount: number): number {
   return Math.round(amount * 100) / 100;
@@ -14,6 +16,13 @@ export interface RequestPricingInput {
   feeRate?: number;
 }
 
+export interface RequestPricingFromWeeksInput {
+  hourlyRate: number;
+  weeklyHours: number;
+  durationWeeks: number;
+  feeRate?: number;
+}
+
 export interface RequestPricingResult {
   estimatedTotalPrice: number;
   platformServiceFee: number;
@@ -22,7 +31,56 @@ export interface RequestPricingResult {
   totalWeeks: number;
 }
 
-/** 总费用 = 时薪 × 每周小时 × (结束-开始天数 / 7) */
+/** 总费用 = 时薪 × 每周小时 × 上课周数（整数） */
+export function calcRequestPricingFromWeeks(
+  input: RequestPricingFromWeeksInput
+): RequestPricingResult | null {
+  const { hourlyRate, weeklyHours, durationWeeks } = input;
+  if (
+    !hourlyRate ||
+    hourlyRate <= 0 ||
+    !weeklyHours ||
+    weeklyHours < 1 ||
+    !durationWeeks ||
+    durationWeeks < DURATION_WEEKS_MIN ||
+    durationWeeks > DURATION_WEEKS_MAX
+  ) {
+    return null;
+  }
+
+  const weeks = Math.floor(durationWeeks);
+  const rate = input.feeRate ?? PLATFORM_FEE_RATE;
+  const estimatedTotalPrice = roundMoney(hourlyRate * weeklyHours * weeks);
+  const platformServiceFee = roundMoney(estimatedTotalPrice * rate);
+  const tutorExpectedIncome = roundMoney(
+    estimatedTotalPrice - platformServiceFee
+  );
+
+  return {
+    estimatedTotalPrice,
+    platformServiceFee,
+    tutorExpectedIncome,
+    totalDays: weeks * 7,
+    totalWeeks: weeks,
+  };
+}
+
+/** 根据开始日期与周数推算结束日期（与 calcRequestPricingFromPeriod 天数一致） */
+export function endDateFromStartAndWeeks(
+  startDate: string,
+  durationWeeks: number
+): string | null {
+  const start = parseDateOnly(startDate);
+  if (!start || durationWeeks < DURATION_WEEKS_MIN) return null;
+  const end = new Date(start);
+  end.setDate(end.getDate() + Math.floor(durationWeeks) * 7);
+  const y = end.getFullYear();
+  const m = String(end.getMonth() + 1).padStart(2, "0");
+  const d = String(end.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/** 总费用 = 时薪 × 每周小时 × (结束-开始天数 / 7) — 旧数据回显用 */
 export function calcRequestPricingFromPeriod(
   input: RequestPricingInput
 ): RequestPricingResult | null {
@@ -217,6 +275,15 @@ export function recalcStoredPricing(request: {
   lesson_frequency?: number | null;
   duration_weeks?: number | null;
 }): RequestPricingResult | null {
+  if (request.hourly_rate && request.lesson_hours && request.duration_weeks) {
+    const fromWeeks = calcRequestPricingFromWeeks({
+      hourlyRate: request.hourly_rate,
+      weeklyHours: Number(request.lesson_hours),
+      durationWeeks: request.duration_weeks,
+    });
+    if (fromWeeks) return fromWeeks;
+  }
+
   if (
     request.hourly_rate &&
     request.lesson_hours &&

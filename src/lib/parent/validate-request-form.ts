@@ -1,4 +1,9 @@
-import { calcRequestPricingFromPeriod } from "@/lib/platform/request-pricing";
+import {
+  calcRequestPricingFromWeeks,
+  DURATION_WEEKS_MAX,
+  DURATION_WEEKS_MIN,
+  endDateFromStartAndWeeks,
+} from "@/lib/platform/request-pricing";
 
 export interface ParentRequestFormValues {
   subject: string;
@@ -7,18 +12,17 @@ export interface ParentRequestFormValues {
   hourly_rate: string;
   weekly_hours: number;
   start_date: string;
-  end_date: string;
+  duration_weeks: number;
   detailed_address: string;
   description: string;
 }
 
 export function isParentRequestFormComplete(form: ParentRequestFormValues): boolean {
   const hourlyRate = parseInt(form.hourly_rate, 10);
-  const pricing = calcRequestPricingFromPeriod({
+  const pricing = calcRequestPricingFromWeeks({
     hourlyRate,
     weeklyHours: form.weekly_hours,
-    startDate: form.start_date,
-    endDate: form.end_date,
+    durationWeeks: form.duration_weeks,
   });
 
   return (
@@ -32,22 +36,27 @@ export function isParentRequestFormComplete(form: ParentRequestFormValues): bool
     hourlyRate > 0 &&
     form.weekly_hours >= 1 &&
     Boolean(form.start_date) &&
-    Boolean(form.end_date) &&
+    form.duration_weeks >= DURATION_WEEKS_MIN &&
+    form.duration_weeks <= DURATION_WEEKS_MAX &&
+    endDateFromStartAndWeeks(form.start_date, form.duration_weeks) != null &&
     pricing != null
   );
 }
 
-export function validateParentRequestDates(
-  startDate: string,
-  endDate: string
-): string | null {
-  if (!startDate || !endDate) return "请选择开始和结束日期";
+export function validateParentRequestStartDate(startDate: string): string | null {
+  if (!startDate) return "请选择开始日期";
   const start = new Date(startDate);
-  const end = new Date(endDate);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    return "日期格式无效";
+  if (Number.isNaN(start.getTime())) return "日期格式无效";
+  return null;
+}
+
+export function validateParentRequestDurationWeeks(weeks: number): string | null {
+  if (!weeks || weeks < DURATION_WEEKS_MIN) {
+    return `上课周数至少为 ${DURATION_WEEKS_MIN} 周`;
   }
-  if (end <= start) return "结束日期必须晚于开始日期";
+  if (weeks > DURATION_WEEKS_MAX) {
+    return `上课周数最多为 ${DURATION_WEEKS_MAX} 周`;
+  }
   return null;
 }
 

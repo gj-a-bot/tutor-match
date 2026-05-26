@@ -22,8 +22,11 @@ import { Box } from "@/components/ui/box";
 import { NumberStepper } from "@/components/ui/number-stepper";
 import { AddressInput } from "@/components/parent/address-input";
 import {
-  calcRequestPricingFromPeriod,
+  calcRequestPricingFromWeeks,
+  DURATION_WEEKS_MAX,
+  endDateFromStartAndWeeks,
   formatCurrency,
+  formatDateRange,
   PLATFORM_FEE_RATE,
 } from "@/lib/platform/request-pricing";
 import { isVipParent } from "@/lib/platform/membership";
@@ -33,7 +36,8 @@ import {
   isParentRequestFormComplete,
   mapParentRequestSubmitError,
   REQUIRED_FIELD_MESSAGE,
-  validateParentRequestDates,
+  validateParentRequestDurationWeeks,
+  validateParentRequestStartDate,
 } from "@/lib/parent/validate-request-form";
 
 function todayIso() {
@@ -58,45 +62,56 @@ export default function NewRequestPage() {
     hourly_rate: "",
     weekly_hours: 2,
     start_date: todayIso(),
-    end_date: "",
+    duration_weeks: 4,
     detailed_address: "",
     schedule: "",
     description: "",
   });
 
-  const dateError = useMemo(
+  const startDateError = useMemo(
+    () => validateParentRequestStartDate(form.start_date),
+    [form.start_date]
+  );
+
+  const durationWeeksError = useMemo(
+    () => validateParentRequestDurationWeeks(form.duration_weeks),
+    [form.duration_weeks]
+  );
+
+  const computedEndDate = useMemo(
     () =>
-      form.start_date && form.end_date
-        ? validateParentRequestDates(form.start_date, form.end_date)
+      form.start_date && !startDateError && !durationWeeksError
+        ? endDateFromStartAndWeeks(form.start_date, form.duration_weeks)
         : null,
-    [form.start_date, form.end_date]
+    [form.start_date, form.duration_weeks, startDateError, durationWeeksError]
   );
 
   const feePreview = useMemo(() => {
     const hourlyRate = parseInt(form.hourly_rate, 10);
     if (!hourlyRate || hourlyRate <= 0 || form.weekly_hours < 1) return null;
-    if (dateError) return null;
-    return calcRequestPricingFromPeriod({
+    if (startDateError || durationWeeksError) return null;
+    return calcRequestPricingFromWeeks({
       hourlyRate,
       weeklyHours: form.weekly_hours,
-      startDate: form.start_date,
-      endDate: form.end_date,
+      durationWeeks: form.duration_weeks,
     });
   }, [
     form.hourly_rate,
     form.weekly_hours,
-    form.start_date,
-    form.end_date,
-    dateError,
+    form.duration_weeks,
+    startDateError,
+    durationWeeksError,
   ]);
+
+  const periodError = startDateError ?? durationWeeksError;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
     setError("");
 
-    if (dateError) {
-      setError(dateError);
+    if (periodError) {
+      setError(periodError);
       return;
     }
 
@@ -121,7 +136,7 @@ export default function NewRequestPage() {
             hourly_rate: form.hourly_rate,
             weekly_hours: form.weekly_hours,
             start_date: form.start_date,
-            end_date: form.end_date,
+            duration_weeks: form.duration_weeks,
             detailed_address: form.detailed_address,
             schedule: form.schedule,
             description: form.description,
@@ -277,40 +292,51 @@ export default function NewRequestPage() {
             />
           </Box>
 
-          <Box className="grid gap-4 sm:grid-cols-2">
-            <Box className="space-y-2">
-              <Label htmlFor="start_date">开始日期 *</Label>
-              <Input
-                id="start_date"
-                type="date"
-                required
-                className="min-h-[48px] rounded-xl"
-                value={form.start_date}
-                onChange={(e) => setForm({ ...form, start_date: e.target.value })}
-              />
-            </Box>
-            <Box className="space-y-2">
-              <Label htmlFor="end_date">结束日期 *</Label>
-              <Input
-                id="end_date"
-                type="date"
-                required
-                className="min-h-[48px] rounded-xl"
-                value={form.end_date}
-                min={form.start_date || undefined}
-                onChange={(e) => setForm({ ...form, end_date: e.target.value })}
-              />
-            </Box>
+          <Box className="space-y-2">
+            <Label htmlFor="start_date">开始日期 *</Label>
+            <Input
+              id="start_date"
+              type="date"
+              required
+              className="min-h-[48px] rounded-xl"
+              value={form.start_date}
+              onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+            />
           </Box>
-          {dateError && (
-            <p className="text-sm text-red-600">{dateError}</p>
+
+          <Box className="space-y-2">
+            <Label>计划上课周数 *</Label>
+            <NumberStepper
+              value={form.duration_weeks}
+              onChange={(duration_weeks) => setForm({ ...form, duration_weeks })}
+              min={1}
+              max={DURATION_WEEKS_MAX}
+              unit="周"
+            />
+            <p className="text-xs text-gray-500">
+              请按整周填写，费用按「时薪 × 每周课时 × 周数」计算，避免出现小数周
+            </p>
+          </Box>
+
+          {computedEndDate && (
+            <p className="text-sm text-gray-600">
+              预计周期：
+              <span className="font-medium text-boss-dark">
+                {formatDateRange(form.start_date, computedEndDate)}
+              </span>
+              <span className="text-gray-400">（共 {form.duration_weeks} 周）</span>
+            </p>
+          )}
+
+          {periodError && (
+            <p className="text-sm text-red-600">{periodError}</p>
           )}
 
           {feePreview && (
             <Box className="rounded-2xl border border-[#00BE6E]/25 bg-[#F6FFFB] p-4 space-y-2">
               <p className="text-xs text-gray-500">
-                共 {feePreview.totalDays} 天 · 约{" "}
-                {feePreview.totalWeeks.toFixed(2)} 周
+                共 {form.duration_weeks} 周 · 每周 {form.weekly_hours} 小时 · 合计{" "}
+                {form.duration_weeks * form.weekly_hours} 课时
               </p>
               <p className="text-base font-bold text-boss-dark">
                 预计总费用：
@@ -363,7 +389,7 @@ export default function NewRequestPage() {
           type="submit"
           variant="boss"
           className="w-full min-h-[52px] rounded-2xl text-base font-semibold"
-          disabled={saving || Boolean(dateError)}
+          disabled={saving || Boolean(periodError)}
         >
           {saving ? "提交中…" : "发布需求"}
         </Button>
