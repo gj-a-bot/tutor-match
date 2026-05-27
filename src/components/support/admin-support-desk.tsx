@@ -22,6 +22,7 @@ import {
   type CsContextPayload,
 } from "@/components/support/admin/cs-order-context-card";
 import { CsMembershipActions } from "@/components/support/admin/cs-membership-actions";
+import { CsQuickCollect } from "@/components/admin/cs-quick-collect";
 import { isMembershipUpgradeConversation } from "@/lib/platform/membership-upgrade";
 import { MobileTopBar } from "@/components/layout/mobile-top-bar";
 import { PullToRefresh } from "@/components/layout/pull-to-refresh";
@@ -212,6 +213,21 @@ export function AdminSupportDesk() {
             }}
           />
         )}
+        {ctx &&
+          active &&
+          !isMembershipUpgradeConversation(ctx.conversation) &&
+          ctx.conversation.intent !== "general" && (
+            <CsQuickCollect
+              conversationId={active.id}
+              paymentStatus={ctx.conversation.payment_status}
+              matchAmount={ctx.conversation.match_amount}
+              canSend={Boolean(active.related_tutor_id || tutorProfileId)}
+              onDone={() => {
+                void load(true);
+                void loadContext(active.id);
+              }}
+            />
+          )}
         <Box className="flex min-h-0 flex-1 flex-col">{chatPanel}</Box>
       </Box>
     ) : (
@@ -282,6 +298,20 @@ export function AdminSupportDesk() {
                 }}
               />
             )}
+            {ctx &&
+              !isMembershipUpgradeConversation(ctx.conversation) &&
+              ctx.conversation.intent !== "general" && (
+                <CsQuickCollect
+                  conversationId={active.id}
+                  paymentStatus={ctx.conversation.payment_status}
+                  matchAmount={ctx.conversation.match_amount}
+                  canSend={Boolean(active.related_tutor_id || tutorProfileId)}
+                  onDone={() => {
+                    void load(true);
+                    void loadContext(active.id);
+                  }}
+                />
+              )}
             <Box className="flex min-h-0 flex-1 flex-col">{chatPanel}</Box>
           </Box>
         )}

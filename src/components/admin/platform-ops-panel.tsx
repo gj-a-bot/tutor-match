@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Box } from "@/components/ui/box";
-import { KefuCardDialog } from "@/components/admin/kefu-card-dialog";
 import type { ManualPaymentStatus } from "@/types/platform";
 import {
   isMembershipUpgradeConversation,
@@ -121,8 +120,8 @@ export function PlatformOpsPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [matchForm, setMatchForm] = useState<Record<string, string>>({});
-  const [kefuDialogConvId, setKefuDialogConvId] = useState<string | null>(null);
-  const [sendingKefu, setSendingKefu] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const removeConversation = async (conversationId: string) => {
     if (!window.confirm("确定删除该客服撮合记录？关联聊天消息将一并删除。")) return;
@@ -175,53 +174,34 @@ export function PlatformOpsPanel() {
     load();
   }, [load]);
 
-  const confirmMatch = async (convId: string) => {
+  const sendPaymentGuide = async (convId: string) => {
     const conv = conversations.find((x) => x.id === convId);
-    const tutorUserId = conv?.matched_tutor_id ?? conv?.related_tutor_id;
     const amount = matchForm[`amount-${convId}`];
     const schedule = matchForm[`schedule-${convId}`];
-    const teachingMode = matchForm[`mode-${convId}`] || "both";
-
-    if (!tutorUserId) {
-      alert("该会话尚未关联学习伙伴，请确认家长已从「联系 TA」入口发起咨询。");
-      return;
-    }
-    if (!amount || !schedule) {
-      alert("请填写金额与上课时间");
+    if (!amount) {
+      alert("请填写成交金额");
       return;
     }
 
-    const res = await fetch(`/api/admin/conversations/${convId}/confirm-match`, {
+    setBusyId(convId);
+    const res = await fetch(`/api/admin/conversations/${convId}/send-payment-guide`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         amount: Number(amount),
-        schedule,
-        teachingMode,
+        schedule: schedule || undefined,
+        teachingMode: matchForm[`mode-${convId}`] || "both",
         lessonCount: Number(matchForm[`lessons-${convId}`] || 1),
-        notes: matchForm[`notes-${convId}`],
       }),
     });
-    if (!res.ok) {
-      const d = await res.json();
-      alert(d.error || "操作失败");
-      return;
-    }
-    load();
-  };
-
-  const sendPayment = async (convId: string) => {
-    setSendingKefu(true);
-    const res = await fetch(`/api/admin/conversations/${convId}/request-payment`, {
-      method: "POST",
-    });
-    setSendingKefu(false);
-    setKefuDialogConvId(null);
+    setBusyId(null);
     if (!res.ok) {
       const d = await res.json();
       alert(d.error || "发送失败");
       return;
     }
+    const d = await res.json();
+    alert(d.alreadySent ? "已向家长发送过收款指引" : "已发送收款指引（含企业微信名片）");
     load();
   };
 
@@ -242,22 +222,21 @@ export function PlatformOpsPanel() {
   };
 
   const confirmPayment = async (convId: string) => {
+    if (!window.confirm("确认家长已付款到账？将开通托管订单并开始上课。")) return;
+    setBusyId(convId);
     const res = await fetch(`/api/admin/conversations/${convId}/confirm-payment`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        paymentMethod: matchForm[`paymethod-${convId}`] || "wechat",
-        paymentReference: matchForm[`payref-${convId}`],
-        adminNote: matchForm[`paynote-${convId}`],
-      }),
+      body: JSON.stringify({ paymentMethod: "wechat" }),
     });
+    setBusyId(null);
     if (!res.ok) {
       const d = await res.json();
       alert(d.error || "确认失败");
       return;
     }
     const d = await res.json();
-    alert(`已确认到账，订单号：${d.orderId}`);
+    alert(`已确认到账${d.orderId ? `，订单 ${String(d.orderId).slice(0, 8)}…` : ""}`);
     load();
   };
 
@@ -308,8 +287,6 @@ export function PlatformOpsPanel() {
     load();
   };
 
-  const kefuConv = conversations.find((c) => c.id === kefuDialogConvId);
-
   if (loading) {
     return <p className="text-sm text-gray-500">加载平台操作中…</p>;
   }
@@ -320,22 +297,10 @@ export function PlatformOpsPanel() {
 
   return (
     <Box className="space-y-8">
-      <KefuCardDialog
-        open={Boolean(kefuDialogConvId)}
-        onOpenChange={(open) => !open && setKefuDialogConvId(null)}
-        amount={
-          kefuConv?.match_amount ??
-          (Number(matchForm[`amount-${kefuDialogConvId ?? ""}`]) || null)
-        }
-        onConfirmSend={() => kefuDialogConvId && void sendPayment(kefuDialogConvId)}
-        sending={sendingKefu}
-      />
-
       <Box>
-        <h3 className="mb-3 font-semibold text-boss-dark">客服撮合 · 人工收款</h3>
+        <h3 className="mb-3 font-semibold text-boss-dark">客服撮合 · 收款</h3>
         <p className="mb-4 text-xs text-gray-500">
-          家长通过「联系 TA」发起咨询后，学习伙伴与家长信息会自动带入，无需手填 ID。流程：确认撮合 →
-          发送企业微信名片 → 家长付款 → 确认到账。
+          信息已自动带入。通常只需两步：① 发送收款给家长 → ② 家长付款后点「确认已到账」。家长接受投递的订单已预填金额，无需再点「确认撮合」。
         </p>
         {conversations.length === 0 ? (
           <p className="text-sm text-gray-400">暂无待处理客服会话</p>
@@ -347,7 +312,6 @@ export function PlatformOpsPanel() {
               const tutorUserId = c.matched_tutor_id ?? c.related_tutor_id;
               const isSelfMatch = Boolean(tutorUserId && tutorUserId === c.user_id);
               const hasTutor = Boolean(tutorUserId) && !isSelfMatch;
-              const requestAlreadyAssigned = Boolean(req?.assigned_tutor_user_id);
               const isMembership = isMembershipUpgradeConversation(c);
 
               if (isMembership) {
@@ -472,7 +436,7 @@ export function PlatformOpsPanel() {
                           </Badge>
                         )}
                         {req.assigned_tutor_user_id && (
-                          <p className="mt-1 text-xs text-amber-700">已派遣，不可重复确认撮合</p>
+                          <p className="mt-1 text-xs text-[#00A35C]">已接受投递，可直接发送收款</p>
                         )}
                         {req.admin_withdrawn_at ? (
                           <Badge variant="gray" className="mt-2">
@@ -504,48 +468,75 @@ export function PlatformOpsPanel() {
                     )}
                   </Box>
 
-                  <Box className="mt-3 grid gap-2 sm:grid-cols-2">
-                    <Input
-                      placeholder="成交金额（元）"
-                      type="number"
-                      value={matchForm[`amount-${c.id}`] ?? ""}
-                      onChange={(e) =>
-                        setMatchForm((f) => ({ ...f, [`amount-${c.id}`]: e.target.value }))
-                      }
-                    />
-                    <Input
-                      placeholder="上课时间"
-                      value={matchForm[`schedule-${c.id}`] ?? ""}
-                      onChange={(e) =>
-                        setMatchForm((f) => ({ ...f, [`schedule-${c.id}`]: e.target.value }))
-                      }
-                    />
-                    <Input
-                      placeholder="课时数"
-                      type="number"
-                      value={matchForm[`lessons-${c.id}`] ?? "1"}
-                      onChange={(e) =>
-                        setMatchForm((f) => ({ ...f, [`lessons-${c.id}`]: e.target.value }))
-                      }
-                    />
-                    <Input
-                      placeholder="online / offline / both"
-                      value={matchForm[`mode-${c.id}`] ?? "both"}
-                      onChange={(e) =>
-                        setMatchForm((f) => ({ ...f, [`mode-${c.id}`]: e.target.value }))
-                      }
-                    />
-                    <Input
-                      className="sm:col-span-2"
-                      placeholder="备注（选填）"
-                      value={matchForm[`notes-${c.id}`] ?? ""}
-                      onChange={(e) =>
-                        setMatchForm((f) => ({ ...f, [`notes-${c.id}`]: e.target.value }))
-                      }
-                    />
-                  </Box>
+                  {c.payment_status !== "payment_confirmed" && hasTutor && !isSelfMatch && (
+                    <Box className="mt-3 rounded-xl border border-[#00BE6E]/20 bg-[#F6FFFB] p-3">
+                      <Box className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="boss"
+                          disabled={
+                            busyId === c.id ||
+                            c.payment_status === "payment_confirmed"
+                          }
+                          onClick={() => sendPaymentGuide(c.id)}
+                        >
+                          {busyId === c.id
+                            ? "处理中…"
+                            : c.payment_status === "awaiting_payment"
+                              ? "再次发送收款"
+                              : "发送收款给家长"}
+                        </Button>
+                        {(c.payment_status === "awaiting_payment" ||
+                          c.payment_status === "payment_submitted") && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-[#00BE6E] text-[#00A35C]"
+                            disabled={busyId === c.id}
+                            onClick={() => confirmPayment(c.id)}
+                          >
+                            确认家长已到账
+                          </Button>
+                        )}
+                      </Box>
+                      <button
+                        type="button"
+                        className="mt-2 text-xs text-gray-500 underline"
+                        onClick={() =>
+                          setExpandedId(expandedId === c.id ? null : c.id)
+                        }
+                      >
+                        {expandedId === c.id ? "收起修改" : "修改金额/时间"}
+                      </button>
+                      {expandedId === c.id && (
+                        <Box className="mt-2 grid gap-2 sm:grid-cols-2">
+                          <Input
+                            placeholder="成交金额（元）"
+                            type="number"
+                            value={matchForm[`amount-${c.id}`] ?? ""}
+                            onChange={(e) =>
+                              setMatchForm((f) => ({
+                                ...f,
+                                [`amount-${c.id}`]: e.target.value,
+                              }))
+                            }
+                          />
+                          <Input
+                            placeholder="上课时间"
+                            value={matchForm[`schedule-${c.id}`] ?? ""}
+                            onChange={(e) =>
+                              setMatchForm((f) => ({
+                                ...f,
+                                [`schedule-${c.id}`]: e.target.value,
+                              }))
+                            }
+                          />
+                        </Box>
+                      )}
+                    </Box>
+                  )}
 
-                  <Box className="mt-3 flex flex-wrap gap-2">
+                  <Box className="mt-2 flex flex-wrap gap-2">
                     {(isSelfMatch || !hasTutor) && !c.order_id && (
                       <Button
                         size="sm"
@@ -556,56 +547,7 @@ export function PlatformOpsPanel() {
                         删除异常记录
                       </Button>
                     )}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={!hasTutor || requestAlreadyAssigned || isSelfMatch}
-                      onClick={() => confirmMatch(c.id)}
-                    >
-                      1. 确认撮合
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="boss"
-                      onClick={() => setKefuDialogConvId(c.id)}
-                    >
-                      2. 发送收款码 / 客服名片
-                    </Button>
                   </Box>
-
-                  {(c.payment_status === "payment_submitted" ||
-                    c.payment_status === "awaiting_payment") && (
-                    <Box className="mt-3 border-t pt-3">
-                      <p className="mb-2 text-xs font-medium text-gray-600">3. 人工确认到账</p>
-                      <Box className="grid gap-2 sm:grid-cols-2">
-                        <Input
-                          placeholder="付款方式 wechat/alipay"
-                          value={matchForm[`paymethod-${c.id}`] ?? "wechat"}
-                          onChange={(e) =>
-                            setMatchForm((f) => ({
-                              ...f,
-                              [`paymethod-${c.id}`]: e.target.value,
-                            }))
-                          }
-                        />
-                        <Input
-                          placeholder="转账备注/单号（选填）"
-                          value={matchForm[`payref-${c.id}`] ?? ""}
-                          onChange={(e) =>
-                            setMatchForm((f) => ({ ...f, [`payref-${c.id}`]: e.target.value }))
-                          }
-                        />
-                      </Box>
-                      <Button
-                        size="sm"
-                        className="mt-2"
-                        variant="boss"
-                        onClick={() => confirmPayment(c.id)}
-                      >
-                        {c.order_id ? "确认到账" : "确认到账并创建订单"}
-                      </Button>
-                    </Box>
-                  )}
                 </Box>
               );
             })}

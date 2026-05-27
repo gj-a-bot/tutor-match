@@ -112,8 +112,18 @@ export async function requestOfflinePayment(
         return { ok: false, error: convError?.message ?? "会话未绑定聊天" };
       }
 
-      if (conv.payment_status !== "match_confirmed" && conv.payment_status !== "awaiting_payment") {
-        return { ok: false, error: "请先确认撮合信息后再发送收款码" };
+      const amountReady = Number(conv.match_amount || 0) > 0;
+      const canSend =
+        conv.payment_status === "match_confirmed" ||
+        conv.payment_status === "awaiting_payment" ||
+        (conv.payment_status === "none" && amountReady);
+
+      if (!canSend) {
+        return { ok: false, error: "请先填写成交金额，或完成撮合确认" };
+      }
+
+      if (conv.payment_status === "awaiting_payment") {
+        return { ok: true, error: undefined };
       }
 
       const qr = await getPaymentQrSettings(supabase);
@@ -170,6 +180,112 @@ export async function requestOfflinePayment(
       return { ok: true, error: undefined };
     },
     { ok: false, error: "发送收款指引失败" }
+  );
+}
+
+/** 已派遣/已接受投递：仅标记可收款，不重复派遣 */
+export async function markConversationReadyForPayment(
+  supabase: SupabaseClient,
+  conversationId: string,
+  tutorId: string
+) {
+  return safeQuery(
+    "markConversationReadyForPayment",
+    async () => {
+      const { error } = await supabase
+        .from("support_conversations")
+        .update({
+          matched_tutor_id: tutorId,
+          payment_status: "match_confirmed" as ManualPaymentStatus,
+          status: "assigned",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", conversationId);
+
+      if (error) return { ok: false, error: error.message };
+      return { ok: true, error: undefined };
+    },
+    { ok: false, error: "准备收款失败" }
+  );
+}
+
+export interface SendPaymentGuideInput {
+  conversationId: string;
+  adminId: string;
+  tutorId: string;
+  amount: number;
+  schedule: string;
+  teachingMode?: TeachingMode;
+  lessonCount?: number;
+  requestId?: string | null;
+  requestAlreadyAssigned?: boolean;
+}
+
+/** 一键：确认撮合（如需）并发送收款名片 */
+export async function sendPaymentGuideQuick(
+  supabase: SupabaseClient,
+  input: SendPaymentGuideInput
+) {
+  return safeQuery(
+    "sendPaymentGuideQuick",
+    async () => {
+      const { data: conv } = await supabase
+        .from("support_conversations")
+        .select("id,payment_status,match_amount")
+        .eq("id", input.conversationId)
+        .single();
+
+      if (!conv) return { ok: false, error: "会话不存在" };
+
+      if (conv.payment_status === "awaiting_payment") {
+        return { ok: true, error: undefined, alreadySent: true };
+      }
+
+      if (
+        conv.payment_status === "none" ||
+        conv.payment_status === "match_confirmed"
+      ) {
+        if (input.requestAlreadyAssigned && input.requestId) {
+          const ready = await markConversationReadyForPayment(
+            supabase,
+            input.conversationId,
+            input.tutorId
+          );
+          if (!ready.ok) return { ok: false, error: ready.error };
+        } else if (conv.payment_status === "none") {
+          const confirmed = await confirmMatchDetails(supabase, {
+            conversationId: input.conversationId,
+            adminId: input.adminId,
+            tutorId: input.tutorId,
+            amount: input.amount,
+            lessonCount: input.lessonCount ?? 1,
+            schedule: input.schedule,
+            teachingMode: input.teachingMode ?? "both",
+          });
+          if (!confirmed.ok) return { ok: false, error: confirmed.error };
+        }
+
+        await supabase
+          .from("support_conversations")
+          .update({
+            match_amount: input.amount,
+            match_schedule: input.schedule,
+            match_teaching_mode: input.teachingMode ?? "both",
+            match_lesson_count: input.lessonCount ?? 1,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", input.conversationId);
+      }
+
+      const sent = await requestOfflinePayment(
+        supabase,
+        input.conversationId,
+        input.adminId
+      );
+      if (!sent.ok) return { ok: false, error: sent.error };
+      return { ok: true, error: undefined, alreadySent: false };
+    },
+    { ok: false, error: "发送收款失败" }
   );
 }
 

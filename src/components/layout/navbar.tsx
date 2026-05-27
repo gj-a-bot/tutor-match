@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { memo } from "react";
+import { SiteLogo } from "@/components/layout/site-logo";
 import { MessageSquare, User, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UnreadBadge } from "@/components/common/unread-badge";
@@ -57,14 +58,7 @@ function NavbarComponent({ immersive = false }: { immersive?: boolean }) {
       )}
     >
       <div className="mx-auto flex h-12 sm:h-16 max-w-7xl items-center justify-between px-4 lg:px-8">
-        <Link href="/" className="flex items-center gap-2 shrink-0">
-          <div className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg bg-[#00BE6E] text-base sm:text-lg font-bold text-white">
-            教
-          </div>
-          <span className="text-lg sm:text-xl font-bold text-boss-dark">
-            优学<span className="text-[#00BE6E]">家教</span>
-          </span>
-        </Link>
+        <SiteLogo size="nav" priority={pathname === "/"} />
 
         <nav className="hidden items-center gap-1 md:flex">
           {profile?.role === "parent" && (

@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import Link from "next/link";
+import { SiteLogo } from "@/components/layout/site-logo";
 import { useRouter } from "next/navigation";
 import {
   Search,
@@ -124,12 +125,7 @@ export function MobileHomePage({
       {/* 顶部导航：仅保留客服入口 */}
       <header className="sticky top-0 z-40 border-b border-[#F9A825]/25 bg-gradient-to-b from-[#FFE082]/95 via-[#FFD54F]/92 to-[#FFD54F]/88 px-3 py-2 backdrop-blur-md safe-area-pt">
         <div className="flex items-center justify-between gap-2">
-          <Link href="/" className="flex min-w-0 items-center gap-1.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1a1a1a] text-xs font-black text-[#FFD54F]">
-              教
-            </div>
-            <span className="truncate text-[15px] font-bold text-[#1a1a1a]">优学家教</span>
-          </Link>
+          <SiteLogo size="mobile" priority />
           {isGuest ? (
             <Link
               href="/auth/login"

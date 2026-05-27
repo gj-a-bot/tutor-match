@@ -10,7 +10,7 @@ interface AuthMethodSwitchProps {
   className?: string;
 }
 
-/** 手机号（默认） / 邮箱旧账号 切换 */
+/** 手机号（默认） / 邮箱 切换 */
 export function AuthMethodSwitch({ method, onChange, className }: AuthMethodSwitchProps) {
   return (
     <div
@@ -47,7 +47,7 @@ export function AuthMethodSwitch({ method, onChange, className }: AuthMethodSwit
             : "text-gray-500 hover:text-gray-700"
         )}
       >
-        邮箱（旧账号）
+        邮箱
       </button>
     </div>
   );
