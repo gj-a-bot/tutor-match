@@ -8,7 +8,7 @@ import {
   fetchInterestedTutorsForParent,
   fetchParentExposureStats,
 } from "@/lib/platform/request-views";
-import { InterestedTutorsPanel } from "@/components/parent/interested-tutors-panel";
+import { ParentDemandPanel } from "@/components/parent/parent-demand-panel";
 import { Button } from "@/components/ui/button";
 import type { Profile } from "@/types/database";
 
@@ -66,7 +66,7 @@ export default async function MyInterestedTutorsPage() {
         </Link>
       </div>
 
-      <InterestedTutorsPanel
+      <ParentDemandPanel
         tutors={tutors}
         stats={stats}
         isVip={isVip}

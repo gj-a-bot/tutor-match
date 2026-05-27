@@ -147,8 +147,8 @@ export function MobileHomePage({
 
       <div className="space-y-2.5 px-3 pt-2.5">
         {/* Hero：插画仅在标题行，不压住搜索区 */}
-        <section className="overflow-hidden rounded-2xl border border-[#FFE082]/40 shadow-sm">
-          <div className="bg-gradient-to-br from-[#FFE082] via-[#FFD54F] to-[#FFCA28] p-3">
+        <section className="overflow-hidden rounded-2xl border border-[#FDC816]/40 shadow-sm">
+          <div className="bg-[#FDC816] p-3">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <h1 className="text-[17px] font-black leading-[1.2] text-[#1a1a1a]">

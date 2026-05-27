@@ -1,0 +1,162 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { buildMatchDraft } from "@/lib/admin/cs-match-draft";
+import type { CsEscrowOrderRow, CsMatchTicket } from "@/types/admin/cs-match";
+import * as csApi from "@/services/admin/cs-collect-api";
+
+export function useCsCollectWorkbench() {
+  const [tickets, setTickets] = useState<CsMatchTicket[]>([]);
+  const [orders, setOrders] = useState<CsEscrowOrderRow[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [busyTicketId, setBusyTicketId] = useState<string | null>(null);
+  const [editTicketId, setEditTicketId] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await csApi.fetchCsWorkbench();
+      setTickets(data.tickets);
+      setOrders(data.orders);
+
+      const next: Record<string, string> = {};
+      for (const t of data.tickets) {
+        const d = buildMatchDraft(t);
+        next[`${t.id}:amount`] = d.amount;
+        next[`${t.id}:schedule`] = d.schedule;
+        next[`${t.id}:mode`] = d.mode;
+        next[`${t.id}:lessons`] = d.lessons;
+      }
+      setDrafts((prev) => ({ ...next, ...prev }));
+    } catch {
+      setError("加载失败，请刷新");
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  const patchDraft = (ticketId: string, field: string, value: string) => {
+    setDrafts((prev) => ({ ...prev, [`${ticketId}:${field}`]: value }));
+  };
+
+  const getDraft = (ticketId: string, field: string) =>
+    drafts[`${ticketId}:${field}`] ?? "";
+
+  const sendPayment = async (ticketId: string) => {
+    const amount = getDraft(ticketId, "amount");
+    if (!amount) {
+      alert("先填成交金额");
+      return;
+    }
+    setBusyTicketId(ticketId);
+    try {
+      const r = await csApi.sendPaymentGuideToParent(ticketId, {
+        amount: Number(amount),
+        schedule: getDraft(ticketId, "schedule") || undefined,
+        teachingMode: (getDraft(ticketId, "mode") || "both") as "online" | "offline" | "both",
+        lessonCount: Number(getDraft(ticketId, "lessons") || 1),
+      });
+      alert(r.alreadySent ? "之前已发过收款指引" : "已发给家长（含企微名片）");
+      await reload();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "发送失败");
+    }
+    setBusyTicketId(null);
+  };
+
+  const confirmPaid = async (ticketId: string) => {
+    if (!window.confirm("确认家长已付款？订单会进入进行中。")) return;
+    setBusyTicketId(ticketId);
+    try {
+      const r = await csApi.confirmParentPaymentReceived(ticketId);
+      const tail = r.orderId ? ` ${String(r.orderId).slice(0, 8)}…` : "";
+      alert(`已确认到账${tail}`);
+      await reload();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "确认失败");
+    }
+    setBusyTicketId(null);
+  };
+
+  const confirmVip = async (ticketId: string) => {
+    setBusyTicketId(ticketId);
+    try {
+      const r = await csApi.confirmVipMembershipPaid(ticketId);
+      const d = r.expiresAt
+        ? new Date(r.expiresAt).toLocaleDateString("zh-CN")
+        : "一年后";
+      alert(`VIP 已开通，至 ${d}`);
+      await reload();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "开通失败");
+    }
+    setBusyTicketId(null);
+  };
+
+  const deleteTicket = async (ticketId: string) => {
+    if (!window.confirm("删掉这条异常撮合记录？聊天里的关联消息也会清掉。")) return;
+    try {
+      await csApi.deleteBadMatchTicket(ticketId);
+      await reload();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "删除失败");
+    }
+  };
+
+  const withdrawReq = async (requestId: string) => {
+    if (!window.confirm("撤掉这条需求？前台列表会下架。")) return;
+    try {
+      await csApi.withdrawParentRequest(requestId);
+      alert("已撤单");
+      await reload();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "撤单失败");
+    }
+  };
+
+  const settleOrder = async (orderId: string) => {
+    if (!window.confirm("确认大学生已完成，可以结算？")) return;
+    try {
+      await csApi.settleEscrowToTutor(orderId);
+      await reload();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "结算失败");
+    }
+  };
+
+  const withdrawOrder = async (orderId: string) => {
+    if (!window.confirm("撤销这笔托管订单？")) return;
+    try {
+      await csApi.withdrawEscrowOrder(orderId);
+      await reload();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "撤销失败");
+    }
+  };
+
+  return {
+    tickets,
+    orders,
+    loading,
+    error,
+    busyTicketId,
+    editTicketId,
+    setEditTicketId,
+    patchDraft,
+    getDraft,
+    reload,
+    sendPayment,
+    confirmPaid,
+    confirmVip,
+    deleteTicket,
+    withdrawReq,
+    settleOrder,
+    withdrawOrder,
+  };
+}

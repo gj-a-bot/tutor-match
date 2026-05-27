@@ -8,7 +8,7 @@ import { ADMIN_PAGE_SIZE } from "@/lib/constants/pagination";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import type { TutorProfile, ParentRequest, UnlockRequest } from "@/types/database";
 import { Box } from "@/components/ui/box";
-import { PlatformOpsPanel } from "@/components/admin/platform-ops-panel";
+import { CsCollectWorkbench } from "@/components/admin/cs-collect-workbench";
 import { AdminRequestsWithdrawPanel } from "@/components/admin/admin-requests-withdraw-panel";
 import {
   AdminReviewSheet,
@@ -177,7 +177,7 @@ export default function AdminPage() {
         </TabsList>
 
         <TabsContent value="platform" className="mt-6">
-          <PlatformOpsPanel />
+          <CsCollectWorkbench />
         </TabsContent>
 
         <TabsContent value="withdraw" className="mt-6">
