@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import type { SupabaseCookieToSet } from "@/lib/supabase/cookie-methods";
 
 /** 未登录可访问：首页、认证页、政策页 */
 function isPublicPath(pathname: string) {
@@ -64,7 +65,7 @@ export async function updateSession(request: NextRequest) {
           getAll() {
             return request.cookies.getAll();
           },
-          setAll(cookiesToSet) {
+          setAll(cookiesToSet: SupabaseCookieToSet[]) {
             cookiesToSet.forEach(({ name, value }) =>
               request.cookies.set(name, value)
             );

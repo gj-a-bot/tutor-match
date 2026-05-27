@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import { useUser } from "@/hooks/use-user";
 import { getResumeReviewDisplayKey, RESUME_REVIEW_UI } from "@/lib/tutor/resume-review-status";
-import type { TutorProfile } from "@/types/database";
-
-const TUTOR_RESUME_STATUS_SELECT =
-  "id,user_id,name,school,major,grade,subjects,hourly_rate,bio,experience,available_times,status,is_suspended";
+import {
+  TUTOR_RESUME_STATUS_SELECT,
+  type TutorResumeStatusRow,
+} from "@/lib/tutor/resume";
 
 export function useTutorResumeStatus() {
   const { user, profile, supabase } = useUser();
-  const [tutorProfile, setTutorProfile] = useState<TutorProfile | null>(null);
+  const [tutorProfile, setTutorProfile] = useState<TutorResumeStatusRow | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -30,7 +30,7 @@ export function useTutorResumeStatus() {
           .select(TUTOR_RESUME_STATUS_SELECT)
           .eq("user_id", user.id)
           .maybeSingle();
-        if (!cancelled) setTutorProfile(data);
+        if (!cancelled) setTutorProfile((data as TutorResumeStatusRow | null) ?? null);
       } catch {
         if (!cancelled) setTutorProfile(null);
       } finally {

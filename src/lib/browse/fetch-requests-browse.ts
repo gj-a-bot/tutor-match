@@ -6,7 +6,13 @@ import {
 } from "@/lib/platform/request-browse-query";
 import { sortRequestsForBrowse } from "@/lib/platform/request-lifecycle";
 import type { ParentRequest } from "@/types/database";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+
+type BrowseListResult<T> = {
+  data: T[] | null;
+  count: number | null;
+  error: PostgrestError | null;
+};
 
 export interface RequestsBrowsePageResult {
   requests: ParentRequest[];
@@ -31,8 +37,8 @@ export async function fetchRequestsBrowsePage(
       filters
     ).range(from, to);
 
-    const { data, count, error } = await withTimeoutReject(
-      query,
+    const { data, count, error } = await withTimeoutReject<BrowseListResult<ParentRequest>>(
+      query as PromiseLike<BrowseListResult<ParentRequest>>,
       BROWSE_REQUEST_TIMEOUT_MS,
       "加载需求列表"
     );

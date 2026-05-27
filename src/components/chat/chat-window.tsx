@@ -49,10 +49,10 @@ function ChatWindowComponent({
       role: currentUserRole,
       display_name: null,
       avatar_url: null,
-      email: null,
-      parent_membership: null,
-      vip_expires_at: null,
-    } as Profile
+      email: "",
+      parent_membership: undefined,
+      vip_expires_at: undefined,
+    }
   );
   const peerParticipant = peer ? profileToParticipant(peer) : null;
   const hideUnlock = shouldHideContactUnlock(chatType) || peer?.role === "admin";

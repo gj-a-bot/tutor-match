@@ -47,7 +47,7 @@ export function useFilterSearch(mode: FilterMode, onApplied?: () => void) {
     setValues(urlValues);
   }, [urlValues]);
 
-  const regionKey = mode === "tutors" ? "city" : "region";
+  const regionKey: "city" | "region" = mode === "tutors" ? "city" : "region";
 
   const pushParams = useCallback(
     (mutate: (params: URLSearchParams) => void) => {

@@ -118,7 +118,7 @@ export default async function TutorDetailPage({ params }: PageProps) {
                   {s}
                 </Badge>
               ))}
-              <Badge variant="gray">{TEACHING_MODE_LABELS[tutor.teaching_mode]}</Badge>
+              <Badge variant="gray">{TEACHING_MODE_LABELS[t.teaching_mode]}</Badge>
             </Box>
           </Box>
           <Box className="text-left sm:text-right shrink-0">

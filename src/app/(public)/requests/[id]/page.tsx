@@ -38,6 +38,12 @@ import {
 
 } from "@/lib/platform/request-lifecycle";
 
+import type { ParentRequest, Profile } from "@/types/database";
+
+
+
+type RequestDetailRow = ParentRequest & { profiles?: Profile | null };
+
 
 
 interface PageProps {
@@ -51,7 +57,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
 
 
 
-  const { data: request } = await supabase
+  const { data: rawRequest } = await supabase
 
     .from("parent_requests")
 
@@ -60,6 +66,8 @@ export default async function RequestDetailPage({ params }: PageProps) {
     .eq("id", id)
 
     .single();
+
+  const request = rawRequest as RequestDetailRow | null;
 
 
 

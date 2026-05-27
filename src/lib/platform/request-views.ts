@@ -226,7 +226,7 @@ export async function fetchInterestedTutorsForParent(
   const tutorUserIds = [...byTutor.keys()];
   if (tutorUserIds.length === 0) return [];
 
-  const profiles = await safeQuery(
+  const profiles = await safeQuery<TutorProfile[]>(
     "fetchInterestedTutorProfiles",
     async () => {
       const { data, error } = await supabase
@@ -237,9 +237,9 @@ export async function fetchInterestedTutorsForParent(
         .in("user_id", tutorUserIds)
         .eq("status", "approved");
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []) as TutorProfile[];
     },
-    [] as TutorProfile[]
+    []
   );
 
   const profileByUser = new Map(profiles.map((p) => [p.user_id, p]));

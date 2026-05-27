@@ -6,7 +6,13 @@ import {
   type TutorBrowseFilters,
 } from "@/lib/browse/tutor-browse-filters";
 import type { TutorProfile } from "@/types/database";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+
+type BrowseListResult<T> = {
+  data: T[] | null;
+  count: number | null;
+  error: PostgrestError | null;
+};
 
 export interface TutorsBrowsePageResult {
   tutors: TutorProfile[];
@@ -30,8 +36,8 @@ export async function fetchTutorsBrowsePage(
       filters
     ).range(from, from + BROWSE_PAGE_SIZE - 1);
 
-    const { data, count, error } = await withTimeoutReject(
-      query,
+    const { data, count, error } = await withTimeoutReject<BrowseListResult<TutorProfile>>(
+      query as PromiseLike<BrowseListResult<TutorProfile>>,
       BROWSE_REQUEST_TIMEOUT_MS,
       "加载老师列表"
     );

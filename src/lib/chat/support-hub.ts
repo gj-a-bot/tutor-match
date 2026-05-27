@@ -70,7 +70,9 @@ export async function getOrCreateSupportSession(
             summary: input.summary ?? null,
             chat_id: chatId,
           })
-          .select("id,chat_id")
+          .select(
+            "id,chat_id,intent,status,related_tutor_id,related_request_id,related_application_id,summary"
+          )
           .single();
 
         if (insertErr) {

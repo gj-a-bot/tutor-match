@@ -10,6 +10,7 @@ export type AdminSearchProfile = {
   role: string;
   avatar_url: string | null;
   phone: string | null;
+  created_at?: string | null;
 };
 
 /** 最近注册用户（打开联系用户弹窗时用） */

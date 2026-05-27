@@ -10,14 +10,15 @@ import {
   getTutorApplyBlockMessage,
   getTutorApplyBlockReason,
   RESUME_FIELD_LABELS,
+  TUTOR_RESUME_STATUS_SELECT,
+  type TutorResumeStatusRow,
 } from "@/lib/tutor/resume";
-import type { TutorProfile } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import { Box } from "@/components/ui/box";
 
 interface TutorResumeGateProps {
   children: (ctx: {
-    tutorProfile: TutorProfile | null;
+    tutorProfile: TutorResumeStatusRow | null;
     canApply: boolean;
     loading: boolean;
   }) => ReactNode;
@@ -26,7 +27,7 @@ interface TutorResumeGateProps {
 /** 学生端：检查简历是否可投递 */
 export function TutorResumeGate({ children }: TutorResumeGateProps) {
   const { user, profile, supabase } = useUser();
-  const [tutorProfile, setTutorProfile] = useState<TutorProfile | null>(null);
+  const [tutorProfile, setTutorProfile] = useState<TutorResumeStatusRow | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -39,12 +40,10 @@ export function TutorResumeGate({ children }: TutorResumeGateProps) {
       try {
         const { data } = await supabase
           .from("tutor_profiles")
-          .select(
-            "id,user_id,name,school,major,grade,subjects,hourly_rate,bio,experience,available_times,status,is_suspended"
-          )
+          .select(TUTOR_RESUME_STATUS_SELECT)
           .eq("user_id", user.id)
           .maybeSingle();
-        if (!cancelled) setTutorProfile(data);
+        if (!cancelled) setTutorProfile((data as TutorResumeStatusRow | null) ?? null);
       } catch {
         if (!cancelled) setTutorProfile(null);
       } finally {
@@ -70,7 +69,7 @@ export function TutorResumeGate({ children }: TutorResumeGateProps) {
 export function TutorResumeRequiredPrompt({
   tutorProfile,
 }: {
-  tutorProfile: TutorProfile | null;
+  tutorProfile: TutorResumeStatusRow | null;
 }) {
   const reason = getTutorApplyBlockReason(tutorProfile);
   const missing = getResumeMissingFields(tutorProfile);

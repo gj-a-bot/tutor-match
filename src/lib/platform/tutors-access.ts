@@ -3,7 +3,7 @@ import type { Profile } from "@/types/database";
 
 export type TutorsAccessResult =
   | { allowed: true; profile: Profile }
-  | { allowed: false; reason: "guest" | "tutor" | "forbidden" };
+  | { allowed: false; reason: "guest" | "tutor" | "not_vip" | "forbidden" };
 
 /** 浏览大学生列表：已登录家长与管理员 */
 export async function checkTutorsBrowseAccess(

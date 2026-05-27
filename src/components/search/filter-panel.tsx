@@ -2,8 +2,9 @@
 
 import { memo, Suspense } from "react";
 import { FilterForm } from "@/components/search/filter-form";
+import type { FilterMode } from "@/components/search/filter-types";
 
-export type { FilterMode } from "@/components/search/filter-types";
+export type { FilterMode };
 
 interface FilterPanelProps {
   mode: FilterMode;

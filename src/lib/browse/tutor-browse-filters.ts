@@ -46,7 +46,6 @@ export function tutorFiltersToSearchParams(
   return params;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function applyTutorBrowseFilters(query: any, filters: TutorBrowseFilters) {
   let q = query.eq("status", "approved");
 

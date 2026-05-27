@@ -17,7 +17,6 @@ export interface RequestBrowseFilters {
 }
 
 export function applyRequestBrowseFilters(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   query: any,
   filters: RequestBrowseFilters
 ) {

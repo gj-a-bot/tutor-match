@@ -82,7 +82,7 @@ export async function markApplicationsViewedByParent(
   requestId: string,
   parentId: string
 ) {
-  return safeQuery(
+  return safeQuery<{ ok: true } | { ok: false }>(
     "markApplicationsViewedByParent",
     async () => {
       const now = new Date().toISOString();

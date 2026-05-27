@@ -1,8 +1,16 @@
 import type { Profile } from "@/types/database";
 import type { ParentMembership } from "@/types/platform";
 
+/** isVipParent 判定所需的最小 profile 字段（支持 Supabase 部分 select） */
+export type VipParentProfileCheck = Pick<Profile, "role"> &
+  Partial<
+    Pick<Profile, "is_banned" | "ban_until" | "parent_membership" | "vip_expires_at">
+  >;
+
 /** 是否为有效 VIP 家长 */
-export function isVipParent(profile: Profile | null | undefined): boolean {
+export function isVipParent(
+  profile: VipParentProfileCheck | null | undefined
+): boolean {
   if (!profile || profile.role !== "parent") return false;
   if (profile.is_banned) return false;
   if (profile.ban_until && new Date(profile.ban_until) > new Date()) return false;

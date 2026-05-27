@@ -1,5 +1,26 @@
 import type { TutorProfile } from "@/types/database";
 
+/** 简历状态查询常用字段（Supabase 部分 select） */
+export type TutorResumeStatusRow = Pick<
+  TutorProfile,
+  | "id"
+  | "user_id"
+  | "name"
+  | "school"
+  | "major"
+  | "grade"
+  | "subjects"
+  | "hourly_rate"
+  | "bio"
+  | "experience"
+  | "available_times"
+  | "status"
+  | "is_suspended"
+>;
+
+export const TUTOR_RESUME_STATUS_SELECT =
+  "id,user_id,name,school,major,grade,subjects,hourly_rate,bio,experience,available_times,status,is_suspended" as const;
+
 /** 简历必填项（填写完整后才可投递） */
 export type ResumeField =
   | "name"

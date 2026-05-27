@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import type { SupabaseCookieToSet } from "@/lib/supabase/cookie-methods";
 
 /** 邮箱确认、重置密码等 OAuth 回调，须在此写入 session cookie */
 export async function GET(request: Request) {
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
           getAll() {
             return cookieStore.getAll();
           },
-          setAll(cookiesToSet) {
+          setAll(cookiesToSet: SupabaseCookieToSet[]) {
             cookiesToSet.forEach(({ name, value, options }) =>
               cookieStore.set(name, value, options)
             );
