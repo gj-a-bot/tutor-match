@@ -21,6 +21,7 @@ export type CsContextPayload = {
   request: {
     subject: string;
     grade: string;
+    child_gender?: string | null;
     region: string | null;
     teaching_mode: string | null;
     budget_min: number | null;
@@ -153,6 +154,7 @@ export function CsOrderContextCard({ ctx, loading }: CsOrderContextCardProps) {
           {req && (
             <span className="truncate text-sm font-semibold text-[#1a1a1a]">
               {req.subject} · {req.grade}
+              {req.child_gender ? ` · ${req.child_gender}` : ""}
             </span>
           )}
         </div>

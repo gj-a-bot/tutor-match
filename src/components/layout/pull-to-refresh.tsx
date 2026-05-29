@@ -84,11 +84,15 @@ export function PullToRefresh({
         return;
       }
       const dy = e.touches[0].clientY - startY.current;
-      if (dy > 0) {
+      if (dy > 12 && dy > pullRef.current) {
         const next = Math.min(dy * 0.45, THRESHOLD + 24);
         pullRef.current = next;
         setPull(next);
-        if (dy > 8) e.preventDefault();
+        if (dy > 16 && el.scrollTop <= 0) e.preventDefault();
+      } else if (dy < 0) {
+        pulling.current = false;
+        pullRef.current = 0;
+        setPull(0);
       }
     };
 

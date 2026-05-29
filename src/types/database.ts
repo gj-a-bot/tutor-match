@@ -71,6 +71,7 @@ export interface ParentRequest {
   user_id: string;
   subject: string;
   grade: string;
+  child_gender?: string | null;
   region: string;
   teaching_mode: TeachingMode;
   budget_min: number | null;

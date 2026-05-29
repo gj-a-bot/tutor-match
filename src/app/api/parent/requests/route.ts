@@ -62,6 +62,7 @@ export async function POST(request: Request) {
     const form: ParentRequestFormValues = {
       subject: body.subject ?? "",
       grade: body.grade ?? "",
+      child_gender: body.child_gender ?? "",
       region: body.region ?? "",
       hourly_rate: String(body.hourly_rate ?? ""),
       weekly_hours: Number(body.weekly_hours) || 0,
@@ -107,6 +108,7 @@ export async function POST(request: Request) {
         user_id: user.id,
         subject: form.subject.trim(),
         grade: form.grade.trim(),
+        child_gender: form.child_gender.trim(),
         region: form.region.trim(),
         teaching_mode: teachingMode,
         budget_min: hourlyRate,

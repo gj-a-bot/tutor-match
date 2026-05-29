@@ -58,3 +58,10 @@ export const TEACHING_MODE_LABELS = {
   offline: "线下",
   both: "线上/线下",
 } as const;
+
+/** 学生 / 小孩性别选项 */
+export const GENDER_OPTIONS = [
+  { value: "男", label: "男" },
+  { value: "女", label: "女" },
+  { value: "不愿透露", label: "不愿透露" },
+] as const;

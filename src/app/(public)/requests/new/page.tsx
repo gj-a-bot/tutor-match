@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { GRADES, REGIONS } from "@/lib/constants";
+import { GRADES, REGIONS, GENDER_OPTIONS } from "@/lib/constants";
 import { SubjectSelectOptions } from "@/components/search/subject-select-options";
 import type { TeachingMode } from "@/types/database";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
@@ -57,6 +57,7 @@ export default function NewRequestPage() {
   const [form, setForm] = useState({
     subject: "",
     grade: "",
+    child_gender: "",
     region: "",
     teaching_mode: "both" as TeachingMode,
     hourly_rate: "",
@@ -131,6 +132,7 @@ export default function NewRequestPage() {
           body: JSON.stringify({
             subject: form.subject,
             grade: form.grade,
+            child_gender: form.child_gender,
             region: form.region,
             teaching_mode: form.teaching_mode,
             hourly_rate: form.hourly_rate,
@@ -218,6 +220,24 @@ export default function NewRequestPage() {
               </Select>
             </Box>
             <Box className="space-y-2">
+              <Label>学生性别 *</Label>
+              <Select
+                value={form.child_gender || undefined}
+                onValueChange={(v) => setForm({ ...form, child_gender: v })}
+              >
+                <SelectTrigger className="min-h-[48px] rounded-xl">
+                  <SelectValue placeholder="请选择" />
+                </SelectTrigger>
+                <SelectContent>
+                  {GENDER_OPTIONS.map((g) => (
+                    <SelectItem key={g.value} value={g.value}>
+                      {g.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Box>
+            <Box className="space-y-2 sm:col-span-2">
               <Label>所在区域 *</Label>
               <Select
                 value={form.region}

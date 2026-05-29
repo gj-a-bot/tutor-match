@@ -15,14 +15,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { REGIONS, TAGS } from "@/lib/constants";
+import { REGIONS, TAGS, GENDER_OPTIONS } from "@/lib/constants";
 import { SUBJECT_GROUPS } from "@/lib/constants/subjects";
 import type { TeachingMode, TutorProfile } from "@/types/database";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { Box } from "@/components/ui/box";
 import { StudentVerificationForm } from "@/components/tutor/student-verification-form";
 import { TutorResumeReviewBanner } from "@/components/tutor/tutor-resume-review-status";
-import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 import { hasTutorResumeContentChanges } from "@/lib/tutor/resume-review-status";
 
 export default function TutorEditPage() {
@@ -160,12 +159,7 @@ export default function TutorEditPage() {
   }
 
   return (
-    <PullToRefresh
-      onRefresh={reloadProfile}
-      className="mx-auto max-w-2xl min-h-dvh"
-      scrollClassName="px-4 py-8 lg:px-8"
-    >
-    <Box>
+    <Box className="mx-auto max-w-2xl px-4 py-6 pb-28 lg:px-8 lg:py-8 lg:pb-12">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold text-boss-dark">
           {existing ? "我的简历" : "创建简历"}
@@ -185,22 +179,55 @@ export default function TutorEditPage() {
         <Box className="grid gap-4 sm:grid-cols-2">
           <Box className="space-y-2">
             <Label>姓名 *</Label>
-            <Input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <Input
+              required
+              className="min-h-[48px] rounded-xl"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
+          </Box>
+          <Box className="space-y-2">
+            <Label>性别 *</Label>
+            <Select
+              value={form.gender || undefined}
+              onValueChange={(v) => setForm({ ...form, gender: v })}
+            >
+              <SelectTrigger className="min-h-[48px] rounded-xl">
+                <SelectValue placeholder="请选择" />
+              </SelectTrigger>
+              <SelectContent>
+                {GENDER_OPTIONS.map((g) => (
+                  <SelectItem key={g.value} value={g.value}>
+                    {g.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </Box>
           <Box className="space-y-2">
             <Label>学校 *</Label>
-            <Input required value={form.school} onChange={(e) => setForm({ ...form, school: e.target.value })} />
+            <Input
+              required
+              className="min-h-[48px] rounded-xl"
+              value={form.school}
+              onChange={(e) => setForm({ ...form, school: e.target.value })}
+            />
           </Box>
           <Box className="space-y-2">
             <Label>专业</Label>
-            <Input value={form.major} onChange={(e) => setForm({ ...form, major: e.target.value })} />
+            <Input
+              className="min-h-[48px] rounded-xl"
+              value={form.major}
+              onChange={(e) => setForm({ ...form, major: e.target.value })}
+            />
           </Box>
-          <Box className="space-y-2">
+          <Box className="space-y-2 sm:col-span-2">
             <Label>时薪 (元) *</Label>
             <Input
               type="number"
               required
               min={0}
+              className="min-h-[48px] rounded-xl"
               value={form.hourly_rate}
               onChange={(e) => setForm({ ...form, hourly_rate: parseInt(e.target.value, 10) || 0 })}
             />
@@ -218,7 +245,7 @@ export default function TutorEditPage() {
                     key={s}
                     type="button"
                     onClick={() => toggleArray("subjects", s)}
-                    className={`rounded-full px-3 py-1 text-sm border ${
+                    className={`min-h-[40px] rounded-full px-3 py-2 text-sm border ${
                       form.subjects.includes(s)
                         ? "border-[#00BE6E] bg-[#E8FFF3] text-[#00A35C]"
                         : "border-gray-200 text-gray-600"
@@ -240,7 +267,7 @@ export default function TutorEditPage() {
                 key={c}
                 type="button"
                 onClick={() => toggleArray("regions", c)}
-                className={`rounded-full px-3 py-1 text-sm border ${
+                className={`min-h-[40px] rounded-full px-3 py-2 text-sm border ${
                   form.regions.includes(c)
                     ? "border-[#00BE6E] bg-[#E8FFF3] text-[#00A35C]"
                     : "border-gray-200 text-gray-600"
@@ -297,7 +324,7 @@ export default function TutorEditPage() {
                 key={t}
                 type="button"
                 onClick={() => toggleArray("tags", t)}
-                className={`rounded-full px-3 py-1 text-sm border ${
+                className={`min-h-[40px] rounded-full px-3 py-2 text-sm border ${
                   form.tags.includes(t)
                     ? "border-[#00BE6E] bg-[#E8FFF3] text-[#00A35C]"
                     : "border-gray-200 text-gray-600"
@@ -310,7 +337,12 @@ export default function TutorEditPage() {
         </Box>
 
         {message && <p className="text-sm text-[#00A35C]">{message}</p>}
-        <Button type="submit" variant="boss" disabled={saving || form.subjects.length === 0}>
+        <Button
+          type="submit"
+          variant="boss"
+          className="min-h-[48px] w-full rounded-xl"
+          disabled={saving || form.subjects.length === 0 || !form.gender}
+        >
           {saving ? "保存中…" : "提交审核"}
         </Button>
       </form>
@@ -333,6 +365,5 @@ export default function TutorEditPage() {
         />
       </Box>
     </Box>
-    </PullToRefresh>
   );
 }

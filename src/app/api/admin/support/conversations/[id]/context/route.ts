@@ -38,7 +38,7 @@ export async function GET(
       const { data } = await db
         .from("parent_requests")
         .select(
-          "id,subject,grade,region,teaching_mode,budget_min,budget_max,hourly_rate,lesson_frequency_text,expected_duration_text,detailed_address,estimated_total_price,lifecycle_status,status"
+          "id,subject,grade,child_gender,region,teaching_mode,budget_min,budget_max,hourly_rate,lesson_frequency_text,expected_duration_text,detailed_address,estimated_total_price,lifecycle_status,status"
         )
         .eq("id", conv.related_request_id)
         .maybeSingle();

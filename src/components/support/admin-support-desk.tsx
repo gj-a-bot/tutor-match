@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useUser } from "@/hooks/use-user";
 import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { SupportChatPanel } from "@/components/support/support-chat-panel";
@@ -23,6 +23,8 @@ import {
 } from "@/components/support/admin/cs-order-context-card";
 import { CsMembershipActions } from "@/components/support/admin/cs-membership-actions";
 import { CsDeskCollectStrip } from "@/components/admin/cs-desk-collect-strip";
+import { CsMobileContextPanel } from "@/components/support/admin/cs-mobile-context-panel";
+import { ORDER_STATUS_LABEL } from "@/lib/support/cs-ui";
 import { isMembershipUpgradeConversation } from "@/lib/platform/membership-upgrade";
 import { MobileTopBar } from "@/components/layout/mobile-top-bar";
 import { PullToRefresh } from "@/components/layout/pull-to-refresh";
@@ -166,6 +168,52 @@ export function AdminSupportDesk() {
   const activeProfile = active?.profiles ?? null;
   const requestId = active?.related_request_id ?? null;
 
+  const mobileContextSummary = useMemo(() => {
+    if (!ctx) return null;
+    const parts: string[] = [];
+    if (ctx.request) {
+      const g = ctx.request.child_gender ? ` · ${ctx.request.child_gender}` : "";
+      parts.push(`${ctx.request.subject} · ${ctx.request.grade}${g}`);
+    }
+    if (ctx.order?.status) {
+      parts.push(`订单：${ORDER_STATUS_LABEL[ctx.order.status] ?? ctx.order.status}`);
+    }
+    return parts.length > 0 ? parts.join(" · ") : "需求与订单信息";
+  }, [ctx]);
+
+  const mobileContextBlocks = ctx ? (
+    <>
+      <CsUserContactCard contact={userContact} className="border-0 shadow-none" />
+      <CsOrderContextCard ctx={ctx} loading={ctxLoading} />
+      {isMembershipUpgradeConversation(ctx.conversation) && active && (
+        <CsMembershipActions
+          conversationId={active.id}
+          paymentStatus={ctx.conversation.payment_status}
+          onConfirmed={() => {
+            void load(true);
+            void loadContext(active.id);
+          }}
+        />
+      )}
+      {!isMembershipUpgradeConversation(ctx.conversation) &&
+        ctx.conversation.intent !== "general" &&
+        active && (
+          <CsDeskCollectStrip
+            ticketId={active.id}
+            paymentStatus={ctx.conversation.payment_status}
+            matchAmount={ctx.conversation.match_amount}
+            canOperate={Boolean(active.related_tutor_id || tutorProfileId)}
+            onDone={() => {
+              void load(true);
+              void loadContext(active.id);
+            }}
+          />
+        )}
+    </>
+  ) : ctxLoading ? (
+    <CsOrderContextCard ctx={null} loading />
+  ) : null;
+
   const chatPanel =
     active?.chat_id && user ? (
       <SupportChatPanel
@@ -286,32 +334,9 @@ export function AdminSupportDesk() {
               onBack={() => setActiveId(null)}
             />
             <CsChatHeader {...headerProps} className="md:hidden" />
-            <CsUserContactCard contact={userContact} className="md:hidden" />
-            <CsOrderContextCard ctx={ctx} loading={ctxLoading} />
-            {ctx && isMembershipUpgradeConversation(ctx.conversation) && (
-              <CsMembershipActions
-                conversationId={active.id}
-                paymentStatus={ctx.conversation.payment_status}
-                onConfirmed={() => {
-                  void load(true);
-                  void loadContext(active.id);
-                }}
-              />
-            )}
-            {ctx &&
-              !isMembershipUpgradeConversation(ctx.conversation) &&
-              ctx.conversation.intent !== "general" && (
-                <CsDeskCollectStrip
-                  ticketId={active.id}
-                  paymentStatus={ctx.conversation.payment_status}
-                  matchAmount={ctx.conversation.match_amount}
-                  canOperate={Boolean(active.related_tutor_id || tutorProfileId)}
-                  onDone={() => {
-                    void load(true);
-                    void loadContext(active.id);
-                  }}
-                />
-              )}
+            <CsMobileContextPanel summary={mobileContextSummary}>
+              {mobileContextBlocks}
+            </CsMobileContextPanel>
             <Box className="flex min-h-0 flex-1 flex-col">{chatPanel}</Box>
           </Box>
         )}

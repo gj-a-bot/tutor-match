@@ -8,6 +8,7 @@ import {
 export interface ParentRequestFormValues {
   subject: string;
   grade: string;
+  child_gender: string;
   region: string;
   hourly_rate: string;
   weekly_hours: number;
@@ -28,6 +29,7 @@ export function isParentRequestFormComplete(form: ParentRequestFormValues): bool
   return (
     Boolean(form.subject?.trim()) &&
     Boolean(form.grade?.trim()) &&
+    Boolean(form.child_gender?.trim()) &&
     Boolean(form.region?.trim()) &&
     Boolean(form.description?.trim()) &&
     Boolean(form.detailed_address?.trim()) &&
