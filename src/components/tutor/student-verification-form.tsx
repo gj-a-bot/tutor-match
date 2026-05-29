@@ -141,6 +141,7 @@ export function StudentVerificationForm({
         <Input
           id="verify-school"
           required
+          className="min-h-[48px] rounded-xl"
           value={school}
           onChange={(e) => handleSchoolChange(e.target.value)}
           placeholder="与学生证上的学校一致"
@@ -175,7 +176,7 @@ export function StudentVerificationForm({
       <Button
         type="button"
         variant="boss"
-        className="w-full sm:w-auto"
+        className="min-h-[48px] w-full sm:w-auto"
         disabled={saving}
         onClick={() => void submitVerification()}
       >

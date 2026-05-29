@@ -175,7 +175,7 @@ export function StudentIdImageUpload({
           }}
           onDrop={handleDrop}
           className={cn(
-            "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors",
+            "flex min-h-[160px] cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors touch-manipulation",
             dragOver
               ? "border-[#00BE6E] bg-[#E8FFF3]"
               : "border-gray-200 bg-gray-50 hover:border-[#00BE6E]/50 hover:bg-[#E8FFF3]/40",
@@ -209,7 +209,7 @@ export function StudentIdImageUpload({
       {hasPreview && !disabled && (
         <button
           type="button"
-          className="text-sm text-[#00A35C] hover:underline disabled:opacity-50"
+          className="min-h-[44px] text-sm text-[#00A35C] hover:underline disabled:opacity-50 touch-manipulation"
           disabled={processing}
           onClick={openPicker}
         >

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useUser } from "@/hooks/use-user";
@@ -37,7 +36,7 @@ export default function TutorVerifyPage() {
 
   if (authLoading || profileLoading || loading) {
     return (
-      <Box className="mx-auto max-w-2xl px-4 py-8 lg:px-8">
+      <Box className="mx-auto max-w-2xl px-4 py-6 pb-28 lg:px-8 lg:py-8 lg:pb-12">
         <h1 className="text-2xl font-bold text-boss-dark mb-8">学生认证</h1>
         <ProfileFormSkeleton />
       </Box>
@@ -46,19 +45,14 @@ export default function TutorVerifyPage() {
 
   if (!user || profile?.role !== "tutor") {
     return (
-      <Box className="mx-auto max-w-2xl px-4 py-8 text-center text-gray-500">
+      <Box className="mx-auto max-w-2xl px-4 py-6 pb-28 text-center text-gray-500 lg:px-8 lg:py-8 lg:pb-12">
         请以大学生身份登录后提交学生认证
       </Box>
     );
   }
 
   return (
-    <PullToRefresh
-      onRefresh={loadProfile}
-      className="mx-auto max-w-2xl min-h-dvh"
-      scrollClassName="px-4 py-8 lg:px-8"
-    >
-    <Box>
+    <Box className="mx-auto max-w-2xl px-4 py-6 pb-28 lg:px-8 lg:py-8 lg:pb-12">
       <Box className="mb-6 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold text-boss-dark">学生认证</h1>
         {tutorProfile?.school_verified ? (
@@ -71,7 +65,7 @@ export default function TutorVerifyPage() {
           </Badge>
         ) : null}
       </Box>
-      <p className="text-gray-500 mb-6">
+      <p className="text-gray-500 mb-6 text-sm">
         提交学生证与学校信息，审核通过后将显示「学校已认证」标识，提升家长信任度。
       </p>
 
@@ -88,6 +82,5 @@ export default function TutorVerifyPage() {
         </Link>
       </p>
     </Box>
-    </PullToRefresh>
   );
 }
