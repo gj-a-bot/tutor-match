@@ -61,6 +61,9 @@ export interface TutorProfile {
   avg_rating?: number | null;
   is_suspended?: boolean;
   suspended_until?: string | null;
+  admin_withdrawn_at?: string | null;
+  admin_withdrawn_by?: string | null;
+  admin_withdraw_note?: string | null;
   created_at: string;
   updated_at: string;
   profiles?: Profile;

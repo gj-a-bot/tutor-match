@@ -1,0 +1,32 @@
+import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/auth/require-admin";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { adminWithdrawTutor } from "@/lib/platform/admin-withdraw";
+
+export async function POST(
+  request: Request,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const auth = await requireAdmin();
+    if ("error" in auth && auth.error) return auth.error;
+
+    const body = await request.json().catch(() => ({}));
+    const note = (body as { note?: string }).note;
+
+    const db = createAdminClient();
+    const result = await adminWithdrawTutor(db, params.id, {
+      adminId: auth.user.id,
+      note,
+    });
+
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: 400 });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error("POST /api/admin/tutors/[id]/withdraw:", err);
+    return NextResponse.json({ error: "服务器错误" }, { status: 500 });
+  }
+}

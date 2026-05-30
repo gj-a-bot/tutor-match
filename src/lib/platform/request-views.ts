@@ -235,7 +235,8 @@ export async function fetchInterestedTutorsForParent(
           "id,user_id,name,school,major,grade,subjects,hourly_rate,regions,teaching_mode,tags,avatar_url,status,view_count,created_at,current_status,active_order_count,completed_order_count,max_concurrent_orders,response_speed_label,school_verified,completion_rate,avg_rating,bio"
         )
         .in("user_id", tutorUserIds)
-        .eq("status", "approved");
+        .eq("status", "approved")
+        .is("admin_withdrawn_at", null);
       if (error) throw error;
       return (data ?? []) as TutorProfile[];
     },

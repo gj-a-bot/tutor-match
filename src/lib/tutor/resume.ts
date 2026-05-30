@@ -69,7 +69,8 @@ export type TutorApplyBlockReason =
   | "incomplete"
   | "pending_review"
   | "rejected"
-  | "suspended";
+  | "suspended"
+  | "withdrawn";
 
 /** 不可投递原因；null 表示可以投递 */
 export function getTutorApplyBlockReason(
@@ -77,6 +78,7 @@ export function getTutorApplyBlockReason(
 ): TutorApplyBlockReason | null {
   if (!profile) return "no_profile";
   if (profile.is_suspended) return "suspended";
+  if (profile.admin_withdrawn_at) return "withdrawn";
   if (!isTutorResumeComplete(profile)) return "incomplete";
   if (profile.status === "pending") return "pending_review";
   if (profile.status === "rejected" || profile.status === "banned") {
@@ -105,6 +107,8 @@ export function getTutorApplyBlockMessage(
       return "简历未通过审核，请修改后重新提交。";
     case "suspended":
       return "账号处于限制期，暂不可投递。";
+    case "withdrawn":
+      return "您的资料已被平台下架，暂不可投递。如有疑问请联系客服。";
     default:
       return "";
   }

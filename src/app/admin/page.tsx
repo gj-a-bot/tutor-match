@@ -10,6 +10,7 @@ import type { TutorProfile, ParentRequest, UnlockRequest } from "@/types/databas
 import { Box } from "@/components/ui/box";
 import { CsCollectWorkbench } from "@/components/admin/cs-collect-workbench";
 import { AdminRequestsWithdrawPanel } from "@/components/admin/admin-requests-withdraw-panel";
+import { AdminTutorsWithdrawPanel } from "@/components/admin/admin-tutors-withdraw-panel";
 import {
   AdminReviewSheet,
   AdminReviewListCard,
@@ -163,6 +164,7 @@ export default function AdminPage() {
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="platform">撮合收款</TabsTrigger>
           <TabsTrigger value="withdraw">需求撤单</TabsTrigger>
+          <TabsTrigger value="tutor-withdraw">学长下架</TabsTrigger>
           <TabsTrigger value="tutors">待审资料</TabsTrigger>
           <TabsTrigger value="student-id">
             学生证审核
@@ -182,6 +184,10 @@ export default function AdminPage() {
 
         <TabsContent value="withdraw" className="mt-6">
           <AdminRequestsWithdrawPanel />
+        </TabsContent>
+
+        <TabsContent value="tutor-withdraw" className="mt-6">
+          <AdminTutorsWithdrawPanel />
         </TabsContent>
 
         <TabsContent value="tutors" className="mt-6 space-y-3">

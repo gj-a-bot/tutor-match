@@ -30,7 +30,7 @@ export default async function TutorDetailPage({ params }: PageProps) {
     .eq("id", id)
     .single();
 
-  if (!tutor || tutor.status !== "approved") {
+  if (!tutor || tutor.status !== "approved" || tutor.admin_withdrawn_at) {
     notFound();
   }
 

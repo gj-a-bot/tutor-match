@@ -177,3 +177,77 @@ export function isRequestAdminWithdrawn(
 ) {
   return Boolean(req?.admin_withdrawn_at);
 }
+
+/** 管理员已下架学长（不在首页/找学长展示） */
+export async function adminWithdrawTutor(
+  supabase: SupabaseClient,
+  tutorProfileId: string,
+  input: AdminWithdrawInput
+) {
+  return safeQuery(
+    "adminWithdrawTutor",
+    async () => {
+      const { data: tutor, error: fetchErr } = await supabase
+        .from("tutor_profiles")
+        .select("id,user_id,status,admin_withdrawn_at,active_order_count")
+        .eq("id", tutorProfileId)
+        .single();
+
+      if (fetchErr || !tutor) {
+        return { ok: false, error: fetchErr?.message ?? "学长资料不存在" };
+      }
+
+      if (tutor.status !== "approved") {
+        return { ok: false, error: "仅可下架已审核通过并公开展示的学长" };
+      }
+
+      if (tutor.admin_withdrawn_at) {
+        return { ok: false, error: "该学长已下架" };
+      }
+
+      const now = new Date().toISOString();
+
+      const { error: updErr } = await supabase
+        .from("tutor_profiles")
+        .update({
+          admin_withdrawn_at: now,
+          admin_withdrawn_by: input.adminId,
+          admin_withdraw_note: input.note?.trim() || null,
+          current_status: "offline",
+          updated_at: now,
+        })
+        .eq("id", tutorProfileId)
+        .is("admin_withdrawn_at", null);
+
+      if (updErr) {
+        return { ok: false, error: updErr.message };
+      }
+
+      await supabase
+        .from("applications")
+        .update({ status: "rejected", updated_at: now })
+        .eq("tutor_profile_id", tutorProfileId)
+        .in("status", ["pending", "reviewing"]);
+
+      await supabase.from("admin_logs").insert({
+        admin_id: input.adminId,
+        action: "withdraw_tutor",
+        target_type: "tutor_profiles",
+        target_id: tutorProfileId,
+        details: {
+          note: input.note ?? null,
+          tutor_user_id: tutor.user_id,
+        },
+      });
+
+      return { ok: true, error: undefined };
+    },
+    { ok: false, error: "下架失败" }
+  );
+}
+
+export function isTutorAdminWithdrawn(
+  tutor: { admin_withdrawn_at?: string | null } | null | undefined
+) {
+  return Boolean(tutor?.admin_withdrawn_at);
+}

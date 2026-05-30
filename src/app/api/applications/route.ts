@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     const { data: tutorProfile } = await supabase
       .from("tutor_profiles")
       .select(
-        "id,user_id,name,school,subjects,hourly_rate,bio,experience,available_times,status,is_suspended,current_status,active_order_count,max_concurrent_orders"
+        "id,user_id,name,school,subjects,hourly_rate,bio,experience,available_times,status,is_suspended,admin_withdrawn_at,current_status,active_order_count,max_concurrent_orders"
       )
       .eq("id", tutorProfileId)
       .eq("user_id", user.id)

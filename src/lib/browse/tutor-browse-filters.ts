@@ -47,7 +47,7 @@ export function tutorFiltersToSearchParams(
 }
 
 export function applyTutorBrowseFilters(query: any, filters: TutorBrowseFilters) {
-  let q = query.eq("status", "approved");
+  let q = query.eq("status", "approved").is("admin_withdrawn_at", null);
 
   if (filters.q) {
     q = q.or(

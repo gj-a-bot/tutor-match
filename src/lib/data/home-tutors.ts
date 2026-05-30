@@ -18,6 +18,7 @@ async function fetchHomeTutors() {
         "id,user_id,name,school,major,subjects,hourly_rate,regions,teaching_mode,tags,avatar_url,status,view_count,created_at,current_status,active_order_count,completed_order_count,max_concurrent_orders,response_speed_label,school_verified,completion_rate"
       )
       .eq("status", "approved")
+      .is("admin_withdrawn_at", null)
       .order("view_count", { ascending: false })
       .limit(HOME_TUTORS_LIMIT);
 
