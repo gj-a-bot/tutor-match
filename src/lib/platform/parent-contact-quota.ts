@@ -15,6 +15,26 @@ export type ParentContactCheck =
 const QUOTA_MESSAGE =
   "本月主动联系额度已用完（普通家长每月仅可联系 1 位学生），升级 VIP 可联系更多";
 
+/** 该大学生已向家长投递/被接受时，家长主动联系不扣额度 */
+async function tutorHasAppliedToParent(
+  supabase: SupabaseClient,
+  parentId: string,
+  tutorUserId: string
+): Promise<boolean> {
+  const { count, error } = await supabase
+    .from("applications")
+    .select("id", { count: "exact", head: true })
+    .eq("parent_id", parentId)
+    .eq("tutor_id", tutorUserId)
+    .in("status", ["pending", "reviewing", "accepted"]);
+
+  if (error) {
+    console.warn("tutorHasAppliedToParent:", error.message);
+    return false;
+  }
+  return (count ?? 0) > 0;
+}
+
 function readContactQuota(profile: Profile): number {
   if (profile.parent_contact_quota == null) {
     return FREE_MONTHLY_CONTACT_QUOTA;
@@ -32,6 +52,10 @@ export async function checkParentContactTutor(
   }
 
   if (isVipParent(profile)) {
+    return { ok: true, deductQuota: false };
+  }
+
+  if (await tutorHasAppliedToParent(supabase, profile.id, tutorUserId)) {
     return { ok: true, deductQuota: false };
   }
 

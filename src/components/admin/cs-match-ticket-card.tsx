@@ -43,15 +43,15 @@ export function CsMatchTicketCard({
   const tutor = ticket.tutor_profile;
   const req = ticket.related_request;
   const tutorUserId = resolveTutorId(ticket);
-  const 自己联系自己 = Boolean(tutorUserId && tutorUserId === ticket.user_id);
-  const 有大学生 = Boolean(tutorUserId) && !自己联系自己;
-  const parent名 =
+  const isSelfContact = Boolean(tutorUserId && tutorUserId === ticket.user_id);
+  const hasTutor = Boolean(tutorUserId) && !isSelfContact;
+  const parentName =
     ticket.profiles?.display_name || ticket.profiles?.email || "家长";
 
   return (
     <article className={wb.ticket}>
       <header className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{parent名}</span>
+        <span className="font-medium">{parentName}</span>
         <Badge variant="outline">{ticket.intent}</Badge>
         <Badge>{PAYMENT_STATUS_ZH[ticket.payment_status]}</Badge>
         {ticket.order_id && (
@@ -74,7 +74,7 @@ export function CsMatchTicketCard({
       <div className={wb.metaGrid}>
         <div className={wb.blockParent}>
           <p className="text-xs text-gray-500">家长</p>
-          <p className="mt-0.5 text-sm font-semibold">{parent名}</p>
+          <p className="mt-0.5 text-sm font-semibold">{parentName}</p>
         </div>
 
         {tutor ? (
@@ -89,7 +89,7 @@ export function CsMatchTicketCard({
               {tutor.subjects?.join("、") || "—"}
             </p>
           </div>
-        ) : 自己联系自己 ? (
+        ) : isSelfContact ? (
           <div className={wb.danger}>
             家长账号和大学生是同一人，这条作废，删掉后让家长重新走投递。
           </div>
@@ -140,7 +140,7 @@ export function CsMatchTicketCard({
         )}
       </div>
 
-      {有大学生 && !自己联系自己 && (
+      {hasTutor && !isSelfContact && (
         <CsMatchCollectBar
           paymentStatus={ticket.payment_status}
           busy={busy}
@@ -155,7 +155,7 @@ export function CsMatchTicketCard({
         />
       )}
 
-      {(自己联系自己 || !有大学生) && !ticket.order_id && (
+      {(isSelfContact || !hasTutor) && !ticket.order_id && (
         <Button
           size="sm"
           variant="outline"

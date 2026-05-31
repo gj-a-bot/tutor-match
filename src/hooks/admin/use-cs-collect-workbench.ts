@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useToast } from "@/contexts/toast-context";
 import { buildMatchDraft } from "@/lib/admin/cs-match-draft";
 import type { CsEscrowOrderRow, CsMatchTicket } from "@/types/admin/cs-match";
 import * as csApi from "@/services/admin/cs-collect-api";
 
 export function useCsCollectWorkbench() {
+  const { success, error: toastError } = useToast();
   const [tickets, setTickets] = useState<CsMatchTicket[]>([]);
   const [orders, setOrders] = useState<CsEscrowOrderRow[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -51,7 +53,7 @@ export function useCsCollectWorkbench() {
   const sendPayment = async (ticketId: string) => {
     const amount = getDraft(ticketId, "amount");
     if (!amount) {
-      alert("先填成交金额");
+      toastError("先填成交金额");
       return;
     }
     setBusyTicketId(ticketId);
@@ -62,10 +64,10 @@ export function useCsCollectWorkbench() {
         teachingMode: (getDraft(ticketId, "mode") || "both") as "online" | "offline" | "both",
         lessonCount: Number(getDraft(ticketId, "lessons") || 1),
       });
-      alert(r.alreadySent ? "之前已发过收款指引" : "已发给家长（含企微名片）");
+      success(r.alreadySent ? "之前已发过收款指引" : "已发给家长（含企微名片）");
       await reload();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "发送失败");
+      toastError(e instanceof Error ? e.message : "发送失败");
     }
     setBusyTicketId(null);
   };
@@ -76,10 +78,10 @@ export function useCsCollectWorkbench() {
     try {
       const r = await csApi.confirmParentPaymentReceived(ticketId);
       const tail = r.orderId ? ` ${String(r.orderId).slice(0, 8)}…` : "";
-      alert(`已确认到账${tail}`);
+      success(`已确认到账${tail}`);
       await reload();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "确认失败");
+      toastError(e instanceof Error ? e.message : "确认失败");
     }
     setBusyTicketId(null);
   };
@@ -91,10 +93,10 @@ export function useCsCollectWorkbench() {
       const d = r.expiresAt
         ? new Date(r.expiresAt).toLocaleDateString("zh-CN")
         : "一年后";
-      alert(`VIP 已开通，至 ${d}`);
+      success(`VIP 已开通，至 ${d}`);
       await reload();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "开通失败");
+      toastError(e instanceof Error ? e.message : "开通失败");
     }
     setBusyTicketId(null);
   };
@@ -103,9 +105,10 @@ export function useCsCollectWorkbench() {
     if (!window.confirm("删掉这条异常撮合记录？聊天里的关联消息也会清掉。")) return;
     try {
       await csApi.deleteBadMatchTicket(ticketId);
+      success("已删除");
       await reload();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "删除失败");
+      toastError(e instanceof Error ? e.message : "删除失败");
     }
   };
 
@@ -113,10 +116,10 @@ export function useCsCollectWorkbench() {
     if (!window.confirm("撤掉这条需求？前台列表会下架。")) return;
     try {
       await csApi.withdrawParentRequest(requestId);
-      alert("已撤单");
+      success("已撤单");
       await reload();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "撤单失败");
+      toastError(e instanceof Error ? e.message : "撤单失败");
     }
   };
 
@@ -124,9 +127,10 @@ export function useCsCollectWorkbench() {
     if (!window.confirm("确认大学生已完成，可以结算？")) return;
     try {
       await csApi.settleEscrowToTutor(orderId);
+      success("已结算给学生");
       await reload();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "结算失败");
+      toastError(e instanceof Error ? e.message : "结算失败");
     }
   };
 
@@ -134,9 +138,10 @@ export function useCsCollectWorkbench() {
     if (!window.confirm("撤销这笔托管订单？")) return;
     try {
       await csApi.withdrawEscrowOrder(orderId);
+      success("已撤单");
       await reload();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "撤销失败");
+      toastError(e instanceof Error ? e.message : "撤销失败");
     }
   };
 

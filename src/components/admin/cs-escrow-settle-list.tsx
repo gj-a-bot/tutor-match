@@ -18,8 +18,8 @@ export function CsEscrowSettleList({ orders, onSettle, onWithdraw }: Props) {
   return (
     <div className={wb.orderList}>
       {orders.map((o) => {
-        const 可结算 = o.status !== "completed" && o.escrow_status === "held";
-        const 可撤 = o.status !== "completed";
+        const canSettle = o.status !== "completed" && o.escrow_status === "held";
+        const canWithdraw = o.status !== "completed";
 
         return (
           <div key={o.id} className={wb.orderRow}>
@@ -34,12 +34,12 @@ export function CsEscrowSettleList({ orders, onSettle, onWithdraw }: Props) {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {可结算 && (
+              {canSettle && (
                 <Button size="sm" variant="outline" onClick={() => onSettle(o.id)}>
                   结给学生
                 </Button>
               )}
-              {可撤 && (
+              {canWithdraw && (
                 <Button
                   size="sm"
                   variant="outline"
