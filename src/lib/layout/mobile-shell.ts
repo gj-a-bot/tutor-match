@@ -3,7 +3,8 @@ export function isImmersivePath(pathname: string | null) {
   if (!pathname) return false;
   return (
     pathname.startsWith("/messages") ||
-    pathname.startsWith("/admin/support")
+    pathname.startsWith("/admin/support") ||
+    pathname.startsWith("/ai/chat")
   );
 }
 

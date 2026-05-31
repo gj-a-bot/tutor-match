@@ -28,7 +28,8 @@ export type SupportIntent =
   | "contact_parent"
   | "match_request"
   | "complaint"
-  | "order_help";
+  | "order_help"
+  | "membership_upgrade";
 export type ConversationStatus = "open" | "assigned" | "resolved" | "closed";
 export type CsQueueStatus = "pending" | "replied" | "completed";
 export type ViolationCategory =

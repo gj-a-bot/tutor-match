@@ -19,6 +19,7 @@ export interface Profile {
   contact_unlocked: boolean;
   parent_membership?: ParentMembership;
   parent_contact_quota?: number;
+  parent_quota_period?: string | null;
   vip_expires_at?: string | null;
   trial_lesson_used?: boolean;
   replacement_count?: number;

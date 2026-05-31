@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useState } from "react";
 import { Headphones } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -9,27 +9,52 @@ interface TutorCardContactProps {
   tutorUserId: string;
   tutorName: string;
   isVip?: boolean;
+  contactQuota?: number;
+  /** 本月已联系的学生 ID（额度用完后仅可继续该会话） */
+  lockedContactTutorId?: string | null;
   disabled?: boolean;
   disabledReason?: string;
+}
+
+function canParentContactTutor(
+  isVip: boolean,
+  contactQuota: number,
+  lockedContactTutorId: string | null | undefined,
+  tutorUserId: string
+): boolean {
+  if (isVip) return true;
+  if (contactQuota > 0) return true;
+  return lockedContactTutorId === tutorUserId;
 }
 
 function TutorCardContactComponent({
   tutorUserId,
   tutorName,
-  isVip = true,
+  isVip = false,
+  contactQuota = 1,
+  lockedContactTutorId = null,
   disabled = false,
   disabledReason,
 }: TutorCardContactProps) {
   const router = useRouter();
+  const [loading, setLoading] = useState(false);
+
+  const canContact = canParentContactTutor(
+    isVip,
+    contactQuota,
+    lockedContactTutorId,
+    tutorUserId
+  );
 
   const handleContact = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (disabled) return;
-    if (!isVip) {
-      router.push("/membership");
+    if (disabled || loading || !canContact) {
+      if (!isVip && !canContact) router.push("/membership");
       return;
     }
+
+    setLoading(true);
     try {
       const res = await fetch("/api/platform/contact", {
         method: "POST",
@@ -43,13 +68,27 @@ function TutorCardContactComponent({
       const data = await res.json();
       if (res.ok) {
         router.push(data.redirect ?? "/messages");
-      } else if (data.code === "VIP_REQUIRED") {
-        router.push("/membership");
+        return;
       }
+      if (data.code === "QUOTA_EXCEEDED" || data.code === "VIP_REQUIRED") {
+        router.push("/membership");
+        return;
+      }
+      router.push("/messages");
     } catch {
       router.push("/messages");
+    } finally {
+      setLoading(false);
     }
   };
+
+  const label = loading
+    ? "接入中…"
+    : !canContact
+      ? "本月额度已用完"
+      : !isVip && contactQuota <= 0
+        ? "继续联系"
+        : "联系 TA";
 
   return (
     <div className="mt-3 w-full sm:mt-0">
@@ -59,11 +98,20 @@ function TutorCardContactComponent({
         size="sm"
         className="h-10 w-full text-sm font-semibold sm:w-auto sm:min-w-[100px]"
         onClick={handleContact}
-        disabled={disabled}
+        disabled={disabled || loading || !canContact}
       >
         <Headphones className="mr-1.5 h-4 w-4" />
-        {disabled ? disabledReason ?? "暂不可联系" : isVip ? "联系 TA" : "升级联系"}
+        {label}
       </Button>
+      {!isVip && !disabled && (
+        <p className="mt-1 text-[10px] text-gray-500">
+          {contactQuota > 0
+            ? `本月还可主动联系 ${contactQuota} 位 · 经客服审核`
+            : canContact
+              ? "本月额度已用于该学生，可继续客服会话"
+              : "本月已联系过其他学生，升级 VIP 可联系更多"}
+        </p>
+      )}
     </div>
   );
 }

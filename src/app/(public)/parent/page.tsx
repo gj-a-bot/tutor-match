@@ -12,14 +12,13 @@ import { Button } from "@/components/ui/button";
 import { BROWSE_PAGE_SIZE } from "@/lib/constants/pagination";
 import { SearchBarSkeleton } from "@/components/ui/skeleton";
 import { checkTutorsBrowseAccess } from "@/lib/platform/tutors-access";
-import { isVipParent } from "@/lib/platform/membership";
+import { getParentBrowseContext } from "@/lib/platform/parent-browse-context";
 import { fetchTutorsBrowsePage } from "@/lib/browse/fetch-tutors-browse";
 import {
   tutorFiltersFromSearchParams,
   tutorFiltersToSearchParams,
 } from "@/lib/browse/tutor-browse-filters";
 import { VipTutorsBlocked } from "@/components/platform/vip-tutors-blocked";
-import type { Profile } from "@/types/database";
 
 export const revalidate = 30;
 
@@ -41,17 +40,14 @@ export default async function ParentHubPage({ searchParams: params }: PageProps)
     return <VipTutorsBlocked reason={access.reason} parentHub />;
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
   let isVip = false;
-  if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role,parent_membership,vip_expires_at,is_banned,ban_until")
-      .eq("id", user.id)
-      .maybeSingle();
-    isVip = isVipParent(profile as Profile | null);
+  let contactQuota = 1;
+  let lockedContactTutorId: string | null = null;
+  if (access.allowed && access.profile.role === "parent") {
+    const ctx = await getParentBrowseContext(supabase, access.profile);
+    isVip = ctx.isVip;
+    contactQuota = ctx.contactQuota;
+    lockedContactTutorId = ctx.lockedContactTutorId;
   }
 
   const browseResult = await fetchTutorsBrowsePage(supabase, filters, page);
@@ -82,7 +78,9 @@ export default async function ParentHubPage({ searchParams: params }: PageProps)
           <div className="min-w-0">
             <p className="font-semibold text-boss-dark">发布学习需求</p>
             <p className="text-xs text-gray-500 sm:text-sm">
-              所有家长免费发布，学习伙伴会主动投递简历
+              {isVip
+                ? "VIP 无限发布，需求优先展示在首页"
+                : "普通家长每月最多发布 3 次，等待学习伙伴投递"}
             </p>
           </div>
         </div>
@@ -113,6 +111,8 @@ export default async function ParentHubPage({ searchParams: params }: PageProps)
             initialPage={page}
             hasMore={browseResult.hasMore}
             isVip={isVip}
+            contactQuota={contactQuota}
+            lockedContactTutorId={lockedContactTutorId}
           />
 
           <div className="mt-6 hidden md:block">

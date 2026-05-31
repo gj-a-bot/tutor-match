@@ -1,0 +1,59 @@
+/** AI 学习伙伴配置常量 */
+
+/** 小米 MiMo API 配置 */
+export const MIMO_BASE_URL = "https://token-plan-cn.xiaomimimo.com/v1";
+export const MIMO_MODEL = "mimo-v2.5-pro";
+
+/** 对话配置 */
+export const MAX_CONTEXT_MESSAGES = 20;
+export const MAX_INPUT_TOKENS = 4000;
+export const MAX_OUTPUT_TOKENS = 2000;
+export const DEFAULT_TEMPERATURE = 0.7;
+
+/** 能力提取：每 N 条用户消息触发一次 */
+export const ABILITY_EXTRACT_INTERVAL = 5;
+
+/** 画像可信度：至少 N 轮对话才生成画像 */
+export const MIN_INTERACTIONS_FOR_PROFILE = 5;
+
+/** 成本控制：每日对话轮次限制 */
+export const DAILY_LIMIT_FREE = 10;
+export const DAILY_LIMIT_VIP = 100;
+
+/** 匹配推荐：返回 Top N */
+export const MATCH_TOP_N = 10;
+
+/** 可选年级列表 */
+export const AI_GRADES = [
+  "小学一年级",
+  "小学二年级",
+  "小学三年级",
+  "小学四年级",
+  "小学五年级",
+  "小学六年级",
+  "初一",
+  "初二",
+  "初三",
+  "高一",
+  "高二",
+  "高三",
+  "大学",
+] as const;
+
+/** 学习风格标签 */
+export const LEARNING_STYLES: Record<string, string> = {
+  visual: "视觉型",
+  auditory: "听觉型",
+  practice_heavy: "练习型",
+  theory_first: "理论型",
+  mixed: "混合型",
+};
+
+/** 能力等级标签 */
+export const ABILITY_LEVELS: Record<number, string> = {
+  1: "薄弱",
+  2: "偏低",
+  3: "中等",
+  4: "良好",
+  5: "优秀",
+};

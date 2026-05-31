@@ -21,6 +21,7 @@ import {
   CsOrderContextCard,
   type CsContextPayload,
 } from "@/components/support/admin/cs-order-context-card";
+import { CsDeskCollectStrip } from "@/components/admin/cs-desk-collect-strip";
 import { MobileTopBar } from "@/components/layout/mobile-top-bar";
 import { PullToRefresh } from "@/components/layout/pull-to-refresh";
 import { safeFetchJson } from "@/lib/api/request";
@@ -198,6 +199,18 @@ export function AdminSupportDesk() {
     active?.chat_id && user && headerProps ? (
       <Box className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#f5f6f8]">
         <CsChatHeader {...headerProps} className="hidden md:block" />
+        {ctx?.conversation && (
+          <CsDeskCollectStrip
+            ticketId={active.id}
+            paymentStatus={ctx.conversation.payment_status}
+            matchAmount={ctx.conversation.match_amount}
+            canOperate={Boolean(active.related_tutor_id || tutorProfileId)}
+            onDone={() => {
+              void load(true);
+              void loadContext(active.id);
+            }}
+          />
+        )}
         <CsUserContactCard contact={userContact} className="hidden md:block" />
         <CsOrderContextCard ctx={ctx} loading={ctxLoading} />
         <Box className="flex min-h-0 flex-1 flex-col">{chatPanel}</Box>
@@ -258,6 +271,18 @@ export function AdminSupportDesk() {
               onBack={() => setActiveId(null)}
             />
             <CsChatHeader {...headerProps} className="md:hidden" />
+            {ctx?.conversation && (
+              <CsDeskCollectStrip
+                ticketId={active.id}
+                paymentStatus={ctx.conversation.payment_status}
+                matchAmount={ctx.conversation.match_amount}
+                canOperate={Boolean(active.related_tutor_id || tutorProfileId)}
+                onDone={() => {
+                  void load(true);
+                  void loadContext(active.id);
+                }}
+              />
+            )}
             <CsUserContactCard contact={userContact} className="md:hidden" />
             <CsOrderContextCard ctx={ctx} loading={ctxLoading} />
             <Box className="flex min-h-0 flex-1 flex-col">{chatPanel}</Box>

@@ -13,7 +13,8 @@ interface TutorsBrowseListProps {
   initialPage?: number;
   hasMore?: boolean;
   isVip: boolean;
-  /** 与 /tutors 区分缓存（家长中心用 parent-tutors） */
+  contactQuota?: number;
+  lockedContactTutorId?: string | null;
   cacheKind?: "tutors" | "parent-tutors";
 }
 
@@ -22,6 +23,8 @@ function TutorsBrowseListInner({
   initialPage = 1,
   hasMore = false,
   isVip,
+  contactQuota = 1,
+  lockedContactTutorId = null,
   cacheKind = "tutors",
 }: TutorsBrowseListProps) {
   const searchParams = useSearchParams();
@@ -41,7 +44,13 @@ function TutorsBrowseListInner({
       emptyText="暂无符合条件的学长学姐"
       layout="grid"
       renderItem={(tutor) => (
-        <TutorCard tutor={tutor} showContact={isVip} isVip={isVip} />
+        <TutorCard
+          tutor={tutor}
+          showContact={isVip || contactQuota > 0}
+          isVip={isVip}
+          contactQuota={contactQuota}
+          lockedContactTutorId={lockedContactTutorId}
+        />
       )}
     />
   );

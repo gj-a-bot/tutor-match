@@ -3,17 +3,17 @@ import { redirect } from "next/navigation";
 import { FilePlus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { isVipParent } from "@/lib/platform/membership";
+import { getParentBrowseContext } from "@/lib/platform/parent-browse-context";
 import {
   fetchInterestedTutorsForParent,
   fetchParentExposureStats,
 } from "@/lib/platform/request-views";
-import { InterestedTutorsPanel } from "@/components/parent/interested-tutors-panel";
+import { ParentDemandPanel } from "@/components/parent/parent-demand-panel";
 import { Button } from "@/components/ui/button";
 import type { Profile } from "@/types/database";
 
 export const revalidate = 0;
 
-/** 普通家长：仅查看对自己有效需求感兴趣的大学生 */
 export default async function MyInterestedTutorsPage() {
   const supabase = await createClient();
   const {
@@ -26,7 +26,9 @@ export default async function MyInterestedTutorsPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id,role,parent_membership,vip_expires_at,is_banned,ban_until")
+    .select(
+      "id,role,parent_membership,parent_contact_quota,parent_quota_period,vip_expires_at,is_banned,ban_until"
+    )
     .eq("id", user.id)
     .single();
 
@@ -39,6 +41,7 @@ export default async function MyInterestedTutorsPage() {
   }
 
   const isVip = isVipParent(profile as Profile);
+  const browseCtx = await getParentBrowseContext(supabase, profile as Profile);
 
   const [tutors, stats] = await Promise.all([
     fetchInterestedTutorsForParent(supabase, user.id),
@@ -62,7 +65,13 @@ export default async function MyInterestedTutorsPage() {
         </Link>
       </div>
 
-      <InterestedTutorsPanel tutors={tutors} stats={stats} isVip={false} />
+      <ParentDemandPanel
+        tutors={tutors}
+        stats={stats}
+        isVip={isVip}
+        contactQuota={browseCtx.contactQuota}
+        lockedContactTutorId={browseCtx.lockedContactTutorId}
+      />
     </div>
   );
 }

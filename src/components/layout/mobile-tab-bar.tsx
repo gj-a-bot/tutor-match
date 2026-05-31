@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, FileText, MessageCircle, User, GraduationCap } from "lucide-react";
+import { Home, FileText, MessageCircle, User, GraduationCap, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { UnreadBadge } from "@/components/common/unread-badge";
 import { useUnreadMessages } from "@/hooks/use-unread-messages";
@@ -57,6 +57,12 @@ function getParentTabs(): TabItem[] {
         p.startsWith("/my-interested-tutors") ||
         p.startsWith("/tutors") ||
         p.startsWith("/parent"),
+    },
+    {
+      href: "/ai",
+      label: "AI",
+      icon: Sparkles,
+      match: (p) => p.startsWith("/ai"),
     },
     {
       href: "/messages",

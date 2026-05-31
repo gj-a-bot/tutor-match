@@ -22,6 +22,8 @@ export const VIP_BENEFITS = [
   "查看学校认证、证书与完整简历",
   "发起平台投诉与优先客服撮合",
   "平台担保下单与托管结算",
+  "AI 学习伙伴无限对话（普通用户 10 轮/天）",
+  "查看孩子学习进展报告与能力画像",
 ] as const;
 
 export const FREE_PARENT_LIMITS = [
