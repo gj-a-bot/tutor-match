@@ -1,4 +1,16 @@
-/** AI 学习伙伴配置常量 */
+/** AI 学习伙伴 / 小优 配置常量 */
+
+/** 面向用户的产品名称（统一品牌） */
+export const XIAO_YOU_NAME = "小优";
+export const XIAO_YOU_TITLE = "学习助手「小优」";
+export const XIAO_YOU_TAGLINE = "随时提问，小优耐心解答";
+export const XIAO_YOU_GREETING = "你好！我是小优，你的学习助手";
+export const XIAO_YOU_GREETING_HINT =
+  "我只回答学习、作业、考试和孩子成长相关的问题，其他话题请换个和学习有关的问题问我";
+export const XIAO_YOU_SCOPE_HINT =
+  "小优仅解答学习与孩子成长相关话题，娱乐、理财、情感等无关问题不会回答";
+export const XIAO_YOU_THINKING = "小优正在思考…";
+export const XIAO_YOU_AVATAR_LABEL = "优";
 
 /** 小米 MiMo API 配置 */
 export const MIMO_BASE_URL = "https://token-plan-cn.xiaomimimo.com/v1";

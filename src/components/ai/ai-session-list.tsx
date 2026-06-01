@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { MessageCircle, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { XIAO_YOU_AVATAR_LABEL, XIAO_YOU_NAME } from "@/lib/constants/ai";
 import type { AiChatSession } from "@/types/ai";
 
 interface AiSessionListProps {
@@ -21,7 +22,7 @@ export const AiSessionList = memo(function AiSessionList({
       <div className="flex flex-col items-center justify-center py-16 text-gray-400">
         <MessageCircle className="mb-3 h-12 w-12 opacity-30" />
         <p className="text-sm">还没有对话记录</p>
-        <p className="text-xs">点击上方按钮开始第一次 AI 答疑</p>
+        <p className="text-xs">点击上方按钮，向{XIAO_YOU_NAME}提问</p>
       </div>
     );
   }

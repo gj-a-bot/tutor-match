@@ -8,6 +8,11 @@ import { useAiSessions } from "@/hooks/use-ai-sessions";
 import { AiSessionList } from "@/components/ai/ai-session-list";
 import { AiNewSessionDialog } from "@/components/ai/ai-new-session-dialog";
 import { useUser } from "@/hooks/use-user";
+import {
+  XIAO_YOU_NAME,
+  XIAO_YOU_SCOPE_HINT,
+  XIAO_YOU_TITLE,
+} from "@/lib/constants/ai";
 
 export default function AiPartnerPage() {
   const router = useRouter();
@@ -26,7 +31,7 @@ export default function AiPartnerPage() {
   const features = [
     {
       icon: Sparkles,
-      title: "AI 答疑",
+      title: `${XIAO_YOU_NAME}答疑`,
       desc: "随时提问，苏格拉底式引导",
       color: "text-[#00BE6E]",
       bg: "bg-[#00BE6E]/10",
@@ -58,9 +63,12 @@ export default function AiPartnerPage() {
     <div className="page-container pb-24">
       {/* 头部 */}
       <div className="px-4 pt-4 pb-3">
-        <h1 className="text-xl font-bold text-gray-900">AI 学习伙伴</h1>
+        <h1 className="text-xl font-bold text-gray-900">{XIAO_YOU_TITLE}</h1>
         <p className="mt-1 text-sm text-gray-500">
-          你好{profile?.display_name ? `，${profile.display_name}` : ""}！选择学科开始答疑
+          你好{profile?.display_name ? `，${profile.display_name}` : ""}！选择学科，{XIAO_YOU_NAME}来帮你
+        </p>
+        <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
+          {XIAO_YOU_SCOPE_HINT}
         </p>
       </div>
 
@@ -87,7 +95,7 @@ export default function AiPartnerPage() {
           onClick={() => setShowNew(true)}
         >
           <Sparkles className="mr-2 h-5 w-5" />
-          开始新的答疑
+          向{XIAO_YOU_NAME}提问
         </Button>
       </div>
 

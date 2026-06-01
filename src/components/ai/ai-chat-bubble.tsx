@@ -2,6 +2,7 @@
 
 import { memo } from "react";
 import { cn } from "@/lib/utils";
+import { XIAO_YOU_AVATAR_LABEL } from "@/lib/constants/ai";
 import type { AiMessageRole } from "@/types/ai";
 
 interface AiChatBubbleProps {
@@ -25,8 +26,8 @@ export const AiChatBubble = memo(function AiChatBubble({
       )}
     >
       {!isUser && (
-        <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#00BE6E] text-sm text-white">
-          AI
+        <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#00BE6E] text-xs font-bold text-white">
+          {XIAO_YOU_AVATAR_LABEL}
         </div>
       )}
       <div

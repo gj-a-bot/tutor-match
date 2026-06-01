@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { ArrowLeft, Brain, TrendingUp, TrendingDown } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { ABILITY_LEVELS, LEARNING_STYLES } from "@/lib/constants/ai";
+import { ABILITY_LEVELS, LEARNING_STYLES, XIAO_YOU_NAME } from "@/lib/constants/ai";
 import type { StudentAbilityProfile } from "@/types/ai";
 
 export default function AbilityProfilePage() {
@@ -38,7 +38,7 @@ export default function AbilityProfilePage() {
         <div>
           <h1 className="text-lg font-bold text-gray-900">能力画像</h1>
           <p className="text-xs text-gray-400">
-            基于 AI 对话自动分析
+            基于与{XIAO_YOU_NAME}的对话自动分析
           </p>
         </div>
       </div>
@@ -56,7 +56,7 @@ export default function AbilityProfilePage() {
             暂无能力画像
           </p>
           <p className="text-xs text-gray-400">
-            进行至少 5 轮 AI 对话后，系统会自动生成你的能力画像
+            与{XIAO_YOU_NAME}聊满 5 轮后，系统会自动生成你的能力画像
           </p>
           <button
             onClick={() => router.push("/ai")}

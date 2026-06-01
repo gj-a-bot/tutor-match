@@ -1,18 +1,24 @@
 "use client";
 
-import { useEffect, useRef, use } from "react";
+import { useEffect, useRef } from "react";
 import { ArrowLeft, Brain, Target } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { AiChatBubble } from "@/components/ai/ai-chat-bubble";
 import { AiChatInput } from "@/components/ai/ai-chat-input";
 import { useAiChat } from "@/hooks/use-ai-chat";
+import {
+  XIAO_YOU_GREETING,
+  XIAO_YOU_GREETING_HINT,
+  XIAO_YOU_SCOPE_HINT,
+  XIAO_YOU_TAGLINE,
+  XIAO_YOU_THINKING,
+  XIAO_YOU_TITLE,
+  XIAO_YOU_NAME,
+} from "@/lib/constants/ai";
 
-export default function AiChatPage({
-  params,
-}: {
-  params: Promise<{ sessionId: string }>;
-}) {
-  const { sessionId } = use(params);
+export default function AiChatPage() {
+  const params = useParams();
+  const sessionId = params.sessionId as string;
   const router = useRouter();
   const {
     messages,
@@ -50,8 +56,8 @@ export default function AiChatPage({
           <ArrowLeft className="h-5 w-5 text-gray-600" />
         </button>
         <div className="flex-1">
-          <h1 className="text-sm font-semibold text-gray-800">AI 学习伙伴</h1>
-          <p className="text-xs text-gray-400">随时提问，耐心解答</p>
+          <h1 className="text-sm font-semibold text-gray-800">{XIAO_YOU_TITLE}</h1>
+          <p className="text-xs text-gray-400">{XIAO_YOU_TAGLINE}</p>
         </div>
         <div className="flex gap-1.5">
           <button
@@ -83,13 +89,16 @@ export default function AiChatPage({
         ) : messages.length === 0 && !streaming ? (
           <div className="flex flex-col items-center justify-center px-6 py-20 text-center">
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#00BE6E]/10">
-              <span className="text-2xl">🤖</span>
+              <span className="text-2xl font-black text-[#00BE6E]">优</span>
             </div>
             <p className="mb-2 text-base font-medium text-gray-700">
-              你好！我是你的 AI 学习伙伴
+              {XIAO_YOU_GREETING}
             </p>
             <p className="text-sm text-gray-400">
-              有什么学科问题都可以问我，我会引导你思考
+              {XIAO_YOU_GREETING_HINT}
+            </p>
+            <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
+              {XIAO_YOU_SCOPE_HINT}
             </p>
           </div>
         ) : (
@@ -127,7 +136,7 @@ export default function AiChatPage({
       <AiChatInput
         onSend={sendMessage}
         disabled={streaming}
-        placeholder={streaming ? "AI 正在思考…" : "输入你的问题…"}
+        placeholder={streaming ? XIAO_YOU_THINKING : `向${XIAO_YOU_NAME}提问…`}
       />
     </div>
   );

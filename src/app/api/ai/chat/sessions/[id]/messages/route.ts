@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { streamChatCompletion } from "@/lib/ai/mimo-client";
 import { buildChatContext } from "@/lib/ai/session-context";
 import { stripAssessmentTag, extractAndSaveAbility } from "@/lib/ai/ability-extractor";
+import { checkXiaoYouTopic, createXiaoYouRefusalStream } from "@/lib/ai/topic-guard";
 import { checkDailyQuota, trackTokenUsage } from "@/lib/ai/cost-control";
 import { ABILITY_EXTRACT_INTERVAL } from "@/lib/constants/ai";
 
@@ -116,11 +117,44 @@ export async function POST(
       return NextResponse.json({ error: "消息不能为空" }, { status: 400 });
     }
 
+    const trimmedContent = content.trim();
+
+    // 话题边界：偏离学习/孩子相关内容则直接拒绝，不调用大模型
+    const topicCheck = checkXiaoYouTopic(trimmedContent, session.subject);
+    if (!topicCheck.allowed) {
+      await supabase.from("ai_chat_messages").insert({
+        session_id: id,
+        role: "user",
+        content: trimmedContent,
+      });
+      await supabase.from("ai_chat_messages").insert({
+        session_id: id,
+        role: "assistant",
+        content: topicCheck.reply,
+        tokens_used: 0,
+      });
+      await supabase
+        .from("ai_chat_sessions")
+        .update({
+          message_count: (session.message_count ?? 0) + 1,
+          last_message_at: new Date().toISOString(),
+        })
+        .eq("id", id);
+
+      return new Response(createXiaoYouRefusalStream(topicCheck.reply), {
+        headers: {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+          Connection: "keep-alive",
+        },
+      });
+    }
+
     // 保存用户消息
     await supabase.from("ai_chat_messages").insert({
       session_id: id,
       role: "user",
-      content: content.trim(),
+      content: trimmedContent,
     });
 
     // 获取能力画像上下文
