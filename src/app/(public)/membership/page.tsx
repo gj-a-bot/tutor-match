@@ -9,6 +9,7 @@ import {
   VIP_BENEFITS,
   FREE_PARENT_BENEFITS,
 } from "@/lib/platform/membership";
+import { VIP_MEMBERSHIP_PRICE } from "@/lib/platform/membership-upgrade";
 import { VipBadge } from "@/components/platform/vip-badge";
 import { Button } from "@/components/ui/button";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
@@ -93,7 +94,8 @@ export default function MembershipPage() {
         <Box className="rounded-xl border-2 border-[#00BE6E] bg-[#E8FFF3]/30 p-6 shadow-card">
           <h2 className="font-semibold text-[#00A35C]">VIP 家长（会员）</h2>
           <p className="mt-2 text-3xl font-bold text-[#00BE6E]">
-            ¥99<span className="text-base font-normal text-gray-500">/年</span>
+            ¥{VIP_MEMBERSHIP_PRICE}
+            <span className="text-base font-normal text-gray-500">/年</span>
           </p>
           <ul className="mt-4 space-y-2.5 text-sm text-gray-700">
             {VIP_BENEFITS.map((item) => (

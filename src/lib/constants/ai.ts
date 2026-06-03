@@ -6,9 +6,9 @@ export const XIAO_YOU_TITLE = "学习助手「小优」";
 export const XIAO_YOU_TAGLINE = "随时提问，小优耐心解答";
 export const XIAO_YOU_GREETING = "你好！我是小优，你的学习助手";
 export const XIAO_YOU_GREETING_HINT =
-  "我只回答学习、作业、考试和孩子成长相关的问题，其他话题请换个和学习有关的问题问我";
+  "学习、作业、考试和孩子成长相关的问题都可以问我";
 export const XIAO_YOU_SCOPE_HINT =
-  "小优仅解答学习与孩子成长相关话题，娱乐、理财、情感等无关问题不会回答";
+  "专注学习辅导；明显与学习无关的话题我会礼貌引导回来";
 export const XIAO_YOU_THINKING = "小优正在思考…";
 export const XIAO_YOU_AVATAR_LABEL = "优";
 
@@ -51,6 +51,20 @@ export const AI_GRADES = [
   "高三",
   "大学",
 ] as const;
+
+/** 首页快捷学科（一键开聊） */
+export const AI_POPULAR_SUBJECTS = ["数学", "英语", "物理", "化学", "语文"] as const;
+
+/** 新对话推荐首问（按学科） */
+export function getStarterQuestions(subject: string): string[] {
+  const s = subject.trim() || "学习";
+  return [
+    `这道${s}题我不太会，能一步步引导我吗？`,
+    `请帮我梳理${s}本章的重点和常见易错点`,
+    `我${s}基础比较弱，该怎么制定复习计划？`,
+    `能出一道${s}练习题并讲解思路吗？`,
+  ];
+}
 
 /** 学习风格标签 */
 export const LEARNING_STYLES: Record<string, string> = {

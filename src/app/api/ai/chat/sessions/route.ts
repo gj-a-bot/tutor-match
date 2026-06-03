@@ -1,5 +1,25 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { checkDailyQuota } from "@/lib/ai/cost-control";
+import {
+  AI_VIP_REQUIRED_CODE,
+  AI_VIP_REQUIRED_MESSAGE,
+  canUseAiPartner,
+} from "@/lib/ai/access";
+
+function mapAiDbError(message: string): string {
+  if (
+    /ai_chat_sessions/i.test(message) &&
+    (/does not exist/i.test(message) || /schema cache/i.test(message))
+  ) {
+    return "AI 对话表尚未创建，请在 Supabase SQL Editor 执行 supabase/migrations/017_ai_learning_partner.sql";
+  }
+  if (/row-level security/i.test(message)) {
+    return "创建对话权限不足，请联系管理员检查数据库策略";
+  }
+  return message;
+}
 
 /** GET: 列出当前用户的 AI 对话会话 */
 export async function GET() {
@@ -12,6 +32,12 @@ export async function GET() {
       return NextResponse.json({ error: "请先登录" }, { status: 401 });
     }
 
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("id, role, parent_membership, vip_expires_at, is_banned, ban_until")
+      .eq("id", user.id)
+      .single();
+
     const { data: sessions, error } = await supabase
       .from("ai_chat_sessions")
       .select("id, subject, grade, title, message_count, total_tokens, last_message_at, created_at")
@@ -20,10 +46,27 @@ export async function GET() {
       .limit(50);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json(
+        { error: mapAiDbError(error.message) },
+        { status: 500 }
+      );
     }
 
-    return NextResponse.json({ sessions: sessions ?? [] });
+    const quota = profile
+      ? await checkDailyQuota(supabase, profile)
+      : { allowed: true, remaining: 10, limit: 10 };
+
+    const aiAccess = canUseAiPartner(profile);
+
+    return NextResponse.json({
+      sessions: sessions ?? [],
+      quota: {
+        remaining: quota.remaining,
+        limit: quota.limit,
+        allowed: quota.allowed && aiAccess,
+      },
+      aiAccess,
+    });
   } catch (err) {
     console.error("GET /api/ai/chat/sessions:", err);
     return NextResponse.json({ error: "服务器错误" }, { status: 500 });
@@ -41,10 +84,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "请先登录" }, { status: 401 });
     }
 
-    // 检查用户角色
     const { data: profile } = await supabase
       .from("profiles")
-      .select("id, role, display_name")
+      .select("id, role, display_name, parent_membership, vip_expires_at, is_banned, ban_until")
       .eq("id", user.id)
       .single();
 
@@ -53,7 +95,13 @@ export async function POST(request: Request) {
     }
     if (profile.role === "tutor") {
       return NextResponse.json(
-        { error: "学习伙伴功能仅面向学生/家长" },
+        { error: "学习伙伴功能仅面向 VIP 家长" },
+        { status: 403 }
+      );
+    }
+    if (!canUseAiPartner(profile)) {
+      return NextResponse.json(
+        { error: AI_VIP_REQUIRED_MESSAGE, code: AI_VIP_REQUIRED_CODE },
         { status: 403 }
       );
     }
@@ -69,7 +117,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "请选择学科" }, { status: 400 });
     }
 
-    const { data: session, error } = await supabase
+    const admin = createAdminClient();
+    const { data: session, error } = await admin
       .from("ai_chat_sessions")
       .insert({
         user_id: user.id,
@@ -81,7 +130,11 @@ export async function POST(request: Request) {
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error("POST /api/ai/chat/sessions insert:", error.message);
+      return NextResponse.json(
+        { error: mapAiDbError(error.message) },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({ session });

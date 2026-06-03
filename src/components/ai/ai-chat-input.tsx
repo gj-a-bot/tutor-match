@@ -63,7 +63,7 @@ export const AiChatInput = memo(function AiChatInput({
           onClick={handleSend}
           disabled={disabled || !value.trim()}
           className={cn(
-            "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-all",
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-all touch-manipulation",
             value.trim() && !disabled
               ? "bg-[#00BE6E] text-white hover:bg-[#00A35C] active:scale-95"
               : "bg-gray-200 text-gray-400"

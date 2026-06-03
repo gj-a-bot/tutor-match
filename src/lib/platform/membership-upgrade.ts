@@ -11,7 +11,7 @@ import { invalidateProfileCache } from "@/lib/profile/fetch-profile";
 import type { SupportIntent } from "@/types/platform";
 import { safeQuery } from "@/lib/supabase/safe-query";
 
-export const VIP_MEMBERSHIP_PRICE = 99;
+export const VIP_MEMBERSHIP_PRICE = 199;
 export const VIP_MEMBERSHIP_INTENT: SupportIntent = "membership_upgrade";
 export const VIP_MEMBERSHIP_SUMMARY = `VIP会员开通 · ¥${VIP_MEMBERSHIP_PRICE}/年`;
 

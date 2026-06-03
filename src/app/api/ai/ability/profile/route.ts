@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import {
+  AI_VIP_REQUIRED_CODE,
+  AI_VIP_REQUIRED_MESSAGE,
+  canUseAiPartner,
+} from "@/lib/ai/access";
 
 /** GET: 获取当前学生的能力画像（所有学科） */
 export async function GET(request: Request) {
@@ -10,6 +15,19 @@ export async function GET(request: Request) {
     } = await supabase.auth.getUser();
     if (!user) {
       return NextResponse.json({ error: "请先登录" }, { status: 401 });
+    }
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, parent_membership, vip_expires_at, is_banned, ban_until")
+      .eq("id", user.id)
+      .single();
+
+    if (!canUseAiPartner(profile)) {
+      return NextResponse.json(
+        { error: AI_VIP_REQUIRED_MESSAGE, code: AI_VIP_REQUIRED_CODE },
+        { status: 403 }
+      );
     }
 
     const url = new URL(request.url);

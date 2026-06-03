@@ -5,11 +5,17 @@ import { ArrowLeft, Target, Star, MapPin, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { SUBJECT_GROUPS } from "@/lib/constants/subjects";
+import { AiVipBlocked } from "@/components/ai/ai-vip-blocked";
+import { useUser } from "@/hooks/use-user";
+import { getAiAccessDeniedReason } from "@/lib/ai/access";
+import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { AiMatchRecommendation, MatchRecommendationTutor } from "@/types/ai";
 
 export default function AiMatchPage() {
   const router = useRouter();
+  const { user, profile, authLoading, profileLoading } = useUser();
+  const accessDenied = getAiAccessDeniedReason(user, profile);
   const [subject, setSubject] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AiMatchRecommendation | null>(null);
@@ -57,6 +63,18 @@ export default function AiMatchPage() {
       setLoading(false);
     }
   };
+
+  if (authLoading || profileLoading) {
+    return (
+      <div className="page-container px-4 py-8">
+        <ProfileFormSkeleton />
+      </div>
+    );
+  }
+
+  if (accessDenied) {
+    return <AiVipBlocked reason={accessDenied} />;
+  }
 
   return (
     <div className="page-container pb-24">

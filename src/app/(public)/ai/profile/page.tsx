@@ -4,10 +4,16 @@ import { useState, useEffect } from "react";
 import { ArrowLeft, Brain, TrendingUp, TrendingDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ABILITY_LEVELS, LEARNING_STYLES, XIAO_YOU_NAME } from "@/lib/constants/ai";
+import { AiVipBlocked } from "@/components/ai/ai-vip-blocked";
+import { useUser } from "@/hooks/use-user";
+import { getAiAccessDeniedReason } from "@/lib/ai/access";
+import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import type { StudentAbilityProfile } from "@/types/ai";
 
 export default function AbilityProfilePage() {
   const router = useRouter();
+  const { user, profile, authLoading, profileLoading } = useUser();
+  const accessDenied = getAiAccessDeniedReason(user, profile);
   const [profiles, setProfiles] = useState<StudentAbilityProfile[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -24,6 +30,18 @@ export default function AbilityProfilePage() {
       }
     })();
   }, []);
+
+  if (authLoading || profileLoading) {
+    return (
+      <div className="page-container px-4 py-8">
+        <ProfileFormSkeleton />
+      </div>
+    );
+  }
+
+  if (accessDenied) {
+    return <AiVipBlocked reason={accessDenied} />;
+  }
 
   return (
     <div className="page-container pb-24">

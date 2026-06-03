@@ -25,7 +25,11 @@ export function isChunkLoadError(message: string): boolean {
     m.includes("dynamic import failed") ||
     m.includes("loading css chunk") ||
     m.includes("importing a module script failed") ||
-    m.includes("error loading dynamically imported module")
+    m.includes("error loading dynamically imported module") ||
+    // 旧 chunk 404 返回 HTML，浏览器解析为 JS 时报此错
+    m.includes("invalid or unexpected token") ||
+    m.includes("unexpected token '<'") ||
+    m.includes("unexpected token '<!'")
   );
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { isMembershipUpgradeConversation } from "@/lib/platform/membership-upgrade";
+import { isMembershipUpgradeConversation, VIP_MEMBERSHIP_PRICE } from "@/lib/platform/membership-upgrade";
 import {
   ORDER_STATUS_LABEL,
   PAYMENT_STATUS_LABEL,
@@ -125,7 +125,7 @@ export function CsOrderContextCard({ ctx, loading }: CsOrderContextCardProps) {
             <span className="text-sm font-semibold text-amber-900">VIP 会员开通</span>
           </div>
           <p className="mt-2 text-xs text-gray-700">
-            会员费 ¥{conv.match_amount ?? 99}/年 · {conv.summary ?? "待家长付款"}
+            会员费 ¥{conv.match_amount ?? VIP_MEMBERSHIP_PRICE}/年 · {conv.summary ?? "待家长付款"}
           </p>
         </div>
       </div>

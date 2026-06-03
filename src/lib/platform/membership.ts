@@ -32,6 +32,7 @@ export const FREE_PARENT_BENEFITS = [
 ] as const;
 
 export const VIP_BENEFITS = [
+  "小优 AI 学习助手（答疑、能力画像、智能匹配）",
   "无限发布家教需求",
   "发布的需求优先展示在首页",
   "可主动联系更多学生（客服撮合）",

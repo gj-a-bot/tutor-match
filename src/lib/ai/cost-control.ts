@@ -23,6 +23,11 @@ export async function checkDailyQuota(
   }
 
   const isVip = isVipParent(profile as Profile);
+
+  // 普通家长不可使用小优，避免消耗 AI token
+  if (profile.role === "parent" && !isVip) {
+    return { allowed: false, remaining: 0, limit: 0 };
+  }
   const limit = isVip ? DAILY_LIMIT_VIP : DAILY_LIMIT_FREE;
 
   // 先获取用户的所有 session ID

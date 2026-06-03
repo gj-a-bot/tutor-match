@@ -6,6 +6,15 @@ import { stripAssessmentTag, extractAndSaveAbility } from "@/lib/ai/ability-extr
 import { checkXiaoYouTopic, createXiaoYouRefusalStream } from "@/lib/ai/topic-guard";
 import { checkDailyQuota, trackTokenUsage } from "@/lib/ai/cost-control";
 import { ABILITY_EXTRACT_INTERVAL } from "@/lib/constants/ai";
+import {
+  isMimoApiKeyConfigured,
+  mapAiServiceError,
+} from "@/lib/ai/ai-service-errors";
+import {
+  AI_VIP_REQUIRED_CODE,
+  AI_VIP_REQUIRED_MESSAGE,
+  canUseAiPartner,
+} from "@/lib/ai/access";
 
 /** GET: 获取会话历史消息 */
 export async function GET(
@@ -89,6 +98,24 @@ export async function POST(
       return NextResponse.json({ error: "账号信息加载失败" }, { status: 400 });
     }
 
+    if (!canUseAiPartner(profile)) {
+      return NextResponse.json(
+        { error: AI_VIP_REQUIRED_MESSAGE, code: AI_VIP_REQUIRED_CODE },
+        { status: 403 }
+      );
+    }
+
+    if (!isMimoApiKeyConfigured()) {
+      return NextResponse.json(
+        {
+          error:
+            "小优 AI 尚未配置。请在 .env.local 添加有效的 MIMO_API_KEY，保存后重启开发服务器",
+          code: "AI_NOT_CONFIGURED",
+        },
+        { status: 503 }
+      );
+    }
+
     // 检查每日额度
     const quota = await checkDailyQuota(supabase, profile as import("@/types/database").Profile);
     if (!quota.allowed) {
@@ -119,8 +146,20 @@ export async function POST(
 
     const trimmedContent = content.trim();
 
-    // 话题边界：偏离学习/孩子相关内容则直接拒绝，不调用大模型
-    const topicCheck = checkXiaoYouTopic(trimmedContent, session.subject);
+    const { data: lastMessage } = await supabase
+      .from("ai_chat_messages")
+      .select("role, content")
+      .eq("session_id", id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    // 话题边界：学习会话内默认放行，仅拦截明确偏离话题的内容
+    const topicCheck = checkXiaoYouTopic(trimmedContent, session.subject, {
+      inLearningSession: true,
+      lastAssistantMessage:
+        lastMessage?.role === "assistant" ? lastMessage.content : null,
+    });
     if (!topicCheck.allowed) {
       await supabase.from("ai_chat_messages").insert({
         session_id: id,
@@ -281,6 +320,10 @@ export async function POST(
     });
   } catch (err) {
     console.error("POST /api/ai/chat/sessions/[id]/messages:", err);
-    return NextResponse.json({ error: "服务器错误" }, { status: 500 });
+    const mapped = mapAiServiceError(err);
+    return NextResponse.json(
+      { error: mapped.message, code: mapped.code },
+      { status: mapped.status }
+    );
   }
 }

@@ -40,13 +40,15 @@ export function GlobalChunkRecovery() {
 
     const onError = (event: ErrorEvent) => {
       const reason = event.error ?? event.message ?? "";
+      const msg = event.message ?? "";
       if (
         !isChunkLoadErrorReason(reason) &&
-        !isChunkLoadError(event.message ?? "")
+        !isChunkLoadError(msg) &&
+        !(event.error instanceof SyntaxError && isChunkLoadError(msg))
       ) {
         return;
       }
-      handleChunkFailure(reason, notify);
+      handleChunkFailure(reason || msg, notify);
     };
 
     const onRejection = (event: PromiseRejectionEvent) => {

@@ -1,6 +1,28 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { findMatchingTutors } from "@/lib/ai/matching";
+import {
+  AI_VIP_REQUIRED_CODE,
+  AI_VIP_REQUIRED_MESSAGE,
+  canUseAiPartner,
+} from "@/lib/ai/access";
+
+async function requireAiAccess(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role, parent_membership, vip_expires_at, is_banned, ban_until")
+    .eq("id", userId)
+    .single();
+
+  if (!canUseAiPartner(profile)) {
+    return NextResponse.json(
+      { error: AI_VIP_REQUIRED_MESSAGE, code: AI_VIP_REQUIRED_CODE },
+      { status: 403 }
+    );
+  }
+
+  return null;
+}
 
 /** POST: 触发智能匹配推荐 */
 export async function POST(request: Request) {
@@ -12,6 +34,9 @@ export async function POST(request: Request) {
     if (!user) {
       return NextResponse.json({ error: "请先登录" }, { status: 401 });
     }
+
+    const denied = await requireAiAccess(supabase, user.id);
+    if (denied) return denied;
 
     const body = await request.json();
     const { subject, budgetMin, budgetMax, teachingMode } = body as {
@@ -84,6 +109,9 @@ export async function GET() {
     if (!user) {
       return NextResponse.json({ error: "请先登录" }, { status: 401 });
     }
+
+    const denied = await requireAiAccess(supabase, user.id);
+    if (denied) return denied;
 
     const { data: recommendations, error } = await supabase
       .from("ai_match_recommendations")

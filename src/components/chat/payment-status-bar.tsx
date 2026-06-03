@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Box } from "@/components/ui/box";
 import type { ManualPaymentStatus } from "@/types/platform";
-import { isMembershipUpgradeConversation } from "@/lib/platform/membership-upgrade";
+import { isMembershipUpgradeConversation, VIP_MEMBERSHIP_PRICE } from "@/lib/platform/membership-upgrade";
 
 const STATUS_HINT: Partial<Record<ManualPaymentStatus, string>> = {
   match_confirmed: "客服已确认学习安排，请等待收款码。",
@@ -79,7 +79,7 @@ export function PaymentStatusBar({ chatId, isParent }: PaymentStatusBarProps) {
   const hint = isMembership
     ? status === "payment_submitted"
       ? "已提交付款，请等待客服核实到账后自动开通 VIP。"
-      : "请添加企业微信客服并完成 ¥99 会员费付款，付款后点击「我已付款」。"
+      : `请添加企业微信客服并完成 ¥${VIP_MEMBERSHIP_PRICE} 会员费付款，付款后点击「我已付款」。`
     : STATUS_HINT[status];
 
   return (

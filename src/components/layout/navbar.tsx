@@ -26,11 +26,7 @@ function buildNavItems(profile: Profile | null | undefined) {
     items.push({ href: "/parent", label: "找学长" });
   }
 
-  if (
-    profile?.role === "parent" ||
-    profile?.role === "tutor" ||
-    profile?.role === "admin"
-  ) {
+  if (profile?.role === "parent" || profile?.role === "admin") {
     items.push({
       href: "/ai",
       label: XIAO_YOU_NAME,

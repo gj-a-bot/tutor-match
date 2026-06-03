@@ -5,15 +5,23 @@ import type { AiChatSession, CreateSessionInput } from "@/types/ai";
 
 interface UseAiSessionsReturn {
   sessions: AiChatSession[];
+  quota: { remaining: number; limit: number; allowed: boolean } | null;
   loading: boolean;
   error: string;
-  createSession: (input: CreateSessionInput) => Promise<AiChatSession | null>;
+  createSession: (
+    input: CreateSessionInput
+  ) => Promise<{ session: AiChatSession | null; error?: string }>;
   deleteSession: (id: string) => Promise<void>;
   reload: () => Promise<void>;
 }
 
 export function useAiSessions(): UseAiSessionsReturn {
   const [sessions, setSessions] = useState<AiChatSession[]>([]);
+  const [quota, setQuota] = useState<{
+    remaining: number;
+    limit: number;
+    allowed: boolean;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -28,6 +36,7 @@ export function useAiSessions(): UseAiSessionsReturn {
       }
       const data = await res.json();
       setSessions(data.sessions ?? []);
+      setQuota(data.quota ?? null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "加载失败");
     }
@@ -35,24 +44,33 @@ export function useAiSessions(): UseAiSessionsReturn {
   }, []);
 
   const createSession = useCallback(
-    async (input: CreateSessionInput): Promise<AiChatSession | null> => {
+    async (
+      input: CreateSessionInput
+    ): Promise<{ session: AiChatSession | null; error?: string }> => {
+      setError("");
       try {
         const res = await fetch("/api/ai/chat/sessions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(input),
         });
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          const data = await res.json();
-          throw new Error(data.error ?? "创建失败");
+          const msg =
+            (data as { error?: string }).error ??
+            (res.status === 500
+              ? "服务器错误，请稍后重试或联系管理员"
+              : "创建失败");
+          setError(msg);
+          return { session: null, error: msg };
         }
-        const data = await res.json();
-        const session = data.session as AiChatSession;
+        const session = (data as { session: AiChatSession }).session;
         setSessions((prev) => [session, ...prev]);
-        return session;
+        return { session };
       } catch (e) {
-        setError(e instanceof Error ? e.message : "创建失败");
-        return null;
+        const msg = e instanceof Error ? e.message : "创建失败";
+        setError(msg);
+        return { session: null, error: msg };
       }
     },
     []
@@ -77,5 +95,5 @@ export function useAiSessions(): UseAiSessionsReturn {
     void reload();
   }, [reload]);
 
-  return { sessions, loading, error, createSession, deleteSession, reload };
+  return { sessions, quota, loading, error, createSession, deleteSession, reload };
 }
