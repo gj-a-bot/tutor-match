@@ -63,6 +63,7 @@ export function getStarterQuestions(subject: string): string[] {
     `请帮我梳理${s}本章的重点和常见易错点`,
     `我${s}基础比较弱，该怎么制定复习计划？`,
     `能出一道${s}练习题并讲解思路吗？`,
+    `孩子${s}比较弱，帮我找一位合适的学长`,
   ];
 }
 

@@ -34,6 +34,7 @@ export default function AiChatPage() {
     loading,
     streaming,
     streamingContent,
+    streamingMetadata,
     error,
     sendMessage,
     loadMessages,
@@ -162,12 +163,14 @@ export default function AiChatPage() {
                 key={msg.id}
                 role={msg.role}
                 content={msg.content}
+                metadata={msg.metadata}
               />
             ))}
             {streaming && streamingContent && (
               <AiChatBubble
                 role="assistant"
                 content={streamingContent}
+                metadata={streamingMetadata}
                 isStreaming
               />
             )}

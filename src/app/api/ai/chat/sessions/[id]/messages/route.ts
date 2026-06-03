@@ -15,6 +15,11 @@ import {
   AI_VIP_REQUIRED_MESSAGE,
   canUseAiPartner,
 } from "@/lib/ai/access";
+import {
+  createChatMatchStream,
+  runChatTutorMatch,
+} from "@/lib/ai/chat-match";
+import type { TutorMatchMessageMetadata } from "@/types/ai";
 
 /** GET: 获取会话历史消息 */
 export async function GET(
@@ -50,7 +55,7 @@ export async function GET(
 
     let query = supabase
       .from("ai_chat_messages")
-      .select("id, role, content, tokens_used, created_at")
+      .select("id, role, content, tokens_used, metadata, created_at")
       .eq("session_id", id)
       .order("created_at", { ascending: true })
       .limit(limit);
@@ -195,6 +200,50 @@ export async function POST(
       role: "user",
       content: trimmedContent,
     });
+
+    // 对话内「帮我找学长」→ 触发智能匹配（不消耗大模型对话 token）
+    const matchResult = await runChatTutorMatch({
+      supabase,
+      userId: user.id,
+      sessionId: id,
+      subject: session.subject,
+      grade: session.grade,
+      userMessage: trimmedContent,
+    });
+
+    if (!matchResult.skipped) {
+      const assistantMeta = matchResult.metadata as TutorMatchMessageMetadata | null;
+
+      await supabase.from("ai_chat_messages").insert({
+        session_id: id,
+        role: "assistant",
+        content: matchResult.reply,
+        tokens_used: 0,
+        metadata: assistantMeta,
+      });
+
+      await supabase
+        .from("ai_chat_sessions")
+        .update({
+          message_count: (session.message_count ?? 0) + 1,
+          last_message_at: new Date().toISOString(),
+        })
+        .eq("id", id);
+
+      return new Response(
+        createChatMatchStream({
+          reply: matchResult.reply,
+          metadata: assistantMeta,
+        }),
+        {
+          headers: {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            Connection: "keep-alive",
+          },
+        }
+      );
+    }
 
     // 获取能力画像上下文
     const { data: abilityProfile } = await supabase

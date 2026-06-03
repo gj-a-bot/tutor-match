@@ -3,20 +3,29 @@
 import { memo } from "react";
 import { cn } from "@/lib/utils";
 import { XIAO_YOU_AVATAR_LABEL } from "@/lib/constants/ai";
-import type { AiMessageRole } from "@/types/ai";
+import { AiChatMatchCards } from "@/components/ai/ai-chat-match-cards";
+import type { AiMessageRole, TutorMatchMessageMetadata } from "@/types/ai";
 
 interface AiChatBubbleProps {
   role: AiMessageRole;
   content: string;
   isStreaming?: boolean;
+  metadata?: TutorMatchMessageMetadata | Record<string, unknown> | null;
 }
 
 export const AiChatBubble = memo(function AiChatBubble({
   role,
   content,
   isStreaming,
+  metadata,
 }: AiChatBubbleProps) {
   const isUser = role === "user";
+  const matchMeta =
+    metadata &&
+    typeof metadata === "object" &&
+    (metadata as TutorMatchMessageMetadata).type === "tutor_match"
+      ? (metadata as TutorMatchMessageMetadata)
+      : null;
 
   return (
     <div
@@ -52,6 +61,9 @@ export const AiChatBubble = memo(function AiChatBubble({
             <span className="h-2 w-2 animate-bounce rounded-full bg-gray-400 [animation-delay:300ms]" />
           </div>
         ) : null}
+        {matchMeta && !isStreaming && (
+          <AiChatMatchCards metadata={matchMeta} />
+        )}
       </div>
       {isUser && (
         <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F9A825] text-sm text-white">

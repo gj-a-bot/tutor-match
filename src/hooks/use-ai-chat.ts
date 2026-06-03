@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
-import type { AiChatMessage } from "@/types/ai";
+import type { AiChatMessage, TutorMatchMessageMetadata } from "@/types/ai";
 
 interface UseAiChatReturn {
   messages: AiChatMessage[];
   loading: boolean;
   streaming: boolean;
   streamingContent: string;
+  streamingMetadata: TutorMatchMessageMetadata | null;
   error: string;
   sendMessage: (content: string) => Promise<void>;
   loadMessages: () => Promise<void>;
@@ -18,6 +19,8 @@ export function useAiChat(sessionId: string | null): UseAiChatReturn {
   const [loading, setLoading] = useState(false);
   const [streaming, setStreaming] = useState(false);
   const [streamingContent, setStreamingContent] = useState("");
+  const [streamingMetadata, setStreamingMetadata] =
+    useState<TutorMatchMessageMetadata | null>(null);
   const [error, setError] = useState("");
   const abortRef = useRef<AbortController | null>(null);
 
@@ -46,8 +49,8 @@ export function useAiChat(sessionId: string | null): UseAiChatReturn {
       setError("");
       setStreaming(true);
       setStreamingContent("");
+      setStreamingMetadata(null);
 
-      // 先把用户消息加到列表
       const userMsg: AiChatMessage = {
         id: `temp-${Date.now()}`,
         session_id: sessionId,
@@ -82,10 +85,10 @@ export function useAiChat(sessionId: string | null): UseAiChatReturn {
           throw new Error("响应为空");
         }
 
-        // 读取 SSE 流
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let fullContent = "";
+        let doneMetadata: TutorMatchMessageMetadata | null = null;
 
         while (true) {
           const { done, value } = await reader.read();
@@ -99,30 +102,45 @@ export function useAiChat(sessionId: string | null): UseAiChatReturn {
             const data = line.slice(6).trim();
 
             try {
-              const parsed = JSON.parse(data);
+              const parsed = JSON.parse(data) as {
+                type?: string;
+                content?: string;
+                error?: string;
+                metadata?: TutorMatchMessageMetadata | null;
+              };
               if (parsed.type === "token" && parsed.content) {
                 fullContent += parsed.content;
                 setStreamingContent(fullContent);
+              } else if (parsed.type === "done") {
+                if (
+                  parsed.metadata &&
+                  parsed.metadata.type === "tutor_match"
+                ) {
+                  doneMetadata = parsed.metadata;
+                  setStreamingMetadata(parsed.metadata);
+                }
               } else if (parsed.type === "error") {
                 throw new Error(parsed.error);
               }
             } catch (parseErr) {
-              if (parseErr instanceof Error && parseErr.message !== "Unexpected token 'd'") {
+              if (
+                parseErr instanceof Error &&
+                parseErr.message !== "Unexpected token 'd'"
+              ) {
                 throw parseErr;
               }
             }
           }
         }
 
-        // 流式完成，把 AI 回复加到消息列表
         if (fullContent) {
           const assistantMsg: AiChatMessage = {
-            id: `temp-${Date.now()}`,
+            id: `temp-${Date.now() + 1}`,
             session_id: sessionId,
             role: "assistant",
             content: fullContent,
             tokens_used: 0,
-            metadata: null,
+            metadata: doneMetadata,
             created_at: new Date().toISOString(),
           };
           setMessages((prev) => [...prev, assistantMsg]);
@@ -133,6 +151,7 @@ export function useAiChat(sessionId: string | null): UseAiChatReturn {
       } finally {
         setStreaming(false);
         setStreamingContent("");
+        setStreamingMetadata(null);
         abortRef.current = null;
       }
     },
@@ -144,6 +163,7 @@ export function useAiChat(sessionId: string | null): UseAiChatReturn {
     loading,
     streaming,
     streamingContent,
+    streamingMetadata,
     error,
     sendMessage,
     loadMessages,

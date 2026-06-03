@@ -63,6 +63,14 @@ export interface MatchRecommendationTutor {
   reasons: string[];
 }
 
+/** 聊天内嵌的学长匹配结果 metadata */
+export interface TutorMatchMessageMetadata {
+  type: "tutor_match";
+  summary?: string;
+  tutors: MatchRecommendationTutor[];
+  recommendationId?: string;
+}
+
 export interface AiMatchRecommendation {
   id: string;
   student_user_id: string;
@@ -148,6 +156,8 @@ export interface SendMessageInput {
 /** 匹配推荐请求 */
 export interface RecommendInput {
   subject: string;
+  requestId?: string;
+  childDescription?: string;
   budgetMin?: number;
   budgetMax?: number;
   teachingMode?: "online" | "offline" | "both";

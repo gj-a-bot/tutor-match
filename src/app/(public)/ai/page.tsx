@@ -62,7 +62,7 @@ export default function AiPartnerPage() {
     {
       icon: Target,
       title: "智能匹配",
-      desc: "推荐最适合的学长",
+      desc: "按孩子情况推荐最合适的学长",
       color: "text-[#F9A825]",
       bg: "bg-[#F9A825]/10",
     },

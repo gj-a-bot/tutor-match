@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { StudentAbilityProfile, MatchRecommendationTutor } from "@/types/ai";
 import type { TutorProfile } from "@/types/database";
 import { MATCH_TOP_N } from "@/lib/constants/ai";
+import type { ChildMatchContext } from "@/lib/ai/match-context";
+import { rerankTutorsWithAi } from "@/lib/ai/match-rerank";
 
 // ============================================================
 // 匹配评分维度
@@ -12,6 +14,10 @@ interface MatchScore {
   dimensions: {
     subjectFit: number;
     weaknessCoverage: number;
+    childDescriptionFit: number;
+    gradeFit: number;
+    regionFit: number;
+    teachingModeFit: number;
     reputation: number;
     priceFit: number;
     availability: number;
@@ -20,7 +26,130 @@ interface MatchScore {
   reasons: string[];
 }
 
-/** 相关学科映射 */
+/** 从描述中提取关键词（简易分词） */
+function extractKeywords(text: string): string[] {
+  if (!text.trim()) return [];
+  const chunks = text
+    .replace(/[，。！？、；：\n\r]/g, " ")
+    .split(/\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 2);
+  const unique = [...new Set(chunks)];
+  return unique.slice(0, 30);
+}
+
+/** 家长描述与学长资料契合度 (0-20) */
+function calcChildDescriptionFit(
+  childDescription: string,
+  tutor: TutorProfile
+): { score: number; reasons: string[] } {
+  const keywords = extractKeywords(childDescription);
+  if (keywords.length === 0) {
+    return { score: 8, reasons: [] };
+  }
+
+  const haystack = [
+    tutor.bio ?? "",
+    tutor.experience ?? "",
+    tutor.tags.join(" "),
+    tutor.subjects.join(" "),
+    tutor.available_times ?? "",
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  const reasons: string[] = [];
+  let matched = 0;
+
+  for (const kw of keywords) {
+    const lower = kw.toLowerCase();
+    if (haystack.includes(lower)) {
+      matched++;
+      if (reasons.length < 2 && kw.length >= 2) {
+        reasons.push(`契合「${kw}」`);
+      }
+    }
+  }
+
+  const ratio = matched / keywords.length;
+  return {
+    score: Math.min(20, Math.round(ratio * 20) + (matched > 0 ? 4 : 0)),
+    reasons,
+  };
+}
+
+/** 年级适配 (0-10) */
+function calcGradeFit(
+  childGrade: string | null,
+  tutor: TutorProfile
+): { score: number; reason: string } {
+  if (!childGrade) return { score: 5, reason: "" };
+
+  const text = [
+    tutor.bio ?? "",
+    tutor.experience ?? "",
+    tutor.tags.join(" "),
+  ].join(" ");
+
+  const gradeHints = ["幼儿园", "学前", "小学", "初中", "高中", "初一", "初二", "初三", "高一", "高二", "高三"];
+  const childHint = gradeHints.find((g) => childGrade.includes(g)) ?? childGrade.slice(0, 2);
+
+  if (text.includes(childGrade) || text.includes(childHint)) {
+    return { score: 10, reason: `有${childGrade}辅导经验` };
+  }
+
+  if (childGrade.includes("小学") && /小学|启蒙|基础/.test(text)) {
+    return { score: 8, reason: "适合小学阶段" };
+  }
+  if (/初|中考/.test(childGrade) && /中考|初中/.test(text)) {
+    return { score: 8, reason: "有中考/初中经验" };
+  }
+  if (/高|高考/.test(childGrade) && /高考|高中/.test(text)) {
+    return { score: 8, reason: "有高考/高中经验" };
+  }
+
+  return { score: 4, reason: "" };
+}
+
+/** 地区适配 (0-8) */
+function calcRegionFit(
+  region: string | null,
+  tutor: TutorProfile
+): { score: number; reason: string } {
+  if (!region) return { score: 4, reason: "" };
+  const regions = tutor.regions ?? [];
+  if (regions.some((r) => region.includes(r) || r.includes(region))) {
+    return { score: 8, reason: "地区匹配" };
+  }
+  if ((tutor.bio ?? "").includes(region)) {
+    return { score: 6, reason: "可覆盖该地区" };
+  }
+  if (tutor.teaching_mode === "online") {
+    return { score: 5, reason: "支持线上" };
+  }
+  return { score: 0, reason: "" };
+}
+
+/** 上课方式适配 (0-7) */
+function calcTeachingModeFit(
+  mode: string | null,
+  tutor: TutorProfile
+): { score: number; reason: string } {
+  if (!mode || mode === "both") return { score: 4, reason: "" };
+  if (tutor.teaching_mode === "both" || tutor.teaching_mode === mode) {
+    return {
+      score: 7,
+      reason: mode === "online" ? "支持线上授课" : "支持上门/线下",
+    };
+  }
+  return { score: 0, reason: "" };
+}
+
+function tutorMatchesSubject(targetSubject: string, tutor: TutorProfile): boolean {
+  if (tutor.subjects.includes(targetSubject)) return true;
+  const related = RELATED_SUBJECTS[targetSubject] ?? [];
+  return tutor.subjects.some((s) => related.includes(s));
+}
 const RELATED_SUBJECTS: Record<string, string[]> = {
   数学: ["物理", "化学", "编程"],
   物理: ["数学", "化学"],
@@ -182,10 +311,11 @@ function calcExperience(tutor: TutorProfile): number {
 export function calculateMatchScore(
   tutor: TutorProfile,
   abilityProfile: StudentAbilityProfile | null,
-  targetSubject: string,
-  budgetMin?: number,
-  budgetMax?: number
+  childContext: ChildMatchContext
 ): MatchScore {
+  const targetSubject = childContext.subject;
+  const budgetMin = childContext.budgetMin ?? undefined;
+  const budgetMax = childContext.budgetMax ?? undefined;
   const reasons: string[] = [];
 
   const subjectFit = calcSubjectFit(
@@ -196,12 +326,30 @@ export function calculateMatchScore(
   if (subjectFit.reason) reasons.push(subjectFit.reason);
 
   const weaknessCoverage = calcWeaknessCoverage(
-    abilityProfile?.weak_points ?? [],
+    [
+      ...childContext.weakPoints,
+      ...(abilityProfile?.weak_points ?? []),
+    ],
     tutor.subjects,
     tutor.tags,
     tutor.bio
   );
   reasons.push(...weaknessCoverage.reasons);
+
+  const childDescriptionFit = calcChildDescriptionFit(
+    childContext.childDescription,
+    tutor
+  );
+  reasons.push(...childDescriptionFit.reasons);
+
+  const gradeFit = calcGradeFit(childContext.grade, tutor);
+  if (gradeFit.reason) reasons.push(gradeFit.reason);
+
+  const regionFit = calcRegionFit(childContext.region, tutor);
+  if (regionFit.reason) reasons.push(regionFit.reason);
+
+  const teachingModeFit = calcTeachingModeFit(childContext.teachingMode, tutor);
+  if (teachingModeFit.reason) reasons.push(teachingModeFit.reason);
 
   const reputation = calcReputation(tutor);
   if (tutor.avg_rating && tutor.avg_rating >= 4.5) {
@@ -211,11 +359,7 @@ export function calculateMatchScore(
     reasons.push("学校已认证");
   }
 
-  const priceFit = calcPriceFit(
-    tutor.hourly_rate,
-    budgetMin,
-    budgetMax
-  );
+  const priceFit = calcPriceFit(tutor.hourly_rate, budgetMin, budgetMax);
   if (priceFit.reason) reasons.push(priceFit.reason);
 
   const availability = calcAvailability(tutor);
@@ -227,6 +371,10 @@ export function calculateMatchScore(
   const total =
     subjectFit.score +
     weaknessCoverage.score +
+    childDescriptionFit.score +
+    gradeFit.score +
+    regionFit.score +
+    teachingModeFit.score +
     reputation +
     priceFit.score +
     availability +
@@ -237,30 +385,31 @@ export function calculateMatchScore(
     dimensions: {
       subjectFit: subjectFit.score,
       weaknessCoverage: weaknessCoverage.score,
+      childDescriptionFit: childDescriptionFit.score,
+      gradeFit: gradeFit.score,
+      regionFit: regionFit.score,
+      teachingModeFit: teachingModeFit.score,
       reputation,
       priceFit: priceFit.score,
       availability,
       experience,
     },
-    reasons,
+    reasons: [...new Set(reasons)].slice(0, 6),
   };
 }
 
 /**
- * 智能匹配主函数
- * 输入学生能力画像，输出排序后的推荐家教列表
+ * 智能匹配主函数：规则初筛 + 小优 AI 重排
  */
 export async function findMatchingTutors(params: {
   supabase: SupabaseClient;
   userId: string;
-  subject: string;
-  budgetMin?: number;
-  budgetMax?: number;
-  teachingMode?: string;
-}): Promise<MatchRecommendationTutor[]> {
-  const { supabase, subject, budgetMin, budgetMax, teachingMode } = params;
+  childContext: ChildMatchContext;
+  useAiRerank?: boolean;
+}): Promise<{ tutors: MatchRecommendationTutor[]; summary: string | null }> {
+  const { supabase, childContext, useAiRerank = true } = params;
+  const { subject, teachingMode } = childContext;
 
-  // 获取学生能力画像
   const { data: abilityProfile } = await supabase
     .from("student_ability_profiles")
     .select("*")
@@ -268,44 +417,64 @@ export async function findMatchingTutors(params: {
     .eq("subject", subject)
     .maybeSingle();
 
-  // 查询可用家教
   let query = supabase
     .from("tutor_profiles")
     .select("*")
     .eq("status", "approved")
-    .eq("is_suspended", false)
-    .contains("subjects", [subject]);
+    .eq("is_suspended", false);
 
   if (teachingMode && teachingMode !== "both") {
-    query = query.eq("teaching_mode", teachingMode);
+    query = query.in("teaching_mode", [teachingMode, "both"]);
   }
 
-  const { data: tutors } = await query.limit(100);
+  const { data: allTutors } = await query.limit(200);
 
-  if (!tutors || tutors.length === 0) {
-    return [];
+  const tutors = (allTutors ?? []).filter((t) =>
+    tutorMatchesSubject(subject, t as TutorProfile)
+  ) as TutorProfile[];
+
+  if (tutors.length === 0) {
+    return { tutors: [], summary: null };
   }
 
-  // 计算每个家教的匹配分数
-  const scored = tutors.map((tutor) => {
-    const score = calculateMatchScore(
-      tutor,
-      abilityProfile as StudentAbilityProfile | null,
-      subject,
-      budgetMin,
-      budgetMax
-    );
+  const scored = tutors
+    .map((tutor) => {
+      const score = calculateMatchScore(
+        tutor,
+        abilityProfile as StudentAbilityProfile | null,
+        childContext
+      );
+      const ruleScore: MatchRecommendationTutor = {
+        tutor_profile_id: tutor.id,
+        tutor_user_id: tutor.user_id,
+        name: tutor.name,
+        school: tutor.school,
+        score: score.total,
+        reasons: score.reasons,
+      };
+      return { tutor, ruleScore, total: score.total };
+    })
+    .filter((item) => item.total > 0 && calcAvailability(item.tutor) > 0)
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 20);
+
+  if (scored.length === 0) {
+    return { tutors: [], summary: null };
+  }
+
+  if (useAiRerank && process.env.MIMO_API_KEY) {
+    const aiResult = await rerankTutorsWithAi({
+      childContext,
+      candidates: scored.map(({ tutor, ruleScore }) => ({ tutor, ruleScore })),
+    });
     return {
-      tutor_profile_id: tutor.id,
-      tutor_user_id: tutor.user_id,
-      name: tutor.name,
-      school: tutor.school,
-      score: score.total,
-      reasons: score.reasons,
+      tutors: aiResult.tutors.slice(0, MATCH_TOP_N),
+      summary: aiResult.summary,
     };
-  });
+  }
 
-  // 排序并取 Top N
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, MATCH_TOP_N);
+  return {
+    tutors: scored.map((s) => s.ruleScore).slice(0, MATCH_TOP_N),
+    summary: "已根据您描述的孩子情况与需求筛选合适学长",
+  };
 }

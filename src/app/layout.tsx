@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ProviderShell } from "@/components/providers/provider-shell";
 
+/** 全站依赖 Supabase 会话（cookies），禁止构建期静态预渲染 */
+export const dynamic = "force-dynamic";
+
 /** GlobalChunkRecovery 在 ProviderShell 内挂载（监听 chunk 错误并自动恢复） */
 
 export const metadata: Metadata = {
