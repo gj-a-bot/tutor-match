@@ -20,13 +20,32 @@ export interface AiChatSession {
   updated_at: string;
 }
 
+export interface MatchRecommendationTutor {
+  tutor_profile_id: string;
+  tutor_user_id: string;
+  name: string;
+  school: string;
+  score: number;
+  reasons: string[];
+}
+
+/** 聊天内嵌的学长匹配结果 metadata */
+export interface TutorMatchMessageMetadata {
+  type: "tutor_match";
+  summary?: string;
+  tutors: MatchRecommendationTutor[];
+  recommendationId?: string;
+}
+
+export type AiMessageMetadata = Record<string, unknown> | TutorMatchMessageMetadata;
+
 export interface AiChatMessage {
   id: string;
   session_id: string;
   role: AiMessageRole;
   content: string;
   tokens_used: number;
-  metadata: Record<string, unknown> | null;
+  metadata: AiMessageMetadata | null;
   created_at: string;
 }
 
@@ -52,23 +71,6 @@ export interface StudentAbilityProfile {
   last_analyzed_at: string | null;
   created_at: string;
   updated_at: string;
-}
-
-export interface MatchRecommendationTutor {
-  tutor_profile_id: string;
-  tutor_user_id: string;
-  name: string;
-  school: string;
-  score: number;
-  reasons: string[];
-}
-
-/** 聊天内嵌的学长匹配结果 metadata */
-export interface TutorMatchMessageMetadata {
-  type: "tutor_match";
-  summary?: string;
-  tutors: MatchRecommendationTutor[];
-  recommendationId?: string;
 }
 
 export interface AiMatchRecommendation {
