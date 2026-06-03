@@ -12,10 +12,11 @@ import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { isVipParent } from "@/lib/platform/membership";
+import { XIAO_YOU_NAME } from "@/lib/constants/ai";
 import type { Profile } from "@/types/database";
 
 function buildNavItems(profile: Profile | null | undefined) {
-  const items: { href: string; label: string; showUnread?: boolean }[] = [
+  const items: { href: string; label: string; showUnread?: boolean; matchPrefix?: string }[] = [
     { href: "/", label: "首页" },
   ];
 
@@ -23,6 +24,18 @@ function buildNavItems(profile: Profile | null | undefined) {
     items.push({ href: "/tutor/edit", label: "我的简历" });
   } else if (profile?.role === "admin" || isVipParent(profile)) {
     items.push({ href: "/parent", label: "找学长" });
+  }
+
+  if (
+    profile?.role === "parent" ||
+    profile?.role === "tutor" ||
+    profile?.role === "admin"
+  ) {
+    items.push({
+      href: "/ai",
+      label: XIAO_YOU_NAME,
+      matchPrefix: "/ai",
+    });
   }
 
   items.push(
@@ -88,13 +101,17 @@ function NavbarComponent({ immersive = false }: { immersive?: boolean }) {
               管理后台
             </Link>
           )}
-          {navItems.map((item) => (
+          {navItems.map((item) => {
+            const active = item.matchPrefix
+              ? pathname?.startsWith(item.matchPrefix)
+              : pathname === item.href;
+            return (
             <Link
               key={item.href}
               href={item.href}
               className={cn(
                 "relative rounded-lg px-3 lg:px-4 py-2 text-sm font-medium transition-colors",
-                pathname === item.href
+                active
                   ? "bg-[#E8FFF3] text-[#00A35C]"
                   : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
               )}
@@ -104,7 +121,8 @@ function NavbarComponent({ immersive = false }: { immersive?: boolean }) {
                 <UnreadBadge count={totalUnread} className="-top-0.5 -right-0.5" dotOnly />
               )}
             </Link>
-          ))}
+          );
+          })}
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">

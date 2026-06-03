@@ -1,0 +1,286 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { streamChatCompletion } from "@/lib/ai/mimo-client";
+import { buildChatContext } from "@/lib/ai/session-context";
+import { stripAssessmentTag, extractAndSaveAbility } from "@/lib/ai/ability-extractor";
+import { checkXiaoYouTopic, createXiaoYouRefusalStream } from "@/lib/ai/topic-guard";
+import { checkDailyQuota, trackTokenUsage } from "@/lib/ai/cost-control";
+import { ABILITY_EXTRACT_INTERVAL } from "@/lib/constants/ai";
+
+/** GET: 获取会话历史消息 */
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ error: "请先登录" }, { status: 401 });
+    }
+
+    // 验证会话归属
+    const { data: session } = await supabase
+      .from("ai_chat_sessions")
+      .select("id")
+      .eq("id", id)
+      .eq("user_id", user.id)
+      .single();
+
+    if (!session) {
+      return NextResponse.json({ error: "会话不存在" }, { status: 404 });
+    }
+
+    // 分页参数
+    const url = new URL(request.url);
+    const limit = Math.min(Number(url.searchParams.get("limit") ?? 50), 100);
+    const before = url.searchParams.get("before"); // 游标分页
+
+    let query = supabase
+      .from("ai_chat_messages")
+      .select("id, role, content, tokens_used, created_at")
+      .eq("session_id", id)
+      .order("created_at", { ascending: true })
+      .limit(limit);
+
+    if (before) {
+      query = query.lt("created_at", before);
+    }
+
+    const { data: messages, error } = await query;
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ messages: messages ?? [] });
+  } catch (err) {
+    console.error("GET /api/ai/chat/sessions/[id]/messages:", err);
+    return NextResponse.json({ error: "服务器错误" }, { status: 500 });
+  }
+}
+
+/** POST: 发送消息并获取 AI 流式回复 (SSE) */
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ error: "请先登录" }, { status: 401 });
+    }
+
+    // 获取用户 profile
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("id, role, display_name, parent_membership, vip_expires_at, is_banned, ban_until")
+      .eq("id", user.id)
+      .single();
+
+    if (!profile) {
+      return NextResponse.json({ error: "账号信息加载失败" }, { status: 400 });
+    }
+
+    // 检查每日额度
+    const quota = await checkDailyQuota(supabase, profile as import("@/types/database").Profile);
+    if (!quota.allowed) {
+      return NextResponse.json(
+        { error: `今日对话额度已用完（${quota.limit}轮/天），升级VIP可获得更多额度`, code: "QUOTA_EXCEEDED" },
+        { status: 429 }
+      );
+    }
+
+    // 验证会话归属
+    const { data: session } = await supabase
+      .from("ai_chat_sessions")
+      .select("id, subject, grade, message_count")
+      .eq("id", id)
+      .eq("user_id", user.id)
+      .single();
+
+    if (!session) {
+      return NextResponse.json({ error: "会话不存在" }, { status: 404 });
+    }
+
+    // 解析用户消息
+    const body = await request.json();
+    const { content } = body as { content?: string };
+    if (!content?.trim()) {
+      return NextResponse.json({ error: "消息不能为空" }, { status: 400 });
+    }
+
+    const trimmedContent = content.trim();
+
+    // 话题边界：偏离学习/孩子相关内容则直接拒绝，不调用大模型
+    const topicCheck = checkXiaoYouTopic(trimmedContent, session.subject);
+    if (!topicCheck.allowed) {
+      await supabase.from("ai_chat_messages").insert({
+        session_id: id,
+        role: "user",
+        content: trimmedContent,
+      });
+      await supabase.from("ai_chat_messages").insert({
+        session_id: id,
+        role: "assistant",
+        content: topicCheck.reply,
+        tokens_used: 0,
+      });
+      await supabase
+        .from("ai_chat_sessions")
+        .update({
+          message_count: (session.message_count ?? 0) + 1,
+          last_message_at: new Date().toISOString(),
+        })
+        .eq("id", id);
+
+      return new Response(createXiaoYouRefusalStream(topicCheck.reply), {
+        headers: {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+          Connection: "keep-alive",
+        },
+      });
+    }
+
+    // 保存用户消息
+    await supabase.from("ai_chat_messages").insert({
+      session_id: id,
+      role: "user",
+      content: trimmedContent,
+    });
+
+    // 获取能力画像上下文
+    const { data: abilityProfile } = await supabase
+      .from("student_ability_profiles")
+      .select("knowledge_points, weak_points, strong_points")
+      .eq("student_user_id", user.id)
+      .eq("subject", session.subject)
+      .maybeSingle();
+
+    let abilityContext: string | null = null;
+    if (abilityProfile && Object.keys(abilityProfile.knowledge_points ?? {}).length > 0) {
+      const kp = abilityProfile.knowledge_points as Record<string, { level: number }>;
+      const summary = Object.entries(kp)
+        .map(([name, d]) => `${name}: ${d.level}/5`)
+        .join(", ");
+      abilityContext = `已有画像：${summary}。薄弱点：${(abilityProfile.weak_points ?? []).join("、") || "暂无"}`;
+    }
+
+    // 构建对话上下文
+    const messages = await buildChatContext({
+      supabase,
+      sessionId: id,
+      subject: session.subject,
+      grade: session.grade,
+      studentName: profile.display_name,
+      abilityContext,
+    });
+
+    // 调用 DeepSeek 流式 API
+    const stream = await streamChatCompletion({ messages });
+
+    // 创建 SSE 响应
+    const encoder = new TextEncoder();
+    let fullContent = "";
+    let totalTokens = 0;
+
+    const sseStream = new ReadableStream({
+      async start(controller) {
+        const reader = stream.getReader();
+        const decoder = new TextDecoder();
+
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            const chunk = decoder.decode(value, { stream: true });
+            const lines = chunk.split("\n");
+
+            for (const line of lines) {
+              if (!line.startsWith("data: ")) continue;
+              const data = line.slice(6).trim();
+              if (data === "[DONE]") {
+                // 发送完成事件
+                controller.enqueue(
+                  encoder.encode(`data: ${JSON.stringify({ type: "done", totalTokens })}\n\n`)
+                );
+                continue;
+              }
+
+              try {
+                const parsed = JSON.parse(data);
+                const delta = parsed.choices?.[0]?.delta?.content ?? "";
+                if (delta) {
+                  fullContent += delta;
+                  controller.enqueue(
+                    encoder.encode(`data: ${JSON.stringify({ type: "token", content: delta })}\n\n`)
+                  );
+                }
+                // 提取 token 使用量
+                if (parsed.usage?.total_tokens) {
+                  totalTokens = parsed.usage.total_tokens;
+                }
+              } catch {
+                // 忽略无法解析的行
+              }
+            }
+          }
+        } catch (error) {
+          const errorMsg = error instanceof Error ? error.message : "流式响应错误";
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify({ type: "error", error: errorMsg })}\n\n`)
+          );
+        } finally {
+          controller.close();
+
+          // 异步保存 AI 回复（不阻塞流式响应）
+          const cleanContent = stripAssessmentTag(fullContent);
+          if (cleanContent) {
+            await supabase.from("ai_chat_messages").insert({
+              session_id: id,
+              role: "assistant",
+              content: cleanContent,
+              tokens_used: totalTokens,
+            });
+
+            // 更新 session 统计
+            await trackTokenUsage(supabase, id, totalTokens);
+
+            // 异步触发能力提取（每 N 条用户消息一次）
+            const userMsgCount = (session.message_count ?? 0) + 1;
+            if (userMsgCount % ABILITY_EXTRACT_INTERVAL === 0) {
+              // 不 await，异步执行
+              extractAndSaveAbility({
+                supabase,
+                userId: user.id,
+                subject: session.subject,
+                grade: session.grade,
+                sessionId: id,
+              }).catch((e) => console.warn("能力提取失败:", e));
+            }
+          }
+        }
+      },
+    });
+
+    return new Response(sseStream, {
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      },
+    });
+  } catch (err) {
+    console.error("POST /api/ai/chat/sessions/[id]/messages:", err);
+    return NextResponse.json({ error: "服务器错误" }, { status: 500 });
+  }
+}

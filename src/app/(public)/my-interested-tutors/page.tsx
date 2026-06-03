@@ -14,7 +14,6 @@ import type { Profile } from "@/types/database";
 
 export const revalidate = 0;
 
-/** 普通家长：仅查看对自己有效需求感兴趣的大学生 */
 export default async function MyInterestedTutorsPage() {
   const supabase = await createClient();
   const {

@@ -249,6 +249,18 @@ export function AdminSupportDesk() {
     active?.chat_id && user && headerProps ? (
       <Box className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#f5f6f8]">
         <CsChatHeader {...headerProps} className="hidden md:block" />
+        {ctx?.conversation && (
+          <CsDeskCollectStrip
+            ticketId={active.id}
+            paymentStatus={ctx.conversation.payment_status}
+            matchAmount={ctx.conversation.match_amount}
+            canOperate={Boolean(active.related_tutor_id || tutorProfileId)}
+            onDone={() => {
+              void load(true);
+              void loadContext(active.id);
+            }}
+          />
+        )}
         <CsUserContactCard contact={userContact} className="hidden md:block" />
         <CsOrderContextCard ctx={ctx} loading={ctxLoading} />
         {ctx && isMembershipUpgradeConversation(ctx.conversation) && active && (
