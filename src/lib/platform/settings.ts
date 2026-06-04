@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { safeQuery } from "@/lib/supabase/safe-query";
 
-const DEFAULT_FEE_RATE = 0.05;
+const DEFAULT_FEE_RATE = 0.1;
 
 /** 平台抽佣比例（0~1） */
 export async function getPlatformFeeRate(supabase: SupabaseClient): Promise<number> {

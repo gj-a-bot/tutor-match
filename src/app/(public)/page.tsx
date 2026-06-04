@@ -1,27 +1,11 @@
-import { Suspense } from "react";
-import { getInitialRole } from "@/lib/auth/get-initial-role";
-import { getCachedHomeTutors } from "@/lib/data/home-tutors";
-import { HomePageView } from "@/components/home/home-page-view";
-import { HomePageSkeleton } from "@/components/home/home-page-skeleton";
+import { HomePageClient } from "@/components/home/home-page-client";
 
-export const revalidate = 60;
-
-export default async function HomePage() {
-  const [{ tutors, registeredTutorCount }, initialRole] = await Promise.all([
-    getCachedHomeTutors(),
-    getInitialRole(),
-  ]);
-
+/** 首页不做 SSR 数据拉取，首屏静态壳 + 客户端异步加载 API 数据 */
+export default function HomePage() {
   return (
     <div className="min-h-dvh overflow-x-hidden bg-[#f5f5f5]">
       <div className="page-container !py-0 md:!py-6">
-        <Suspense fallback={<HomePageSkeleton />}>
-          <HomePageView
-            tutors={tutors}
-            registeredTutorCount={registeredTutorCount}
-            initialRole={initialRole}
-          />
-        </Suspense>
+        <HomePageClient />
       </div>
     </div>
   );

@@ -1,50 +1,20 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { DynamicLoadingFallback } from "@/components/system/dynamic-loading-fallback";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import { useUser } from "@/hooks/use-user";
 import { useIsMobile } from "@/hooks/use-is-mobile";
+import { useHomeTutors } from "@/hooks/use-home-tutors";
 import { HomeRoleEntries } from "@/components/home/home-role-entries";
 import { HomeRequestsLazy } from "@/components/home/home-requests-lazy";
-import { AuthGatedLink } from "@/components/auth/auth-gated-link";
-import { TutorCard } from "@/components/tutor/tutor-card";
-import { GuestTutorPreview } from "@/components/home/guest-preview-cards";
+import { HomeTutorsLazy } from "@/components/home/home-tutors-lazy";
+import { MobileHomePage } from "@/components/home/mobile/mobile-home-page";
 import { SearchBar } from "@/components/search/search-bar";
-import type { TutorProfile } from "@/types/database";
-import type { UserRole } from "@/types/database";
 
-const MobileHomePage = dynamic(
-  () =>
-    import("@/components/home/mobile/mobile-home-page").then((m) => ({
-      default: m.MobileHomePage,
-    })),
-  {
-    ssr: false,
-    loading: () => <DynamicLoadingFallback label="加载首页…" />,
-  }
-);
-
-interface HomePageViewProps {
-  tutors: TutorProfile[];
-  registeredTutorCount: number;
-  initialRole: UserRole | null;
-}
-
-function DesktopHomeContent({
-  tutors,
-  initialRole,
-}: {
-  tutors: TutorProfile[];
-  initialRole: UserRole | null;
-}) {
+function DesktopHomeContent() {
   const { user, profile, authLoading } = useUser();
-  const role = profile?.role ?? initialRole;
+  const role = profile?.role ?? null;
   const isGuest = !user && !authLoading;
   const isParent = role === "parent" || role === "admin";
   const isTutor = role === "tutor";
-  const previewTutors = tutors.slice(0, 6);
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 animate-in fade-in duration-300">
@@ -58,34 +28,8 @@ function DesktopHomeContent({
 
       {user && role && <HomeRoleEntries role={role} />}
 
-      {(isGuest || isParent) && previewTutors.length > 0 && (
-        <section>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-lg font-bold">热门大学生老师</h2>
-            {isGuest ? (
-              <AuthGatedLink href="/tutors" className="text-sm text-amber-800 flex items-center gap-1">
-                查看更多 <ArrowRight className="h-4 w-4" />
-              </AuthGatedLink>
-            ) : (
-              <Link href="/tutors" className="text-sm text-amber-800 flex items-center gap-1">
-                查看更多 <ArrowRight className="h-4 w-4" />
-              </Link>
-            )}
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {previewTutors.map((tutor) =>
-              isGuest ? (
-                <AuthGatedLink key={tutor.id} href={`/tutors/${tutor.id}`} className="relative block">
-                  <div className="blur-[2px] opacity-90">
-                    <GuestTutorPreview tutor={tutor} />
-                  </div>
-                </AuthGatedLink>
-              ) : (
-                <TutorCard key={tutor.id} tutor={tutor} />
-              )
-            )}
-          </div>
-        </section>
+      {(isGuest || isParent) && (
+        <HomeTutorsLazy enabled variant="grid" isGuest={isGuest} />
       )}
 
       {isTutor && (
@@ -98,22 +42,13 @@ function DesktopHomeContent({
   );
 }
 
-export function HomePageView({
-  tutors,
-  registeredTutorCount,
-  initialRole,
-}: HomePageViewProps) {
+export function HomePageView() {
   const isMobile = useIsMobile(true);
+  const { registeredTutorCount } = useHomeTutors(true);
 
   if (isMobile) {
-    return (
-      <MobileHomePage
-        tutors={tutors}
-        registeredTutorCount={registeredTutorCount}
-        initialRole={initialRole}
-      />
-    );
+    return <MobileHomePage registeredTutorCount={registeredTutorCount} />;
   }
 
-  return <DesktopHomeContent tutors={tutors} initialRole={initialRole} />;
+  return <DesktopHomeContent />;
 }

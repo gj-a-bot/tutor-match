@@ -82,7 +82,7 @@ export function RequestPricingDisplay({
         </p>
         {pricing && (
           <p className="text-sm text-gray-600">
-            平台服务保障费：
+            平台保证金（10%）：
             <span className="font-medium">
               {formatCurrency(pricing.platformServiceFee)}
             </span>
@@ -90,7 +90,7 @@ export function RequestPricingDisplay({
         )}
         {showTutorIncome && tutorIncome > 0 && (
           <p className="text-base font-bold text-boss-dark pt-1">
-            预计到手：
+            大学生预计到手（0 星估算）：
             <span className="text-[#00BE6E]">{formatCurrency(tutorIncome)}</span>
           </p>
         )}

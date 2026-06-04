@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchProfileOnce } from "@/lib/profile/fetch-profile";
 import { isVipParent } from "@/lib/platform/membership";
+import { syncTutorStarProfile } from "@/lib/platform/tutor-star-fee";
 
 export async function POST(request: Request) {
   try {
@@ -60,21 +61,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: insertErr.message }, { status: 400 });
     }
 
-    const { data: agg } = await supabase
-      .from("tutor_reviews")
-      .select("rating")
-      .eq("tutor_user_id", tutorUserId);
+    const snapshot = await syncTutorStarProfile(supabase, tutorUserId);
 
-    if (agg?.length) {
-      const avg =
-        agg.reduce((s, r) => s + (r.rating as number), 0) / agg.length;
-      await supabase
-        .from("tutor_profiles")
-        .update({ avg_rating: Math.round(avg * 100) / 100 })
-        .eq("user_id", tutorUserId);
-    }
-
-    return NextResponse.json({ success: true });
+    return NextResponse.json({
+      success: true,
+      starLevel: snapshot.starLevel,
+      avgRating: snapshot.avgRating,
+      feeRate: snapshot.feeRate,
+    });
   } catch (err) {
     console.error("POST /api/tutor-reviews:", err);
     return NextResponse.json({ error: "服务器错误" }, { status: 500 });
