@@ -125,7 +125,7 @@ export async function POST(
     const quota = await checkDailyQuota(supabase, profile as import("@/types/database").Profile);
     if (!quota.allowed) {
       return NextResponse.json(
-        { error: `今日对话额度已用完（${quota.limit}轮/天），升级VIP可获得更多额度`, code: "QUOTA_EXCEEDED" },
+        { error: `今日小优对话额度已用完（${quota.limit} 轮/天），请明天再试`, code: "QUOTA_EXCEEDED" },
         { status: 429 }
       );
     }
