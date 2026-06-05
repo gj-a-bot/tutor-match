@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OrderStatus, EscrowStatus } from "@/types/platform";
-import { calcOrderSplit, getPlatformFeeRate } from "@/lib/platform/settings";
+import { calcOrderSplit } from "@/lib/platform/settings";
+import { getTutorStarFeeSnapshot } from "@/lib/platform/tutor-star-fee";
 import { safeQuery } from "@/lib/supabase/safe-query";
 
 export interface CreateOrderInput {
@@ -28,12 +29,13 @@ export async function createEscrowOrder(
   return safeQuery(
     "createEscrowOrder",
     async () => {
-      const feeRate = await getPlatformFeeRate(supabase);
-      const { platformFee, tutorIncome } = calcOrderSplit(input.amount, feeRate);
+      const snapshot = await getTutorStarFeeSnapshot(supabase, input.tutorId);
+      const { platformFee, tutorIncome } = calcOrderSplit(
+        input.amount,
+        snapshot.feeRate
+      );
 
-      const { data, error } = await supabase
-        .from("orders")
-        .insert({
+      const basePayload = {
           parent_id: input.parentId,
           tutor_id: input.tutorId,
           request_id: input.requestId ?? null,
@@ -51,9 +53,28 @@ export async function createEscrowOrder(
           status: "pending" as OrderStatus,
           escrow_status: "pending" as EscrowStatus,
           support_conversation_id: input.supportConversationId ?? null,
+        };
+
+      let { data, error } = await supabase
+        .from("orders")
+        .insert({
+          ...basePayload,
+          tutor_star_level: snapshot.starLevel,
+          tutor_fee_rate: snapshot.feeRate,
         })
         .select("id,amount,platform_fee,tutor_income,status,escrow_status")
         .single();
+
+      if (
+        error &&
+        /tutor_star_level|tutor_fee_rate|schema cache/i.test(error.message)
+      ) {
+        ({ data, error } = await supabase
+          .from("orders")
+          .insert(basePayload)
+          .select("id,amount,platform_fee,tutor_income,status,escrow_status")
+          .single());
+      }
 
       if (error) return { order: null, error: error.message };
       return { order: data, error: undefined };

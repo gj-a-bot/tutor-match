@@ -54,3 +54,5 @@ export const getCachedHomeTutors = unstable_cache(fetchHomeTutors, ["home-tutors
   revalidate: 60,
   tags: ["home", "home-tutors"],
 });
+
+export { fetchHomeTutors };

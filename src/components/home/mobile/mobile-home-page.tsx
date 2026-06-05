@@ -19,12 +19,9 @@ import {
 import { useUser } from "@/hooks/use-user";
 import { AuthGatedLink } from "@/components/auth/auth-gated-link";
 import { useLoginRequired } from "@/components/auth/login-required-dialog";
-import { HomeRequestsLazy } from "@/components/home/home-requests-lazy";
-import { HomeTutorSlideCard } from "@/components/home/mobile/home-tutor-slide-card";
+import { HomeTutorsLazy } from "@/components/home/home-tutors-lazy";
 import { TutorHeroIllustration } from "@/components/home/mobile/tutor-hero-illustration";
 import { TutorMobileHomePage } from "@/components/home/mobile/tutor-mobile-home-page";
-import type { TutorProfile } from "@/types/database";
-import type { UserRole } from "@/types/database";
 
 const HOT_TAGS = ["数学", "英语", "考研", "专升本", "编程", "一对一辅导"] as const;
 
@@ -42,7 +39,6 @@ const ADVANTAGES = [
   { icon: Wallet, title: "更划算", lines: ["比机构便宜30%-50%", "大学生一对一辅导"] },
 ] as const;
 
-/** 统一模块顶栏：黄渐变标题区 + 白底内容区 */
 function SectionBlock({
   title,
   subtitle,
@@ -68,22 +64,16 @@ function SectionBlock({
 }
 
 interface MobileHomePageProps {
-  tutors: TutorProfile[];
   registeredTutorCount: number;
-  initialRole: UserRole | null;
 }
 
-export function MobileHomePage({
-  tutors,
-  registeredTutorCount,
-  initialRole,
-}: MobileHomePageProps) {
+export function MobileHomePage({ registeredTutorCount }: MobileHomePageProps) {
   const router = useRouter();
   const { openLogin } = useLoginRequired();
   const { user, profile, authLoading } = useUser();
   const [query, setQuery] = useState("");
 
-  const role = profile?.role ?? initialRole;
+  const role = profile?.role ?? null;
   const isGuest = !user && !authLoading;
   const isParent = role === "parent" || role === "admin";
   const isTutor = role === "tutor";
@@ -114,7 +104,6 @@ export function MobileHomePage({
   };
 
   const publishHref = "/requests/new";
-  const tutorMarketHref = "/requests";
 
   if (isTutor) {
     return <TutorMobileHomePage registeredTutorCount={registeredTutorCount} />;
@@ -122,7 +111,6 @@ export function MobileHomePage({
 
   return (
     <div className="md:hidden pb-[calc(5rem+env(safe-area-inset-bottom,0px))]">
-      {/* 顶部导航：仅保留客服入口 */}
       <header className="sticky top-0 z-40 border-b border-[#F9A825]/25 bg-gradient-to-b from-[#FFE082]/95 via-[#FFD54F]/92 to-[#FFD54F]/88 px-3 py-2 backdrop-blur-md safe-area-pt">
         <div className="flex items-center justify-between gap-2">
           <SiteLogo size="mobile" priority />
@@ -146,7 +134,6 @@ export function MobileHomePage({
       </header>
 
       <div className="space-y-2.5 px-3 pt-2.5">
-        {/* Hero：插画仅在标题行，不压住搜索区 */}
         <section className="overflow-hidden rounded-2xl border border-[#FDC816]/40 shadow-sm">
           <div className="bg-[#FDC816] p-3">
             <div className="flex items-start gap-2">
@@ -206,7 +193,6 @@ export function MobileHomePage({
           </div>
         </section>
 
-        {/* 核心 CTA */}
         <div>
           <SectionBlock
             title="快速找老师"
@@ -259,14 +245,10 @@ export function MobileHomePage({
           </SectionBlock>
         </div>
 
-        {tutors.length > 0 && (isGuest || isParent) && (
+        {(isGuest || isParent) && (
           <div>
             <SectionBlock title="热门大学生老师" subtitle="平台推荐 · 已审核">
-              <div className="-mx-1 flex gap-2 overflow-x-auto pb-0.5 scrollbar-hide">
-                {tutors.map((tutor) => (
-                  <HomeTutorSlideCard key={tutor.id} tutor={tutor} requireAuth={isGuest} />
-                ))}
-              </div>
+              <HomeTutorsLazy enabled variant="carousel" isGuest={isGuest} />
             </SectionBlock>
           </div>
         )}

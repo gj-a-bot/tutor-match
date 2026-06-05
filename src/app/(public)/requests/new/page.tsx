@@ -365,16 +365,16 @@ export default function NewRequestPage() {
                 </span>
               </p>
               <p className="text-sm text-gray-600">
-                平台服务保障费：
+                平台保证金（10%）：
                 {formatCurrency(feePreview.platformServiceFee)}
               </p>
               <p className="text-sm font-medium text-boss-dark">
-                老师预计收入：
+                大学生预计到手（按 0 星 10% 估算）：
                 {formatCurrency(feePreview.tutorExpectedIncome)}
               </p>
               <p className="text-[11px] text-gray-400 leading-relaxed">
-                平台信息费为总费用的 {Math.round(PLATFORM_FEE_RATE * 100)}%
-                ，用于匹配、保障与客服撮合
+                家长端固定收取总费用 10% 作为平台保证金；大学生实际到手按 VIP
+                家长评星结算（0 星 10% … 5 星 5%，多家长评分取平均后向下取整）
               </p>
             </Box>
           )}

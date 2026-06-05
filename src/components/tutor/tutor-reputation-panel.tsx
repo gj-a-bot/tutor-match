@@ -6,6 +6,12 @@ import { TutorReviewForm } from "@/components/reviews/tutor-review-form";
 import { StarRatingDisplay } from "@/components/reviews/star-rating-input";
 import { Star } from "lucide-react";
 import Link from "next/link";
+import {
+  describeTutorStarFee,
+  formatTutorFeeRatePercent,
+  TUTOR_STAR_FEE_TABLE,
+  computeTutorStarLevel,
+} from "@/lib/platform/tutor-star-fee";
 
 interface TutorReputationPanelProps {
   tutor: TutorProfile;
@@ -31,6 +37,10 @@ export async function TutorReputationPanel({
   const completionRate = tutor.completion_rate ?? 100;
   const noShow = tutor.no_show_count ?? 0;
   const avgRating = tutor.avg_rating;
+  const reviewCount = reviews?.length ?? 0;
+  const starLevel =
+    tutor.star_level ??
+    computeTutorStarLevel(reviewCount, avgRating ?? null);
 
   let reviewableOrder: Awaited<ReturnType<typeof findReviewableOrderForTutor>> = null;
   if (viewerProfile && viewerUserId && isVipParent(viewerProfile)) {
@@ -44,7 +54,7 @@ export async function TutorReputationPanel({
   return (
     <div className="mt-8 rounded-xl border bg-white p-5 shadow-card">
       <h2 className="mb-4 font-semibold text-boss-dark">信誉与家长评价</h2>
-      <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-3 lg:grid-cols-5">
         <div className="rounded-lg bg-boss-light p-3">
           <p className="text-lg font-bold text-[#00BE6E]">{completed}</p>
           <p className="text-xs text-gray-500">已完成订单</p>
@@ -59,17 +69,42 @@ export async function TutorReputationPanel({
         </div>
         <div className="rounded-lg bg-boss-light p-3">
           <p className="flex items-center justify-center gap-1 text-lg font-bold text-boss-dark">
-            {avgRating != null ? (
+            {starLevel > 0 ? (
               <>
                 <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                {Number(avgRating).toFixed(1)}
+                {starLevel} 星
               </>
             ) : (
-              "—"
+              "0 星"
             )}
           </p>
-          <p className="text-xs text-gray-500">综合评分</p>
+          <p className="text-xs text-gray-500">
+            {avgRating != null ? `均分 ${Number(avgRating).toFixed(1)}` : "暂无 VIP 评价"}
+          </p>
         </div>
+        <div className="rounded-lg bg-boss-light p-3">
+          <p className="text-lg font-bold text-[#00BE6E]">
+            {formatTutorFeeRatePercent(starLevel)}
+          </p>
+          <p className="text-xs text-gray-500">平台抽佣</p>
+        </div>
+      </div>
+      <p className="mt-3 text-xs text-gray-500">
+        {describeTutorStarFee(starLevel)} · 多家长评分取平均后向下取整
+      </p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {TUTOR_STAR_FEE_TABLE.map((row) => (
+          <span
+            key={row.stars}
+            className={`rounded-full px-2 py-0.5 text-[10px] ${
+              row.stars === starLevel
+                ? "bg-[#E8FFF3] font-semibold text-[#00A35C]"
+                : "bg-gray-100 text-gray-500"
+            }`}
+          >
+            {row.stars}星 {Math.round(row.rate * 100)}%
+          </span>
+        ))}
       </div>
       <p className="mt-3 text-xs text-gray-500">
         回复速度：{tutor.response_speed_label ?? "较快"}

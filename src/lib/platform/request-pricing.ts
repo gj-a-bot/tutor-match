@@ -1,6 +1,9 @@
-/** 周期制需求费用计算（平台服务费默认 5%） */
+/** 周期制需求费用计算（家长端保证金固定 10%） */
 
-export const PLATFORM_FEE_RATE = 0.05;
+import { PARENT_DEPOSIT_FEE_RATE } from "@/lib/platform/tutor-star-fee";
+
+/** @deprecated 请使用 PARENT_DEPOSIT_FEE_RATE */
+export const PLATFORM_FEE_RATE = PARENT_DEPOSIT_FEE_RATE;
 export const DURATION_WEEKS_MIN = 1;
 export const DURATION_WEEKS_MAX = 52;
 

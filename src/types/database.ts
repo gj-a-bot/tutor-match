@@ -59,6 +59,8 @@ export interface TutorProfile {
   max_concurrent_orders?: number;
   response_speed_label?: string | null;
   avg_rating?: number | null;
+  /** VIP 家长评星均值向下取整（0=暂无评价） */
+  star_level?: number | null;
   is_suspended?: boolean;
   suspended_until?: string | null;
   admin_withdrawn_at?: string | null;
