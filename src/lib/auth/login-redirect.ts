@@ -40,15 +40,30 @@ export function getLoginDestination(redirect: string | null | undefined) {
   return redirect;
 }
 
-/** 学生首次登录：无简历则引导填写 */
+export type TutorLoginProfileState = {
+  hasCompleteResume: boolean;
+  hasStudentVerification: boolean;
+};
+
+/** 学生首次登录：未完成学生证认证或简历则引导补全 */
 export function getRoleAwareLoginDestination(
   redirect: string | null | undefined,
   role: "parent" | "tutor" | "admin",
-  hasCompleteResume: boolean
+  tutorState: TutorLoginProfileState
 ) {
   const base = getLoginDestination(redirect);
-  if (role === "tutor" && !hasCompleteResume && (base === "/" || base.startsWith("/requests"))) {
-    return "/tutor/edit?onboarding=1";
+
+  if (role === "tutor") {
+    if (!tutorState.hasStudentVerification) {
+      return "/tutor/verify?required=1";
+    }
+    if (
+      !tutorState.hasCompleteResume &&
+      (base === "/" || base.startsWith("/requests"))
+    ) {
+      return "/tutor/edit?onboarding=1";
+    }
   }
+
   return base;
 }

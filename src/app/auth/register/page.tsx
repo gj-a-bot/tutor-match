@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types/database";
 import { ensureProfile } from "@/lib/auth/ensure-profile";
+import { syncSessionToServer } from "@/lib/auth/login-redirect";
 import {
   getAuthCallbackUrl,
   getAuthErrorMessage,
@@ -33,6 +34,11 @@ import {
   AuthMethodSwitch,
   type AuthMethod,
 } from "@/components/auth/auth-method-switch";
+import { StudentIdImageUpload } from "@/components/tutor/student-id-image-upload";
+import {
+  normalizeStudentIdNumber,
+} from "@/lib/tutor/student-id-number";
+import { validateTutorRegistrationFields } from "@/lib/auth/tutor-register-server";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -42,6 +48,9 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [school, setSchool] = useState("");
+  const [studentIdNumber, setStudentIdNumber] = useState("");
+  const [studentIdFile, setStudentIdFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
@@ -81,6 +90,18 @@ export default function RegisterPage() {
       return;
     }
 
+    if (role === "tutor") {
+      const tutorFieldError = validateTutorRegistrationFields({
+        school,
+        studentIdNumber,
+        hasStudentIdFile: !!studentIdFile,
+      });
+      if (tutorFieldError) {
+        setError(tutorFieldError);
+        return;
+      }
+    }
+
     setLoading(true);
     setError("");
 
@@ -94,6 +115,31 @@ export default function RegisterPage() {
 
     try {
       if (method === "phone") {
+        if (role === "tutor") {
+          const body = new FormData();
+          body.append("phone", profilePhone!);
+          body.append("password", password);
+          body.append("displayName", defaultName);
+          body.append("school", school.trim());
+          body.append("studentIdNumber", normalizeStudentIdNumber(studentIdNumber));
+          body.append("file", studentIdFile!);
+
+          const res = await fetch("/api/auth/register-phone", {
+            method: "POST",
+            body,
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setError(data.error || "注册失败");
+            setLoading(false);
+            return;
+          }
+          router.push("/auth/login?registered=1");
+          router.refresh();
+          setLoading(false);
+          return;
+        }
+
         const res = await fetch("/api/auth/register-phone", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -156,6 +202,46 @@ export default function RegisterPage() {
         });
         if (profileError) {
           console.warn("ensureProfile:", profileError.message);
+        }
+
+        if (role === "tutor" && signUpData.session && studentIdFile) {
+          try {
+            await syncSessionToServer(signUpData.session);
+          } catch (syncErr) {
+            setError(
+              syncErr instanceof Error
+                ? `${syncErr.message}（请登录后在「学生认证」中补传学生证）`
+                : "登录状态同步失败，请登录后在「学生认证」中补传学生证"
+            );
+            setLoading(false);
+            return;
+          }
+
+          const verifyBody = new FormData();
+          verifyBody.append("school", school.trim());
+          verifyBody.append("studentIdNumber", normalizeStudentIdNumber(studentIdNumber));
+          verifyBody.append("file", studentIdFile);
+
+          const verifyRes = await fetch("/api/tutor/student-id", {
+            method: "POST",
+            body: verifyBody,
+            credentials: "include",
+          });
+          const verifyData = await verifyRes.json().catch(() => ({}));
+          if (!verifyRes.ok) {
+            setError(
+              (verifyData as { error?: string }).error ||
+                "账号已创建，但学生证保存失败。请登录后在「学生认证」中补传。"
+            );
+            setLoading(false);
+            return;
+          }
+        } else if (role === "tutor" && !signUpData.session) {
+          await supabase.auth.signOut();
+          router.push("/auth/login?confirm=1&tutor_verify=1");
+          router.refresh();
+          setLoading(false);
+          return;
         }
       }
 
@@ -253,6 +339,42 @@ export default function RegisterPage() {
                     placeholder="您的称呼"
                     className="h-12 rounded-xl border-gray-200/80 bg-[#f7f7f7]"
                   />
+                </Box>
+              </>
+            )}
+
+            {role === "tutor" && (
+              <>
+                <Box className="space-y-2">
+                  <Label htmlFor="school">学校 *</Label>
+                  <Input
+                    id="school"
+                    value={school}
+                    onChange={(e) => setSchool(e.target.value)}
+                    placeholder="与学生证上的学校一致"
+                    className="h-12 rounded-xl border-gray-200/80 bg-[#f7f7f7]"
+                  />
+                </Box>
+                <Box className="space-y-2">
+                  <Label htmlFor="studentIdNumber">学号 *</Label>
+                  <Input
+                    id="studentIdNumber"
+                    value={studentIdNumber}
+                    onChange={(e) => setStudentIdNumber(e.target.value)}
+                    placeholder="4–20 位字母或数字"
+                    autoComplete="off"
+                    className="h-12 rounded-xl border-gray-200/80 bg-[#f7f7f7]"
+                  />
+                </Box>
+                <Box className="space-y-2">
+                  <Label>学生证照片 *</Label>
+                  <StudentIdImageUpload
+                    disabled={loading}
+                    onFileChange={setStudentIdFile}
+                  />
+                  <p className="text-xs text-gray-400">
+                    注册时需上传学生证，客服审核通过后将显示「学校已认证」。
+                  </p>
                 </Box>
               </>
             )}

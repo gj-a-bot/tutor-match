@@ -8,6 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Box } from "@/components/ui/box";
 import { StudentIdImageUpload } from "@/components/tutor/student-id-image-upload";
 import { safeFetchJson } from "@/lib/api/request";
+import {
+  normalizeStudentIdNumber,
+  validateStudentIdNumber,
+} from "@/lib/tutor/student-id-number";
 import type { TutorProfile } from "@/types/database";
 
 interface StudentVerificationFormProps {
@@ -28,6 +32,9 @@ export function StudentVerificationForm({
   const [school, setSchool] = useState(
     tutorProfile?.school ?? defaultSchool ?? ""
   );
+  const [studentIdNumber, setStudentIdNumber] = useState(
+    tutorProfile?.student_id_number ?? ""
+  );
   const [studentIdFile, setStudentIdFile] = useState<File | null>(null);
   const [remotePreviewUrl, setRemotePreviewUrl] = useState<string | null>(null);
   const [clearRemote, setClearRemote] = useState(false);
@@ -42,6 +49,12 @@ export function StudentVerificationForm({
       setSchool(tutorProfile.school);
     }
   }, [defaultSchool, tutorProfile?.school]);
+
+  useEffect(() => {
+    if (tutorProfile?.student_id_number) {
+      setStudentIdNumber(tutorProfile.student_id_number);
+    }
+  }, [tutorProfile?.student_id_number]);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,10 +99,17 @@ export function StudentVerificationForm({
       return;
     }
 
+    const numberError = validateStudentIdNumber(studentIdNumber);
+    if (numberError) {
+      setError(numberError);
+      return;
+    }
+
     setSaving(true);
     try {
       const body = new FormData();
       body.append("school", school.trim());
+      body.append("studentIdNumber", normalizeStudentIdNumber(studentIdNumber));
       if (studentIdFile) {
         body.append("file", studentIdFile);
       }
@@ -145,6 +165,19 @@ export function StudentVerificationForm({
           value={school}
           onChange={(e) => handleSchoolChange(e.target.value)}
           placeholder="与学生证上的学校一致"
+        />
+      </Box>
+
+      <Box className="space-y-2">
+        <Label htmlFor="verify-student-id-number">学号 *</Label>
+        <Input
+          id="verify-student-id-number"
+          required
+          className="min-h-[48px] rounded-xl"
+          value={studentIdNumber}
+          onChange={(e) => setStudentIdNumber(e.target.value)}
+          placeholder="4–20 位字母或数字"
+          autoComplete="off"
         />
       </Box>
 

@@ -224,6 +224,7 @@ export function AdminReviewSheet({
               </Box>
 
               <Box className="rounded-2xl border bg-gray-50/80 p-3 space-y-0">
+                <DetailRow label="学号" value={t.student_id_number} />
                 <DetailRow label="擅长科目" value={t.subjects?.join("、")} />
                 <DetailRow label="时薪" value={`¥${t.hourly_rate}/时`} />
                 <DetailRow label="可配合时间" value={t.available_times} />

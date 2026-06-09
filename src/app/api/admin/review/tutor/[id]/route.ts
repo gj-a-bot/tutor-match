@@ -20,7 +20,7 @@ export async function GET(
   const { data: tutor, error } = await db
     .from("tutor_profiles")
     .select(
-      "id,user_id,name,school,major,grade,gender,subjects,experience,bio,hourly_rate,available_times,regions,teaching_mode,tags,avatar_url,certificate_urls,status,student_id_url,school_verified,created_at"
+      "id,user_id,name,school,major,grade,gender,subjects,experience,bio,hourly_rate,available_times,regions,teaching_mode,tags,avatar_url,certificate_urls,status,student_id_url,student_id_number,school_verified,created_at"
     )
     .eq("id", id)
     .maybeSingle();

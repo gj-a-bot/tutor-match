@@ -12,6 +12,7 @@ import {
   syncSessionToServer,
 } from "@/lib/auth/login-redirect";
 import { isTutorResumeComplete } from "@/lib/tutor/resume";
+import { isTutorStudentVerificationSubmitted } from "@/lib/tutor/student-id-number";
 import {
   getAuthErrorMessage,
   getAuthExceptionMessage,
@@ -182,21 +183,24 @@ export default function LoginPage() {
                 displayName: meta.display_name,
               });
 
-              let hasCompleteResume = true;
+              let tutorState = { hasCompleteResume: true, hasStudentVerification: true };
               if (role === "tutor") {
                 const { data: tp } = await supabase
                   .from("tutor_profiles")
                   .select(
-                    "name,school,subjects,hourly_rate,bio,experience,available_times"
+                    "name,school,subjects,hourly_rate,bio,experience,available_times,student_id_number,student_id_url"
                   )
                   .eq("user_id", authUser.id)
                   .maybeSingle();
-                hasCompleteResume = isTutorResumeComplete(tp);
+                tutorState = {
+                  hasCompleteResume: isTutorResumeComplete(tp),
+                  hasStudentVerification: isTutorStudentVerificationSubmitted(tp),
+                };
               }
 
               router.refresh();
               router.replace(
-                getRoleAwareLoginDestination(redirectTo, role, hasCompleteResume)
+                getRoleAwareLoginDestination(redirectTo, role, tutorState)
               );
               return;
             }
@@ -249,22 +253,25 @@ export default function LoginPage() {
         displayName: meta.display_name,
       });
 
-      let hasCompleteResume = true;
+      let tutorState = { hasCompleteResume: true, hasStudentVerification: true };
       if (role === "tutor") {
         const { data: tp } = await supabase
           .from("tutor_profiles")
           .select(
-            "name,school,subjects,hourly_rate,bio,experience,available_times"
+            "name,school,subjects,hourly_rate,bio,experience,available_times,student_id_number,student_id_url"
           )
           .eq("user_id", authUser.id)
           .maybeSingle();
-        hasCompleteResume = isTutorResumeComplete(tp);
+        tutorState = {
+          hasCompleteResume: isTutorResumeComplete(tp),
+          hasStudentVerification: isTutorStudentVerificationSubmitted(tp),
+        };
       }
 
       const destination = getRoleAwareLoginDestination(
         redirectTo,
         role,
-        hasCompleteResume
+        tutorState
       );
       router.refresh();
       router.replace(destination);

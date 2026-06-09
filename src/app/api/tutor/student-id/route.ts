@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import {
+  normalizeStudentIdNumber,
+  validateStudentIdNumber,
+} from "@/lib/tutor/student-id-number";
+import {
   parseStudentIdFormFile,
   signedStudentIdUrl,
   uploadStudentIdWithFallback,
@@ -38,10 +42,17 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const parsedFile = parseStudentIdFormFile(formData);
     const school = String(formData.get("school") ?? "").trim();
+    const studentIdNumberRaw = String(formData.get("studentIdNumber") ?? "").trim();
 
     if (!school) {
       return NextResponse.json({ error: "请填写学校名称" }, { status: 400 });
     }
+
+    const studentIdNumberError = validateStudentIdNumber(studentIdNumberRaw);
+    if (studentIdNumberError) {
+      return NextResponse.json({ error: studentIdNumberError }, { status: 400 });
+    }
+    const studentIdNumber = normalizeStudentIdNumber(studentIdNumberRaw);
 
     const { data: existing, error: existingErr } = await supabase
       .from("tutor_profiles")
@@ -62,7 +73,7 @@ export async function POST(request: Request) {
       }
       const { error: schoolErr } = await supabase
         .from("tutor_profiles")
-        .update({ school })
+        .update({ school, student_id_number: studentIdNumber })
         .eq("id", existing.id);
       if (schoolErr) {
         return NextResponse.json({ error: schoolErr.message }, { status: 500 });
@@ -96,6 +107,7 @@ export async function POST(request: Request) {
 
     const payload = {
       school,
+      student_id_number: studentIdNumber,
       student_id_url: path,
       school_verified: false,
     };

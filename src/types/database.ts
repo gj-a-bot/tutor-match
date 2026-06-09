@@ -48,6 +48,7 @@ export interface TutorProfile {
   status: ContentStatus;
   view_count: number;
   student_id_url?: string | null;
+  student_id_number?: string | null;
   school_verified?: boolean;
   reputation_score?: number;
   order_count?: number;

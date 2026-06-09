@@ -219,7 +219,11 @@ export default function AdminPage() {
               key={t.id}
               title={`${t.name} · ${t.school}`}
               subtitle={`${t.subjects?.join("、") ?? "—"} · 待认证学校`}
-              meta="已上传学生证，点击查看证件图"
+              meta={
+                t.student_id_number
+                  ? `学号 ${t.student_id_number} · 已上传学生证，点击查看证件图`
+                  : "已上传学生证，点击查看证件图"
+              }
               onClick={() =>
                 setReviewSheet({
                   type: "student_verification",

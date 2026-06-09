@@ -66,7 +66,7 @@ export async function GET(request: Request) {
       .range(unlockFrom, unlockFrom + ADMIN_PAGE_SIZE - 1),
     admin
       .from("tutor_profiles")
-      .select("id,name,school,subjects,hourly_rate,status,created_at,student_id_url,school_verified")
+      .select("id,name,school,subjects,hourly_rate,status,created_at,student_id_url,student_id_number,school_verified")
       .not("student_id_url", "is", null)
       .eq("school_verified", false)
       .order("created_at", { ascending: false })

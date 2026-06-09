@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useUser } from "@/hooks/use-user";
 import { StudentVerificationForm } from "@/components/tutor/student-verification-form";
@@ -11,6 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import type { TutorProfile } from "@/types/database";
 
 export default function TutorVerifyPage() {
+  const searchParams = useSearchParams();
+  const required = searchParams.get("required") === "1";
   const { user, profile, authLoading, profileLoading } = useUser();
   const supabase = createClient();
   const [tutorProfile, setTutorProfile] = useState<TutorProfile | null>(null);
@@ -66,7 +69,9 @@ export default function TutorVerifyPage() {
         ) : null}
       </Box>
       <p className="text-gray-500 mb-6 text-sm">
-        提交学生证与学校信息，审核通过后将显示「学校已认证」标识，提升家长信任度。
+        {required
+          ? "请先填写学号并上传学生证，完成后方可使用平台；客服审核通过后将显示「学校已认证」标识。"
+          : "提交学号、学生证与学校信息，审核通过后将显示「学校已认证」标识，提升家长信任度。"}
       </p>
 
       <Box className="rounded-xl border bg-white p-6 shadow-card">
