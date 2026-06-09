@@ -28,9 +28,9 @@ export const ABILITY_EXTRACT_INTERVAL = 5;
 /** 画像可信度：至少 N 轮对话才生成画像 */
 export const MIN_INTERACTIONS_FOR_PROFILE = 5;
 
-/** 成本控制：每日对话轮次限制 */
+/** 成本控制：VIP 家长每日小优对话轮次（普通家长不可用小优） */
 export const DAILY_LIMIT_FREE = 10;
-export const DAILY_LIMIT_VIP = 100;
+export const DAILY_LIMIT_VIP = 10;
 
 /** 匹配推荐：返回 Top N */
 export const MATCH_TOP_N = 10;
