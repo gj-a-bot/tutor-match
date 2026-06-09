@@ -175,8 +175,12 @@ export function StudentVerificationForm({
           required
           className="min-h-[48px] rounded-xl"
           value={studentIdNumber}
-          onChange={(e) => setStudentIdNumber(e.target.value)}
-          placeholder="4–20 位字母或数字"
+          onChange={(e) =>
+            setStudentIdNumber(e.target.value.replace(/\D/g, "").slice(0, 10))
+          }
+          placeholder="10 位数字，如 2024402181"
+          inputMode="numeric"
+          maxLength={10}
           autoComplete="off"
         />
       </Box>

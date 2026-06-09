@@ -2,4 +2,4 @@
 ALTER TABLE tutor_profiles
   ADD COLUMN IF NOT EXISTS student_id_number TEXT;
 
-COMMENT ON COLUMN tutor_profiles.student_id_number IS '学号，注册与学生证认证时填写，供客服审核';
+COMMENT ON COLUMN tutor_profiles.student_id_number IS '学号，10 位纯数字，注册与学生证认证时填写';
