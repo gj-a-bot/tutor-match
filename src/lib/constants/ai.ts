@@ -55,6 +55,47 @@ export const AI_GRADES = [
 /** 首页快捷学科（一键开聊） */
 export const AI_POPULAR_SUBJECTS = ["数学", "英语", "物理", "化学", "语文"] as const;
 
+/** 小优能力介绍（会员营销 / 未开通页） */
+export const XIAO_YOU_FEATURES = [
+  {
+    key: "qa",
+    title: "学科答疑",
+    desc: "苏格拉底式引导，帮孩子理解思路，不直接给答案",
+  },
+  {
+    key: "profile",
+    title: "能力画像",
+    desc: "对话中自动分析薄弱点，生成可视化学习画像",
+  },
+  {
+    key: "match",
+    title: "智能匹配",
+    desc: "结合孩子情况，从小优对话与需求中推荐合适学长",
+  },
+  {
+    key: "track",
+    title: "学习跟踪",
+    desc: "记录辅导进展，便于家长了解阶段性变化",
+  },
+] as const;
+
+export const XIAO_YOU_VIP_STEPS = [
+  { step: "1", title: "开通 VIP", desc: "联系客服完成会员开通" },
+  { step: "2", title: "选学科提问", desc: "数学、英语等一键开聊" },
+  { step: "3", title: "画像与匹配", desc: "小优帮您找更合适的学长" },
+] as const;
+
+export const XIAO_YOU_VIP_INTRO =
+  "开通 VIP 后，小优可 7×24 陪孩子练思路、补短板，并帮您更快找到合适的大学生家教。";
+
+/** 小优页会员权益亮点 */
+export const XIAO_YOU_VIP_BENEFITS = [
+  "小优 AI 学科答疑（每日 10 轮对话）",
+  "自动生成孩子能力画像与薄弱点分析",
+  "结合对话与需求，智能推荐合适学长",
+  "学习进展跟踪，辅助选师与换师决策",
+] as const;
+
 /** 新对话推荐首问（按学科） */
 export function getStarterQuestions(subject: string): string[] {
   const s = subject.trim() || "学习";

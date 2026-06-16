@@ -3,6 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles, Brain, Target, BarChart3 } from "lucide-react";
+import {
+  AI_POPULAR_SUBJECTS,
+  XIAO_YOU_FEATURES,
+  XIAO_YOU_NAME,
+  XIAO_YOU_SCOPE_HINT,
+  XIAO_YOU_TITLE,
+} from "@/lib/constants/ai";
 import { Button } from "@/components/ui/button";
 import { useAiSessions } from "@/hooks/use-ai-sessions";
 import { AiSessionList } from "@/components/ai/ai-session-list";
@@ -11,12 +18,6 @@ import { AiVipBlocked } from "@/components/ai/ai-vip-blocked";
 import { useUser } from "@/hooks/use-user";
 import { useToast } from "@/contexts/toast-context";
 import { getAiAccessDeniedReason } from "@/lib/ai/access";
-import {
-  AI_POPULAR_SUBJECTS,
-  XIAO_YOU_NAME,
-  XIAO_YOU_SCOPE_HINT,
-  XIAO_YOU_TITLE,
-} from "@/lib/constants/ai";
 import { cn } from "@/lib/utils";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 
@@ -31,6 +32,19 @@ export default function AiPartnerPage() {
 
   const accessDenied = getAiAccessDeniedReason(user, profile);
 
+  const featureIcons = {
+    qa: Sparkles,
+    profile: Brain,
+    match: Target,
+    track: BarChart3,
+  } as const;
+  const featureColors = {
+    qa: { color: "text-[#00BE6E]", bg: "bg-[#00BE6E]/10" },
+    profile: { color: "text-[#7C3AED]", bg: "bg-[#7C3AED]/10" },
+    match: { color: "text-[#F9A825]", bg: "bg-[#F9A825]/10" },
+    track: { color: "text-[#3B82F6]", bg: "bg-[#3B82F6]/10" },
+  } as const;
+
   const handleCreate = async (subject: string, grade?: string) => {
     setCreating(subject);
     const { session, error: createError } = await createSession({ subject, grade });
@@ -44,36 +58,11 @@ export default function AiPartnerPage() {
     }
   };
 
-  const features = [
-    {
-      icon: Sparkles,
-      title: `${XIAO_YOU_NAME}答疑`,
-      desc: "苏格拉底式引导，不直接给答案",
-      color: "text-[#00BE6E]",
-      bg: "bg-[#00BE6E]/10",
-    },
-    {
-      icon: Brain,
-      title: "能力画像",
-      desc: "自动分析薄弱知识点",
-      color: "text-[#7C3AED]",
-      bg: "bg-[#7C3AED]/10",
-    },
-    {
-      icon: Target,
-      title: "智能匹配",
-      desc: "按孩子情况推荐最合适的学长",
-      color: "text-[#F9A825]",
-      bg: "bg-[#F9A825]/10",
-    },
-    {
-      icon: BarChart3,
-      title: "学习跟踪",
-      desc: "VIP 家长查看进展报告",
-      color: "text-[#3B82F6]",
-      bg: "bg-[#3B82F6]/10",
-    },
-  ];
+  const features = XIAO_YOU_FEATURES.map((f) => ({
+    ...f,
+    icon: featureIcons[f.key],
+    ...featureColors[f.key],
+  }));
 
   if (authLoading || profileLoading) {
     return (
@@ -119,7 +108,7 @@ export default function AiPartnerPage() {
       <div className="mx-4 mb-4 grid grid-cols-2 gap-2.5">
         {features.map((f) => (
           <div
-            key={f.title}
+            key={f.key}
             className="rounded-xl border border-gray-100 bg-white p-3.5"
           >
             <div className={`mb-2 inline-flex rounded-lg p-2 ${f.bg}`}>
