@@ -27,6 +27,7 @@ import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { EmergencyCallButton } from "@/components/safety/emergency-call-button";
 import { cn } from "@/lib/utils";
 import { normalizeUnreadCount } from "@/lib/unread/normalize-count";
+import { CUSTOMER_SERVICE_PHONE_LINES } from "@/lib/constants/customer-service";
 import type { LucideIcon } from "lucide-react";
 
 type MenuItem = {
@@ -315,6 +316,14 @@ export function ProfileHub() {
           <MenuCard key={item.href} item={item} />
         ))}
       </div>
+
+      <footer className="mt-8 px-1 pb-2 md:hidden">
+        {CUSTOMER_SERVICE_PHONE_LINES.map((line) => (
+          <p key={line} className="text-[11px] leading-relaxed text-gray-400">
+            {line}
+          </p>
+        ))}
+      </footer>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   insertHubMessage,
 } from "@/lib/chat/support-hub";
 import { KEFU_WECHAT_CARD_URL } from "@/lib/constants/support-assets";
+import { hasKefuWechatCardInChat } from "@/lib/chat/kefu-welcome";
 import { isVipParent } from "@/lib/platform/membership";
 import { invalidateProfileCache } from "@/lib/profile/fetch-profile";
 import type { SupportIntent } from "@/types/platform";
@@ -102,19 +103,22 @@ export async function startMembershipUpgradeFlow(
       fromUser: false,
     });
 
-    await insertHubMessage(supabase, {
-      chatId,
-      conversationId,
-      senderId: adminId,
-      content: "【企业微信客服名片】请添加客服微信",
-      messageType: "image",
-      metadata: {
-        type: "kefu_wechat_card",
-        imageUrl: KEFU_WECHAT_CARD_URL,
-        alt: "优学平台企业微信客服",
-      },
-      fromUser: false,
-    });
+    const hasCard = await hasKefuWechatCardInChat(supabase, chatId);
+    if (!hasCard) {
+      await insertHubMessage(supabase, {
+        chatId,
+        conversationId,
+        senderId: adminId,
+        content: "【企业微信客服名片】请添加客服微信",
+        messageType: "image",
+        metadata: {
+          type: "kefu_wechat_card",
+          imageUrl: KEFU_WECHAT_CARD_URL,
+          alt: "优学平台企业微信客服",
+        },
+        fromUser: false,
+      });
+    }
 
     const { count } = await supabase
       .from("admin_assignments")

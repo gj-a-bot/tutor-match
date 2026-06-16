@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchProfileOnce } from "@/lib/profile/fetch-profile";
 import { getSupportAdminId } from "@/lib/chat/support";
 import { insertHubMessage, resolveConversationForChat } from "@/lib/chat/support-hub";
+import { maybeSendWelcomeKefuCard } from "@/lib/chat/kefu-welcome";
 import { containsPrivateContact, getContactViolationMessage } from "@/lib/contact-guard";
 
 /** 服务端发送客服消息（绕过 RLS 更新会话元数据问题） */
@@ -89,6 +90,10 @@ export async function POST(request: Request) {
       metadata,
       fromUser: !isAdmin,
     });
+
+    if (!isAdmin) {
+      await maybeSendWelcomeKefuCard(db, { chatId, conversationId });
+    }
 
     return NextResponse.json({ success: true, conversationId });
   } catch (err) {

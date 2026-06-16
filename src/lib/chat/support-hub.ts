@@ -5,6 +5,7 @@ import { ensureSupportChat, getSupportAdminId } from "@/lib/chat/support";
 import { safeQuery } from "@/lib/supabase/safe-query";
 import { maskMessageContent } from "@/lib/contact-mask";
 import { setRequestMatching } from "@/lib/platform/dispatch";
+import { maybeSendWelcomeKefuCard } from "@/lib/chat/kefu-welcome";
 
 export interface OpenSupportSessionInput {
   userId: string;
@@ -150,6 +151,17 @@ export async function getOrCreateSupportSession(
           content: input.userMessage.trim(),
           messageType: "text",
           fromUser: true,
+        });
+      }
+
+      const userEngaged = !!(input.userMessage?.trim() || input.systemMessage);
+      if (
+        userEngaged &&
+        input.intent !== "membership_upgrade"
+      ) {
+        await maybeSendWelcomeKefuCard(supabase, {
+          chatId,
+          conversationId: conv.id,
         });
       }
 

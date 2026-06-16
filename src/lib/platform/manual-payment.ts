@@ -7,6 +7,7 @@ import { markRequestInProgress } from "@/lib/platform/order-lifecycle";
 import { completeOrderLifecycle } from "@/lib/platform/order-lifecycle";
 import { getSupportAdminId } from "@/lib/chat/support";
 import { KEFU_WECHAT_CARD_URL } from "@/lib/constants/support-assets";
+import { hasKefuWechatCardInChat } from "@/lib/chat/kefu-welcome";
 import { safeQuery } from "@/lib/supabase/safe-query";
 
 export interface ConfirmMatchInput {
@@ -146,20 +147,23 @@ export async function requestOfflinePayment(
 
       if (msgError) return { ok: false, error: msgError.message };
 
-      const { error: cardError } = await supabase.from("messages").insert({
-        chat_id: conv.chat_id,
-        sender_id: adminId,
-        content: "【企业微信客服名片】请添加客服微信",
-        content_masked: "【企业微信客服名片】请添加客服微信",
-        message_type: "image",
-        metadata: {
-          type: "kefu_wechat_card",
-          imageUrl: KEFU_WECHAT_CARD_URL,
-          alt: "优学平台企业微信客服",
-        },
-      });
+      const hasCard = await hasKefuWechatCardInChat(supabase, conv.chat_id);
+      if (!hasCard) {
+        const { error: cardError } = await supabase.from("messages").insert({
+          chat_id: conv.chat_id,
+          sender_id: adminId,
+          content: "【企业微信客服名片】请添加客服微信",
+          content_masked: "【企业微信客服名片】请添加客服微信",
+          message_type: "image",
+          metadata: {
+            type: "kefu_wechat_card",
+            imageUrl: KEFU_WECHAT_CARD_URL,
+            alt: "优学平台企业微信客服",
+          },
+        });
 
-      if (cardError) return { ok: false, error: cardError.message };
+        if (cardError) return { ok: false, error: cardError.message };
+      }
 
       await supabase
         .from("chats")
