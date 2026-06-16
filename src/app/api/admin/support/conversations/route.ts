@@ -6,6 +6,12 @@ import { getOrCreateSupportSession, insertHubMessage } from "@/lib/chat/support-
 import type { UserRole } from "@/types/database";
 
 /** 管理员主动与指定用户建立客服会话 */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function POST(request: Request) {
   try {
     const auth = await requireAdmin();

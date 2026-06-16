@@ -5,6 +5,12 @@ import { ADMIN_PAGE_SIZE } from "@/lib/constants/pagination";
 import { REQUEST_BROWSE_SELECT } from "@/lib/platform/request-lifecycle";
 
 /** 管理员查看可撤单的需求列表（含已展示在找需求页的） */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function GET(req: NextRequest) {
   try {
     const auth = await requireAdmin();

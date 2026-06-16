@@ -3,6 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import { isVipParent } from "@/lib/platform/membership";
 
 /** GET: 获取学习进展报告列表（VIP 家长专属） */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function GET(request: Request) {
   try {
     const supabase = await createClient();

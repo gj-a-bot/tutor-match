@@ -3,6 +3,12 @@ import { requireAdmin } from "@/lib/auth/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { CsQueueStatus } from "@/types/platform";
 
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }

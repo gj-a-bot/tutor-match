@@ -5,6 +5,12 @@ import { reviewApplication } from "@/lib/platform/applications";
 import { completeParentAcceptApplication } from "@/lib/platform/accept-application";
 
 /** 家长接收 / 拒绝学生投递 */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }

@@ -4,6 +4,12 @@ import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { startMembershipUpgradeFlow } from "@/lib/platform/membership-upgrade";
 
 /** @deprecated 请使用 POST /api/membership/start-upgrade */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function POST() {
   try {
     const supabase = await createClient();

@@ -6,6 +6,11 @@ import { signedStudentIdUrl } from "@/lib/tutor/student-id-upload-server";
 
 export const runtime = "nodejs";
 
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 /** 获取当前用户学生证预览（签名 URL） */
 export async function GET() {
   try {

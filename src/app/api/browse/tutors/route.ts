@@ -5,6 +5,12 @@ import { fetchTutorsBrowsePage } from "@/lib/browse/fetch-tutors-browse";
 import { tutorFiltersFromSearchParams } from "@/lib/browse/tutor-browse-filters";
 import { checkTutorsBrowseAccess } from "@/lib/platform/tutors-access";
 
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function GET(req: NextRequest) {
   const supabase = await createClient();
   const access = await checkTutorsBrowseAccess(supabase);

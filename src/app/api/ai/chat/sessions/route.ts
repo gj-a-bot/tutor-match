@@ -22,6 +22,12 @@ function mapAiDbError(message: string): string {
 }
 
 /** GET: 列出当前用户的 AI 对话会话 */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function GET() {
   try {
     const supabase = await createClient();

@@ -12,6 +12,11 @@ import {
 
 export const runtime = "nodejs";
 
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 /** 服务端上传学生证（使用登录会话 + Storage 策略，不依赖 service role） */
 export async function POST(request: Request) {
   try {

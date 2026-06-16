@@ -7,6 +7,12 @@ import {
 } from "@/lib/chat/unread";
 
 /** 标记已读：传 chatId 仅清该会话；不传则清全部（兼容旧逻辑） */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();

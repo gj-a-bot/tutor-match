@@ -4,6 +4,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { markAllChatsAsReadForUser } from "@/lib/chat/unread";
 
 /** 客服进入工作台时清零未读 */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function POST() {
   try {
     const auth = await requireAdmin();

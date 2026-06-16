@@ -3,6 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import { markApplicationsViewedByParent } from "@/lib/platform/applications";
 
 /** 家长查看某需求的投递列表时，标记为已读 */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();

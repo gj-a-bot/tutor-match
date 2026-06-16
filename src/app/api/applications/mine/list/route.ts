@@ -7,6 +7,12 @@ import {
 } from "@/lib/platform/fetch-tutor-applications";
 
 /** 大学生全部投递列表（含需求信息） */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function GET() {
   try {
     const supabase = await createClient();

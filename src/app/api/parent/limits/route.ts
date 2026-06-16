@@ -3,6 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchProfileOnce } from "@/lib/profile/fetch-profile";
 import { getParentLimitsSummary } from "@/lib/platform/parent-limits";
 
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function GET() {
   try {
     const supabase = await createClient();

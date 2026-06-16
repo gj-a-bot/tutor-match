@@ -22,6 +22,12 @@ import {
 import type { TutorMatchMessageMetadata } from "@/types/ai";
 
 /** GET: 获取会话历史消息 */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }

@@ -4,6 +4,12 @@ import { fetchProfileOnce } from "@/lib/profile/fetch-profile";
 import { isVipParent } from "@/lib/platform/membership";
 import { syncTutorStarProfile } from "@/lib/platform/tutor-star-fee";
 
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();

@@ -3,6 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchRequestsBrowsePage } from "@/lib/browse/fetch-requests-browse";
 import { requestFiltersFromSearchParams } from "@/lib/browse/request-browse-filters";
 
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function GET(req: NextRequest) {
   const supabase = await createClient();
   const sp = req.nextUrl.searchParams;

@@ -7,6 +7,12 @@ import {
 } from "@/lib/ai/access";
 
 /** GET: 获取当前学生的能力画像（所有学科） */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function GET(request: Request) {
   try {
     const supabase = await createClient();

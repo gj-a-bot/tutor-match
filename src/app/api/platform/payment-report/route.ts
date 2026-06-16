@@ -3,6 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import { submitPaymentReport } from "@/lib/platform/manual-payment";
 
 /** 家长标记「我已线下付款」 */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();

@@ -4,6 +4,12 @@ import { NextResponse } from "next/server";
 import type { SupabaseCookieToSet } from "@/lib/supabase/cookie-methods";
 
 /** 将浏览器登录获得的 session 写入服务端 cookie，供 middleware 识别 */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function POST(request: Request) {
   try {
     const body = await request.json();

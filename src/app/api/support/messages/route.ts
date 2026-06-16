@@ -8,6 +8,12 @@ import { maybeSendWelcomeKefuCard } from "@/lib/chat/kefu-welcome";
 import { containsPrivateContact, getContactViolationMessage } from "@/lib/contact-guard";
 
 /** 服务端发送客服消息（绕过 RLS 更新会话元数据问题） */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();

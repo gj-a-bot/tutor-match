@@ -3,6 +3,12 @@ import { getCachedHomeRequests } from "@/lib/data/home-requests";
 
 export const revalidate = 60;
 
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function GET() {
   try {
     const requests = await getCachedHomeRequests();

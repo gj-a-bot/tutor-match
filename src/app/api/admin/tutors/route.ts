@@ -5,6 +5,12 @@ import { ADMIN_PAGE_SIZE } from "@/lib/constants/pagination";
 import { TUTOR_BROWSE_SELECT } from "@/lib/browse/tutor-browse-filters";
 
 /** 管理员查看可下架的学长列表（已审核通过且在架） */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function GET(req: NextRequest) {
   try {
     const auth = await requireAdmin();

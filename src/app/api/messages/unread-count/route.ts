@@ -6,6 +6,12 @@ import { countParentUnreadApplications } from "@/lib/platform/parent-application
 import { normalizeUnreadCount } from "@/lib/unread/normalize-count";
 
 /** 轻量未读计数（消息 + 家长未读投递） */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function GET() {
   try {
     const supabase = await createClient();

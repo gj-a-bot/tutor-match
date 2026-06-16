@@ -4,6 +4,12 @@ import { fetchProfileOnce } from "@/lib/profile/fetch-profile";
 import { getOrCreateSupportSession, getSupportMessagesPath } from "@/lib/chat/support-hub";
 
 /** 获取当前用户唯一客服会话（无则创建） */
+
+/** 依赖 cookies 登录态，禁止静态生成 */
+export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
+
 export async function GET() {
   try {
     const supabase = await createClient();
