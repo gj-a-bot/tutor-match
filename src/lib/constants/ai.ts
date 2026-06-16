@@ -86,7 +86,7 @@ export const XIAO_YOU_VIP_STEPS = [
 ] as const;
 
 export const XIAO_YOU_VIP_INTRO =
-  "开通 VIP 后，小优可 7×24 陪孩子练思路、补短板，并帮您更快找到合适的大学生家教。";
+  "开通 VIP 后，小优可全天陪孩子练思路、补短板，并帮您更快找到合适的大学生家教。";
 
 /** 小优页会员权益亮点 */
 export const XIAO_YOU_VIP_BENEFITS = [
