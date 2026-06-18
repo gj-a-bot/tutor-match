@@ -72,6 +72,7 @@ export function CsCollectWorkbench() {
           orders={wbState.orders}
           onSettle={wbState.settleOrder}
           onWithdraw={wbState.withdrawOrder}
+          onTrialUnsatisfied={wbState.trialUnsatisfiedSettle}
         />
       </section>
     </div>

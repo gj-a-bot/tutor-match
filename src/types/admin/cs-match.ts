@@ -61,6 +61,12 @@ export type CsEscrowOrderRow = {
   tutor_income: number;
   status: string;
   escrow_status: string;
+  is_trial?: boolean;
+  information_fee_amount?: number | null;
+  trial_unsatisfied_settled_at?: string | null;
+  trial_outcome?: "replace" | "exit" | null;
+  trial_platform_retention?: number | null;
+  trial_parent_refund?: number | null;
   payment_confirmed_at: string | null;
   settled_at: string | null;
 };

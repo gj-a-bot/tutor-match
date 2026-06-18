@@ -42,11 +42,15 @@ export default async function ParentHubPage({ searchParams: params }: PageProps)
 
   let isVip = false;
   let contactQuota = 1;
+  let replacementContactBonus = 0;
+  let proactiveContactFrozen = false;
   let lockedContactTutorId: string | null = null;
   if (access.allowed && access.profile.role === "parent") {
     const ctx = await getParentBrowseContext(supabase, access.profile);
     isVip = ctx.isVip;
     contactQuota = ctx.contactQuota;
+    replacementContactBonus = ctx.replacementContactBonus;
+    proactiveContactFrozen = ctx.proactiveContactFrozen;
     lockedContactTutorId = ctx.lockedContactTutorId;
   }
 
@@ -112,6 +116,8 @@ export default async function ParentHubPage({ searchParams: params }: PageProps)
             hasMore={browseResult.hasMore}
             isVip={isVip}
             contactQuota={contactQuota}
+            replacementContactBonus={replacementContactBonus}
+            proactiveContactFrozen={proactiveContactFrozen}
             lockedContactTutorId={lockedContactTutorId}
           />
 

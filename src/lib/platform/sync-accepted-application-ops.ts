@@ -66,6 +66,11 @@ export async function syncConversationAfterApplicationAccepted(
       parentId: input.parentId,
       tutorId: input.tutorUserId,
       amount,
+      isTrial: true,
+      informationFeeAmount:
+        req?.platform_service_fee != null
+          ? Number(req.platform_service_fee)
+          : undefined,
       lessonCount: durationWeeks ?? 1,
       lessonHours: weeklyHours,
       durationWeeks,

@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fetchProfileOnce } from "@/lib/profile/fetch-profile";
 import {
   checkParentContactTutor,
-  deductParentContactQuota,
+  applyParentContactDeduction,
 } from "@/lib/platform/parent-contact-quota";
 import { openSupportSession } from "@/lib/platform/support-flow";
 import { getSupportMessagesPath } from "@/lib/chat/support-hub";
@@ -61,7 +61,10 @@ export async function POST(request: Request) {
     }
 
     let systemMessage: { content: string; messageType: string; metadata?: Record<string, unknown> } | undefined;
-    let contactDeduct = false;
+    let contactCheck: Extract<
+      Awaited<ReturnType<typeof checkParentContactTutor>>,
+      { ok: true }
+    > | null = null;
 
     if (relatedRequestId) {
       const check = await assertRequestAllowsContact(supabase, relatedRequestId);
@@ -71,18 +74,18 @@ export async function POST(request: Request) {
     }
 
     if (intent === "contact_tutor" && relatedTutorId && profile.role === "parent") {
-      const contactCheck = await checkParentContactTutor(
+      const check = await checkParentContactTutor(
         supabase,
         profile,
         relatedTutorId
       );
-      if (!contactCheck.ok) {
+      if (!check.ok) {
         return NextResponse.json(
-          { error: contactCheck.message, code: contactCheck.code },
+          { error: check.message, code: check.code },
           { status: 403 }
         );
       }
-      contactDeduct = contactCheck.deductQuota;
+      contactCheck = check;
 
       const { data: tutorRow } = await supabase
         .from("tutor_profiles")
@@ -128,8 +131,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: result.error ?? "接入客服失败" }, { status: 400 });
     }
 
-    if (contactDeduct) {
-      await deductParentContactQuota(supabase, user.id);
+    if (contactCheck) {
+      await applyParentContactDeduction(supabase, user.id, contactCheck);
     }
 
     return NextResponse.json({

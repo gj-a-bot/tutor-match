@@ -23,6 +23,10 @@ export interface Profile {
   vip_expires_at?: string | null;
   trial_lesson_used?: boolean;
   replacement_count?: number;
+  /** 试课不满意换人赠送的免费主动联系次数 */
+  replacement_contact_bonus?: number;
+  /** 试课不满意退出后普通家长不可再主动联系 */
+  proactive_contact_frozen?: boolean;
   ban_until?: string | null;
   created_at: string;
   updated_at: string;
@@ -113,6 +117,7 @@ export interface ParentRequest {
   admin_withdraw_note?: string | null;
   view_count: number;
   featured_priority?: number;
+  trial_fee_policy_ack_at?: string | null;
   created_at: string;
   updated_at: string;
   profiles?: Profile;

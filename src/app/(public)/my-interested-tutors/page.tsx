@@ -27,7 +27,7 @@ export default async function MyInterestedTutorsPage() {
   const { data: profile } = await supabase
     .from("profiles")
     .select(
-      "id,role,parent_membership,parent_contact_quota,parent_quota_period,vip_expires_at,is_banned,ban_until"
+      "id,role,parent_membership,parent_contact_quota,parent_quota_period,vip_expires_at,is_banned,ban_until,replacement_contact_bonus,proactive_contact_frozen"
     )
     .eq("id", user.id)
     .single();
@@ -70,6 +70,8 @@ export default async function MyInterestedTutorsPage() {
         stats={stats}
         isVip={isVip}
         contactQuota={browseCtx.contactQuota}
+        replacementContactBonus={browseCtx.replacementContactBonus}
+        proactiveContactFrozen={browseCtx.proactiveContactFrozen}
         lockedContactTutorId={browseCtx.lockedContactTutorId}
       />
     </div>

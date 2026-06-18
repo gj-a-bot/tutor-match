@@ -109,3 +109,5 @@ export function mapParentRequestSubmitError(err: unknown): string {
 }
 
 export { REQUIRED_FIELD_MESSAGE };
+
+export { TRIAL_FEE_POLICY_ACK_REQUIRED } from "@/lib/platform/information-fee-policy";

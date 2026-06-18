@@ -82,6 +82,29 @@ export async function settleEscrowToTutor(orderId: string) {
   if (!res.ok) throw new Error(await parseErr(res));
 }
 
+export async function settleTrialUnsatisfiedOrder(
+  orderId: string,
+  outcome: "replace" | "exit"
+) {
+  const note =
+    outcome === "replace"
+      ? "试课不满意·换人：信息费不退还，赠送 1 次免费主动联系"
+      : "试课不满意·退出：信息费 50% 平台补偿、50% 退还家长";
+  const res = await fetch(`/api/admin/orders/${orderId}/trial-unsatisfied`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ note, outcome }),
+  });
+  if (!res.ok) throw new Error(await parseErr(res));
+  return res.json() as Promise<{
+    outcome?: "replace" | "exit";
+    platformRetention?: number;
+    parentRefund?: number;
+    replacementBonusGranted?: boolean;
+    proactiveContactFrozen?: boolean;
+  }>;
+}
+
 export async function withdrawEscrowOrder(orderId: string) {
   const res = await fetch(`/api/admin/orders/${orderId}/withdraw`, {
     method: "POST",

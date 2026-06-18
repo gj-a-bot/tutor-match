@@ -10,6 +10,8 @@ type Props = {
   row: InterestedTutorRow;
   isVip: boolean;
   contactQuota: number;
+  replacementContactBonus?: number;
+  proactiveContactFrozen?: boolean;
   lockedContactTutorId?: string | null;
 };
 
@@ -17,6 +19,8 @@ export function ParentDemandRowActions({
   row,
   isVip,
   contactQuota,
+  replacementContactBonus = 0,
+  proactiveContactFrozen = false,
   lockedContactTutorId = null,
 }: Props) {
   const 已投递 = row.sources.includes("applied");
@@ -36,13 +40,15 @@ export function ParentDemandRowActions({
     );
   }
 
-  if (isVip || contactQuota > 0) {
+  if (isVip || contactQuota > 0 || replacementContactBonus > 0) {
     return (
       <TutorCardContact
         tutorUserId={row.tutorUserId}
         tutorName={row.tutorProfile.name}
         isVip={isVip}
         contactQuota={contactQuota}
+        replacementContactBonus={replacementContactBonus}
+        proactiveContactFrozen={proactiveContactFrozen}
         lockedContactTutorId={lockedContactTutorId}
       />
     );
@@ -50,7 +56,9 @@ export function ParentDemandRowActions({
 
   return (
     <div className="mt-3 rounded-xl border border-dashed border-gray-200 bg-gray-50 px-3 py-2.5 text-center text-xs text-gray-600">
-      本月主动联系已用完，等学生投递或
+      {proactiveContactFrozen
+        ? "试课退出后不可再主动联系，请等待学生投递或"
+        : "本月主动联系已用完，等学生投递或"}
       <Link href="/membership" className="mx-0.5 font-medium text-amber-800 underline">
         开 VIP
       </Link>

@@ -15,6 +15,8 @@ interface TutorCardProps {
   showContact?: boolean;
   isVip?: boolean;
   contactQuota?: number;
+  replacementContactBonus?: number;
+  proactiveContactFrozen?: boolean;
   lockedContactTutorId?: string | null;
 }
 
@@ -23,6 +25,8 @@ function TutorCardComponent({
   showContact = false,
   isVip = false,
   contactQuota = 1,
+  replacementContactBonus = 0,
+  proactiveContactFrozen = false,
   lockedContactTutorId = null,
 }: TutorCardProps) {
   const region = tutor.regions?.[0] || "全省/线上";
@@ -98,6 +102,8 @@ function TutorCardComponent({
             tutorName={tutor.name}
             isVip={isVip}
             contactQuota={contactQuota}
+            replacementContactBonus={replacementContactBonus}
+            proactiveContactFrozen={proactiveContactFrozen}
             lockedContactTutorId={lockedContactTutorId}
             disabled={contactDisabled}
             disabledReason={

@@ -31,6 +31,8 @@ import {
 } from "@/lib/platform/request-pricing";
 import { isVipParent } from "@/lib/platform/membership";
 import { ParentPublishLimitsHint } from "@/components/parent/parent-publish-limits";
+import { TrialFeePolicyNotice } from "@/components/parent/trial-fee-policy-notice";
+import { TRIAL_FEE_POLICY_ACK_REQUIRED } from "@/lib/platform/information-fee-policy";
 import { safeFetchJson } from "@/lib/api/request";
 import {
   isParentRequestFormComplete,
@@ -53,6 +55,8 @@ export default function NewRequestPage() {
   const { user, profile, authLoading, profileLoading } = useUser();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [ackTrialFeePolicy, setAckTrialFeePolicy] = useState(false);
+  const [ackTrialFeePolicy, setAckTrialFeePolicy] = useState(false);
 
   const [form, setForm] = useState({
     subject: "",
@@ -121,6 +125,11 @@ export default function NewRequestPage() {
       return;
     }
 
+    if (!ackTrialFeePolicy) {
+      setError(TRIAL_FEE_POLICY_ACK_REQUIRED);
+      return;
+    }
+
     setSaving(true);
 
     try {
@@ -142,6 +151,7 @@ export default function NewRequestPage() {
             detailed_address: form.detailed_address,
             schedule: form.schedule,
             description: form.description,
+            ackTrialFeePolicy: true,
           }),
         },
         { timeoutMs: 20000, label: "发布需求", retries: 1 }
@@ -178,7 +188,7 @@ export default function NewRequestPage() {
     <Box className="mx-auto max-w-2xl px-4 py-6 pb-24 lg:px-8 lg:py-8">
       <h1 className="text-2xl font-bold text-boss-dark mb-2">发布学习需求</h1>
       <p className="text-sm text-gray-500 mb-4">
-        填写时薪与上课周期后，平台将自动计算总费用（含 5% 服务保障费）
+        填写时薪与上课周期后，平台将自动计算总费用（含 10% 信息费/平台保证金）
       </p>
 
       <ParentPublishLimitsHint />
@@ -365,7 +375,7 @@ export default function NewRequestPage() {
                 </span>
               </p>
               <p className="text-sm text-gray-600">
-                平台保证金（10%）：
+                信息费（平台保证金，10%）：
                 {formatCurrency(feePreview.platformServiceFee)}
               </p>
               <p className="text-sm font-medium text-boss-dark">
@@ -373,11 +383,18 @@ export default function NewRequestPage() {
                 {formatCurrency(feePreview.tutorExpectedIncome)}
               </p>
               <p className="text-[11px] text-gray-400 leading-relaxed">
-                家长端固定收取总费用 10% 作为平台保证金；大学生实际到手按 VIP
+                家长端固定收取总费用 10% 作为信息费（平台保证金）；大学生实际到手按 VIP
                 家长评星结算（0 星 10% … 5 星 5%，多家长评分取平均后向下取整）
               </p>
             </Box>
           )}
+
+          <TrialFeePolicyNotice
+            estimatedTotalPrice={feePreview?.estimatedTotalPrice}
+            showAckCheckbox
+            acked={ackTrialFeePolicy}
+            onAckChange={setAckTrialFeePolicy}
+          />
         </Box>
 
         <Box className="rounded-2xl border bg-white p-4 shadow-card space-y-4">
@@ -409,7 +426,7 @@ export default function NewRequestPage() {
           type="submit"
           variant="boss"
           className="w-full min-h-[52px] rounded-2xl text-base font-semibold"
-          disabled={saving || Boolean(periodError)}
+          disabled={saving || Boolean(periodError) || !ackTrialFeePolicy}
         >
           {saving ? "提交中…" : "发布需求"}
         </Button>

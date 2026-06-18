@@ -95,6 +95,10 @@ export async function ensureParentMonthlyContactQuota(
     return profile;
   }
 
+  if (profile.proactive_contact_frozen) {
+    return profile;
+  }
+
   const period = currentQuotaPeriod();
   if (profile.parent_quota_period === period) {
     return profile;
@@ -129,6 +133,10 @@ export type ParentLimitsSummary = {
   contactQuotaPeriod: string;
   /** 本月已联系的学生（额度用完后仅可继续该会话） */
   lockedContactTutorId: string | null;
+  /** 试课不满意退出后不可再主动联系（VIP 除外） */
+  proactiveContactFrozen: boolean;
+  /** 换人赠送的免费主动联系次数 */
+  replacementContactBonus: number;
 };
 
 export async function getParentLimitsSummary(
@@ -139,14 +147,22 @@ export async function getParentLimitsSummary(
   const vip = isVipParent(refreshed);
   const used = await countParentRequestsThisMonth(supabase, refreshed.id);
 
-  const contactQuota = vip
+  const frozen =
+    !vip && Boolean(refreshed.proactive_contact_frozen);
+  const replacementBonus = refreshed.replacement_contact_bonus ?? 0;
+
+  let contactQuota = vip
     ? 999
     : refreshed.parent_contact_quota == null
       ? FREE_MONTHLY_CONTACT_QUOTA
       : Math.max(0, refreshed.parent_contact_quota);
 
+  if (frozen && replacementBonus <= 0) {
+    contactQuota = 0;
+  }
+
   const lockedContactTutorId =
-    !vip && contactQuota <= 0
+    !vip && contactQuota <= 0 && replacementBonus <= 0
       ? await getParentLockedContactTutorId(supabase, refreshed.id)
       : null;
 
@@ -158,5 +174,7 @@ export async function getParentLimitsSummary(
     contactQuota,
     contactQuotaPeriod: currentQuotaPeriod(),
     lockedContactTutorId,
+    proactiveContactFrozen: frozen,
+    replacementContactBonus: replacementBonus,
   };
 }

@@ -43,7 +43,7 @@ export default async function TutorDetailPage({ params }: PageProps) {
     const { data } = await supabase
       .from("profiles")
       .select(
-        "id,role,parent_membership,parent_contact_quota,parent_quota_period,vip_expires_at,is_banned,ban_until"
+        "id,role,parent_membership,parent_contact_quota,parent_quota_period,vip_expires_at,is_banned,ban_until,replacement_contact_bonus,proactive_contact_frozen"
       )
       .eq("id", user.id)
       .maybeSingle();
@@ -53,11 +53,15 @@ export default async function TutorDetailPage({ params }: PageProps) {
   const isParent = viewerProfile?.role === "parent";
   let isVip = isVipParent(viewerProfile);
   let contactQuota = 1;
+  let replacementContactBonus = 0;
+  let proactiveContactFrozen = false;
   let lockedContactTutorId: string | null = null;
   if (viewerProfile && isParent) {
     const ctx = await getParentBrowseContext(supabase, viewerProfile);
     isVip = ctx.isVip;
     contactQuota = ctx.contactQuota;
+    replacementContactBonus = ctx.replacementContactBonus;
+    proactiveContactFrozen = ctx.proactiveContactFrozen;
     lockedContactTutorId = ctx.lockedContactTutorId;
   }
   const showFullDetail = true;
@@ -154,6 +158,8 @@ export default async function TutorDetailPage({ params }: PageProps) {
             isParent={isParent}
             isVip={isVip}
             contactQuota={contactQuota}
+            replacementContactBonus={replacementContactBonus}
+            proactiveContactFrozen={proactiveContactFrozen}
             lockedContactTutorId={lockedContactTutorId}
             contactDisabled={contactDisabled}
             tutorStatus={tutor.current_status}

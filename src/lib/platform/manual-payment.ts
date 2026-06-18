@@ -387,14 +387,20 @@ export async function confirmPaymentAndCreateOrder(
         lessonCount?: number;
       } = { lessonCount: conv.match_lesson_count ?? 1 };
 
+      let informationFeeAmount: number | undefined;
+
       if (conv.related_request_id) {
         const { data: req } = await supabase
           .from("parent_requests")
           .select(
-            "estimated_total_price,lesson_frequency,lesson_hours,duration_weeks,expected_duration,hourly_rate"
+            "estimated_total_price,platform_service_fee,lesson_frequency,lesson_hours,duration_weeks,expected_duration,hourly_rate"
           )
           .eq("id", conv.related_request_id)
           .maybeSingle();
+
+        if (req?.platform_service_fee != null) {
+          informationFeeAmount = Number(req.platform_service_fee);
+        }
 
         if (req?.estimated_total_price != null && Number(req.estimated_total_price) > 0) {
           if (amount <= 0) amount = Number(req.estimated_total_price);
@@ -424,6 +430,8 @@ export async function confirmPaymentAndCreateOrder(
           parentId: conv.user_id,
           tutorId,
           amount,
+          isTrial: true,
+          informationFeeAmount,
           lessonCount: orderSnapshot.lessonCount,
           lessonFrequency: orderSnapshot.lessonFrequency,
           lessonHours: orderSnapshot.lessonHours,

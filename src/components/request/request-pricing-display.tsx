@@ -6,6 +6,7 @@ import {
   recalcStoredPricing,
 } from "@/lib/platform/request-pricing";
 import type { ParentRequest } from "@/types/database";
+import { TrialFeePolicyNotice } from "@/components/parent/trial-fee-policy-notice";
 
 interface RequestPricingDisplayProps {
   request: ParentRequest;
@@ -82,7 +83,7 @@ export function RequestPricingDisplay({
         </p>
         {pricing && (
           <p className="text-sm text-gray-600">
-            平台保证金（10%）：
+            信息费（平台保证金，10%）：
             <span className="font-medium">
               {formatCurrency(pricing.platformServiceFee)}
             </span>
@@ -95,6 +96,10 @@ export function RequestPricingDisplay({
           </p>
         )}
       </div>
+      <TrialFeePolicyNotice
+        estimatedTotalPrice={total}
+        compact
+      />
     </div>
   );
 }

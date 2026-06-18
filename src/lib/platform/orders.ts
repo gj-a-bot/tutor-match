@@ -19,6 +19,8 @@ export interface CreateOrderInput {
   durationWeeks?: number;
   expectedDuration?: string;
   hourlyRate?: number;
+  /** 需求信息费（平台保证金），试课不满意结算基数 */
+  informationFeeAmount?: number;
 }
 
 /** 创建托管订单（家长付款至平台托管） */
@@ -50,6 +52,7 @@ export async function createEscrowOrder(
           expected_duration: input.expectedDuration ?? null,
           hourly_rate: input.hourlyRate ?? null,
           is_trial: input.isTrial ?? false,
+          information_fee_amount: input.informationFeeAmount ?? null,
           status: "pending" as OrderStatus,
           escrow_status: "pending" as EscrowStatus,
           support_conversation_id: input.supportConversationId ?? null,

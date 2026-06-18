@@ -17,7 +17,7 @@ export async function GET() {
     const { data, error } = await db
       .from("orders")
       .select(
-        "id,parent_id,tutor_id,amount,platform_fee,tutor_income,status,escrow_status,lesson_count,payment_method,payment_confirmed_at,settled_at,created_at,updated_at"
+        "id,parent_id,tutor_id,amount,platform_fee,tutor_income,status,escrow_status,is_trial,information_fee_amount,trial_unsatisfied_settled_at,trial_outcome,trial_platform_retention,trial_parent_refund,lesson_count,payment_method,payment_confirmed_at,settled_at,created_at,updated_at"
       )
       .is("admin_withdrawn_at", null)
       .order("created_at", { ascending: false })

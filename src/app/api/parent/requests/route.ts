@@ -13,6 +13,7 @@ import {
 import {
   isParentRequestFormComplete,
   REQUIRED_FIELD_MESSAGE,
+  TRIAL_FEE_POLICY_ACK_REQUIRED,
   validateParentRequestDurationWeeks,
   validateParentRequestStartDate,
   type ParentRequestFormValues,
@@ -63,6 +64,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as ParentRequestFormValues & {
       teaching_mode?: TeachingMode;
       schedule?: string;
+      ackTrialFeePolicy?: boolean;
     };
 
     const form: ParentRequestFormValues = {
@@ -86,6 +88,13 @@ export async function POST(request: Request) {
 
     if (!isParentRequestFormComplete(form)) {
       return NextResponse.json({ error: REQUIRED_FIELD_MESSAGE }, { status: 400 });
+    }
+
+    if (profile?.role === "parent" && body.ackTrialFeePolicy !== true) {
+      return NextResponse.json(
+        { error: TRIAL_FEE_POLICY_ACK_REQUIRED, code: "TRIAL_FEE_POLICY_ACK_REQUIRED" },
+        { status: 400 }
+      );
     }
 
     const hourlyRate = parseInt(form.hourly_rate, 10);
@@ -133,6 +142,9 @@ export async function POST(request: Request) {
         description: form.description.trim(),
         status: "pending",
         featured_priority: featuredPriority,
+        ...(body.ackTrialFeePolicy || profile?.role === "parent"
+          ? { trial_fee_policy_ack_at: new Date().toISOString() }
+          : {}),
       })
       .select("id")
       .single();

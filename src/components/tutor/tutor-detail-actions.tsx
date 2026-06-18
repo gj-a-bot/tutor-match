@@ -12,6 +12,8 @@ interface TutorDetailActionsProps {
   isParent: boolean;
   isVip: boolean;
   contactQuota?: number;
+  replacementContactBonus?: number;
+  proactiveContactFrozen?: boolean;
   lockedContactTutorId?: string | null;
   contactDisabled?: boolean;
   tutorStatus?: TutorCurrentStatus | string | null;
@@ -23,6 +25,8 @@ export function TutorDetailActions({
   isParent,
   isVip,
   contactQuota = 1,
+  replacementContactBonus = 0,
+  proactiveContactFrozen = false,
   lockedContactTutorId = null,
   contactDisabled = false,
   tutorStatus,
@@ -33,7 +37,8 @@ export function TutorDetailActions({
 
   const canContact =
     isVip ||
-    contactQuota > 0 ||
+    replacementContactBonus > 0 ||
+    (!proactiveContactFrozen && contactQuota > 0) ||
     lockedContactTutorId === tutorUserId;
 
   const quotaBlocked = isParent && !isVip && !canContact;
@@ -55,10 +60,14 @@ export function TutorDetailActions({
         summary={`家长希望联系学习伙伴：${tutorName}`}
         label={
           quotaBlocked
-            ? "本月额度已用完"
-            : !isVip && contactQuota <= 0
-              ? "继续联系客服"
-              : "联系平台客服撮合"
+            ? proactiveContactFrozen
+              ? "等待学生投递"
+              : "本月额度已用完"
+            : replacementContactBonus > 0
+              ? "免费联系客服"
+              : !isVip && contactQuota <= 0
+                ? "继续联系客服"
+                : "联系平台客服撮合"
         }
         className="w-full"
         disabled={contactDisabled || quotaBlocked}
@@ -66,7 +75,9 @@ export function TutorDetailActions({
           contactDisabled
             ? `${statusUi.dot} ${statusUi.label}：当前无法联系，请选择其他伙伴`
             : quotaBlocked
-              ? "本月已联系过其他学生，升级 VIP 后可联系更多"
+              ? proactiveContactFrozen
+                ? "试课退出后仅可等待学生投递简历，或升级 VIP"
+                : "本月已联系过其他学生，升级 VIP 后可联系更多"
               : undefined
         }
       />
@@ -74,11 +85,15 @@ export function TutorDetailActions({
         <div className="rounded-2xl border border-[#FFE082] bg-[#FFF8E1] p-3.5 text-sm text-[#5c4d00]">
           <p className="font-semibold">普通家长说明</p>
           <p className="mt-1 text-xs leading-relaxed">
-            {contactQuota > 0
-              ? `每月可主动联系 1 位学生（剩余 ${contactQuota} 次），经平台客服审核撮合。`
-              : canContact
-                ? "本月额度已用于该学生，可继续通过客服沟通；无法再联系其他学生。"
-                : "本月已用完主动联系额度，无法再向其他学生发起联系。"}
+            {replacementContactBonus > 0
+              ? `您有 ${replacementContactBonus} 次换人赠送的免费主动联系（经客服审核）。`
+              : proactiveContactFrozen
+                ? "试课退出后不可再主动联系，请等待学生向您的需求投递简历。"
+                : contactQuota > 0
+                  ? `每月可主动联系 1 位学生（剩余 ${contactQuota} 次），经平台客服审核撮合。`
+                  : canContact
+                    ? "本月额度已用于该学生，可继续通过客服沟通；无法再联系其他学生。"
+                    : "本月已用完主动联系额度，无法再向其他学生发起联系。"}
           </p>
           <Link
             href="/membership"

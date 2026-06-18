@@ -145,6 +145,35 @@ export function useCsCollectWorkbench() {
     }
   };
 
+  const trialUnsatisfiedSettle = async (
+    orderId: string,
+    outcome: "replace" | "exit"
+  ) => {
+    const confirmed = window.confirm(
+      outcome === "replace"
+        ? "确认试课不满意·换人？信息费不退还家长，赠送 1 次免费主动联系，需求将重新开放匹配。"
+        : "确认试课不满意·退出？信息费 50% 补偿平台、50% 退还家长；普通家长此后不可再主动联系，仅可等待学生投递简历（VIP 不受限）。"
+    );
+    if (!confirmed) return;
+    try {
+      const r = await csApi.settleTrialUnsatisfiedOrder(orderId, outcome);
+      const extra =
+        outcome === "replace"
+          ? r.replacementBonusGranted
+            ? "，已赠送 1 次免费联系"
+            : ""
+          : r.proactiveContactFrozen
+            ? "，已冻结普通家长主动联系"
+            : "";
+      success(
+        `已办理${outcome === "replace" ? "换人" : "退出"}：平台保留 ¥${(r.platformRetention ?? 0).toFixed(2)}，退还家长 ¥${(r.parentRefund ?? 0).toFixed(2)}${extra}`
+      );
+      await reload();
+    } catch (e) {
+      toastError(e instanceof Error ? e.message : "结算失败");
+    }
+  };
+
   return {
     tickets,
     orders,
@@ -163,5 +192,6 @@ export function useCsCollectWorkbench() {
     withdrawReq,
     settleOrder,
     withdrawOrder,
+    trialUnsatisfiedSettle,
   };
 }

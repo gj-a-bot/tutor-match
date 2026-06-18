@@ -17,6 +17,8 @@ type Props = {
   stats: ParentExposureStats;
   isVip: boolean;
   contactQuota?: number;
+  replacementContactBonus?: number;
+  proactiveContactFrozen?: boolean;
   lockedContactTutorId?: string | null;
 };
 
@@ -25,6 +27,8 @@ export function ParentDemandPanel({
   stats,
   isVip,
   contactQuota = 1,
+  replacementContactBonus = 0,
+  proactiveContactFrozen = false,
   lockedContactTutorId = null,
 }: Props) {
   const 有进行中需求 = stats.activeRequestCount > 0;
@@ -93,6 +97,8 @@ export function ParentDemandPanel({
               row={row}
               isVip={isVip}
               contactQuota={contactQuota}
+              replacementContactBonus={replacementContactBonus}
+              proactiveContactFrozen={proactiveContactFrozen}
               lockedContactTutorId={lockedContactTutorId}
             />
           </div>

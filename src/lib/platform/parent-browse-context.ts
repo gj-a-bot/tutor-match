@@ -6,6 +6,8 @@ export type ParentBrowseContext = {
   isVip: boolean;
   contactQuota: number;
   lockedContactTutorId: string | null;
+  proactiveContactFrozen: boolean;
+  replacementContactBonus: number;
 };
 
 /** 家长浏览大学生列表时的会员与联系额度 */
@@ -18,5 +20,7 @@ export async function getParentBrowseContext(
     isVip: limits.isVip,
     contactQuota: limits.isVip ? 999 : limits.contactQuota,
     lockedContactTutorId: limits.lockedContactTutorId,
+    proactiveContactFrozen: limits.proactiveContactFrozen,
+    replacementContactBonus: limits.replacementContactBonus,
   };
 }

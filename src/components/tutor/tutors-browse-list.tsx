@@ -14,6 +14,8 @@ interface TutorsBrowseListProps {
   hasMore?: boolean;
   isVip: boolean;
   contactQuota?: number;
+  replacementContactBonus?: number;
+  proactiveContactFrozen?: boolean;
   lockedContactTutorId?: string | null;
   /** 与 /tutors 区分缓存（家长中心用 parent-tutors） */
   cacheKind?: "tutors" | "parent-tutors";
@@ -25,6 +27,8 @@ function TutorsBrowseListInner({
   hasMore = false,
   isVip,
   contactQuota = 1,
+  replacementContactBonus = 0,
+  proactiveContactFrozen = false,
   lockedContactTutorId = null,
   cacheKind = "tutors",
 }: TutorsBrowseListProps) {
@@ -47,9 +51,13 @@ function TutorsBrowseListInner({
       renderItem={(tutor) => (
         <TutorCard
           tutor={tutor}
-          showContact={isVip || contactQuota > 0}
+          showContact={
+            isVip || contactQuota > 0 || replacementContactBonus > 0
+          }
           isVip={isVip}
           contactQuota={contactQuota}
+          replacementContactBonus={replacementContactBonus}
+          proactiveContactFrozen={proactiveContactFrozen}
           lockedContactTutorId={lockedContactTutorId}
         />
       )}
