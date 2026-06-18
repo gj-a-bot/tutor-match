@@ -10,6 +10,7 @@ import {
 } from "@/contexts/toast-context";
 import { GlobalChunkRecovery } from "@/components/system/global-chunk-recovery";
 import { BuildVersionGuard } from "@/components/common/build-version-guard";
+import { AnnouncementProvider } from "@/components/announcements/announcement-provider";
 
 function ToastGlobalBinder() {
   const { error, info } = useToast();
@@ -30,7 +31,10 @@ export function ProviderShell({ children }: { children: ReactNode }) {
       <ToastGlobalBinder />
       <GlobalChunkRecovery />
       <BuildVersionGuard />
-      <UserProvider>{children}</UserProvider>
+      <UserProvider>
+        {children}
+        <AnnouncementProvider />
+      </UserProvider>
     </ToastProvider>
   );
 }

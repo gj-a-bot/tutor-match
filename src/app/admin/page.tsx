@@ -15,6 +15,7 @@ import {
   AdminReviewSheet,
   AdminReviewListCard,
 } from "@/components/admin/admin-review-sheet";
+import { AdminAnnouncementsPanel } from "@/components/admin/admin-announcements-panel";
 
 export default function AdminPage() {
   const [stats, setStats] = useState({
@@ -176,6 +177,7 @@ export default function AdminPage() {
           </TabsTrigger>
           <TabsTrigger value="requests">待审需求</TabsTrigger>
           <TabsTrigger value="unlock">解锁申请</TabsTrigger>
+          <TabsTrigger value="announcements">平台公告</TabsTrigger>
         </TabsList>
 
         <TabsContent value="platform" className="mt-6">
@@ -284,6 +286,10 @@ export default function AdminPage() {
           ))}
           {unlockList.length === 0 && <p className="text-gray-500">暂无解锁申请</p>}
           <AdminPager page={unlockPage} onPageChange={setUnlockPage} hasMore={unlockList.length >= ADMIN_PAGE_SIZE} />
+        </TabsContent>
+
+        <TabsContent value="announcements" className="mt-6">
+          <AdminAnnouncementsPanel />
         </TabsContent>
       </Tabs>
 
