@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { createPublicClient } from "@/lib/supabase/server";
-import { HOME_TUTORS_LIMIT } from "@/lib/constants/pagination";
+import { HOME_TUTORS_LIMIT, HOME_TUTORS_POOL } from "@/lib/constants/pagination";
+import { sortHomeTutors } from "@/lib/tutor/display-sort";
 import type { TutorProfile } from "@/types/database";
 
 const EMPTY = {
@@ -15,12 +16,12 @@ async function fetchHomeTutors() {
     const tutorsPromise = supabase
       .from("tutor_profiles")
       .select(
-        "id,user_id,name,school,major,subjects,hourly_rate,regions,teaching_mode,tags,avatar_url,status,view_count,created_at,current_status,active_order_count,completed_order_count,max_concurrent_orders,response_speed_label,school_verified,completion_rate"
+        "id,user_id,name,school,major,subjects,hourly_rate,regions,teaching_mode,tags,avatar_url,status,view_count,created_at,current_status,active_order_count,completed_order_count,max_concurrent_orders,response_speed_label,school_verified,completion_rate,bio,experience,avg_rating"
       )
       .eq("status", "approved")
       .is("admin_withdrawn_at", null)
       .order("view_count", { ascending: false })
-      .limit(HOME_TUTORS_LIMIT);
+      .limit(HOME_TUTORS_POOL);
 
     const raced = await Promise.race([
       tutorsPromise,
@@ -32,7 +33,10 @@ async function fetchHomeTutors() {
       return EMPTY;
     }
 
-    const tutors = (raced.data || []) as TutorProfile[];
+    const tutors = sortHomeTutors((raced.data || []) as TutorProfile[]).slice(
+      0,
+      HOME_TUTORS_LIMIT
+    );
 
     const countRes = await Promise.race([
       supabase.from("tutor_profiles").select("id", { count: "exact", head: true }),

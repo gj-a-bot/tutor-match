@@ -5,6 +5,7 @@ import {
   TUTOR_BROWSE_SELECT,
   type TutorBrowseFilters,
 } from "@/lib/browse/tutor-browse-filters";
+import { sortBrowseTutors } from "@/lib/tutor/display-sort";
 import type { TutorProfile } from "@/types/database";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
@@ -56,7 +57,7 @@ export async function fetchTutorsBrowsePage(
     const totalPages = Math.ceil(total / BROWSE_PAGE_SIZE);
 
     return {
-      tutors: (data ?? []) as TutorProfile[],
+      tutors: sortBrowseTutors((data ?? []) as TutorProfile[]),
       count: total,
       page: safePage,
       hasMore: safePage < totalPages,

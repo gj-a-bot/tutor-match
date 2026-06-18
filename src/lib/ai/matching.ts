@@ -4,6 +4,7 @@ import type { TutorProfile } from "@/types/database";
 import { MATCH_TOP_N } from "@/lib/constants/ai";
 import type { ChildMatchContext } from "@/lib/ai/match-context";
 import { rerankTutorsWithAi } from "@/lib/ai/match-rerank";
+import { compareByScoreThenResumeChars } from "@/lib/tutor/resume";
 
 // ============================================================
 // 匹配评分维度
@@ -455,7 +456,9 @@ export async function findMatchingTutors(params: {
       return { tutor, ruleScore, total: score.total };
     })
     .filter((item) => item.total > 0 && calcAvailability(item.tutor) > 0)
-    .sort((a, b) => b.total - a.total)
+    .sort((a, b) =>
+      compareByScoreThenResumeChars(a.total, b.total, a.tutor, b.tutor)
+    )
     .slice(0, 20);
 
   if (scored.length === 0) {

@@ -122,3 +122,25 @@ export function getResumeIncompleteMessage(
   const labels = missing.map((f) => RESUME_FIELD_LABELS[f]).join("、");
   return `请先完善简历：${labels}`;
 }
+
+/** 简历有效字数：简介 + 教学经验（去空白后计字符，符合中文「字数」习惯） */
+export function getTutorResumeCharCount(
+  profile: Partial<TutorProfile> | null | undefined
+): number {
+  if (!profile) return 0;
+  const text = [profile.bio ?? "", profile.experience ?? ""].join("");
+  return text.replace(/\s/g, "").length;
+}
+
+/** 匹配分相同时，简历更详尽的学长排在前面 */
+export function compareByScoreThenResumeChars(
+  scoreA: number,
+  scoreB: number,
+  profileA: Partial<TutorProfile> | null | undefined,
+  profileB: Partial<TutorProfile> | null | undefined
+): number {
+  if (scoreB !== scoreA) return scoreB - scoreA;
+  return (
+    getTutorResumeCharCount(profileB) - getTutorResumeCharCount(profileA)
+  );
+}

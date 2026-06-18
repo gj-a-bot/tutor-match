@@ -1,6 +1,7 @@
 import { chatCompletion } from "@/lib/ai/mimo-client";
 import type { MatchRecommendationTutor } from "@/types/ai";
 import type { TutorProfile } from "@/types/database";
+import { compareByScoreThenResumeChars } from "@/lib/tutor/resume";
 import { formatChildContextForAi, type ChildMatchContext } from "./match-context";
 
 interface AiRankItem {
@@ -109,6 +110,8 @@ ${tutorList}
       return fallbackRank(candidates);
     }
 
+    sortRankedByScoreThenResume(ranked, byUserId);
+
     return {
       tutors: ranked,
       summary: parsed.summary?.trim() || null,
@@ -119,14 +122,37 @@ ${tutorList}
   }
 }
 
+function sortRankedByScoreThenResume(
+  ranked: MatchRecommendationTutor[],
+  byUserId: Map<
+    string,
+    { tutor: TutorProfile; ruleScore: MatchRecommendationTutor }
+  >
+): void {
+  ranked.sort((a, b) =>
+    compareByScoreThenResumeChars(
+      a.score,
+      b.score,
+      byUserId.get(a.tutor_user_id)?.tutor,
+      byUserId.get(b.tutor_user_id)?.tutor
+    )
+  );
+}
+
 function fallbackRank(
   candidates: Array<{ tutor: TutorProfile; ruleScore: MatchRecommendationTutor }>
 ): { tutors: MatchRecommendationTutor[]; summary: string | null } {
+  const sorted = [...candidates].sort((a, b) =>
+    compareByScoreThenResumeChars(
+      a.ruleScore.score,
+      b.ruleScore.score,
+      a.tutor,
+      b.tutor
+    )
+  );
+
   return {
-    tutors: candidates
-      .map((c) => c.ruleScore)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 10),
+    tutors: sorted.map((c) => c.ruleScore).slice(0, 10),
     summary: "已根据学科、薄弱点、预算与口碑为您筛选合适学长",
   };
 }

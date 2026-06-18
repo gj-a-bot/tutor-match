@@ -60,6 +60,8 @@ export interface TutorProfile {
   max_concurrent_orders?: number;
   response_speed_label?: string | null;
   avg_rating?: number | null;
+  /** 简介+经验有效字数（库内生成列，用于列表同分排序） */
+  resume_char_count?: number | null;
   /** VIP 家长评星均值向下取整（0=暂无评价） */
   star_level?: number | null;
   is_suspended?: boolean;

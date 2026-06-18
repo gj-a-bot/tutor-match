@@ -73,8 +73,10 @@ export function applyTutorBrowseFilters(query: any, filters: TutorBrowseFilters)
     q = q.contains("tags", [filters.tag]);
   }
 
-  return q.order("created_at", { ascending: false });
+  return q
+    .order("avg_rating", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false });
 }
 
 export const TUTOR_BROWSE_SELECT =
-  "id,user_id,name,school,major,subjects,hourly_rate,regions,teaching_mode,tags,avatar_url,status,view_count,created_at,current_status,active_order_count,completed_order_count,max_concurrent_orders,response_speed_label,school_verified,completion_rate,avg_rating" as const;
+  "id,user_id,name,school,major,subjects,hourly_rate,regions,teaching_mode,tags,avatar_url,status,view_count,created_at,current_status,active_order_count,completed_order_count,max_concurrent_orders,response_speed_label,school_verified,completion_rate,avg_rating,bio,experience" as const;
