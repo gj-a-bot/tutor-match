@@ -56,7 +56,6 @@ export default function NewRequestPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [ackTrialFeePolicy, setAckTrialFeePolicy] = useState(false);
-  const [ackTrialFeePolicy, setAckTrialFeePolicy] = useState(false);
 
   const [form, setForm] = useState({
     subject: "",
