@@ -61,7 +61,7 @@ export const AiChatBubble = memo(function AiChatBubble({
             <span className="h-2 w-2 animate-bounce rounded-full bg-gray-400 [animation-delay:300ms]" />
           </div>
         ) : null}
-        {matchMeta && !isStreaming && (
+        {matchMeta && (
           <AiChatMatchCards metadata={matchMeta} />
         )}
       </div>
@@ -120,29 +120,53 @@ function renderContent(content: string): React.ReactNode {
 
 /** 处理行内 Markdown（加粗、行内代码） */
 function renderInline(text: string): React.ReactNode {
-  // 行内代码
-  const codeRegex = /`([^`]+)`/g;
   const parts: React.ReactNode[] = [];
-  let lastIndex = 0;
-  let match;
+  let rest = text;
+  let key = 0;
 
-  while ((match = codeRegex.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      parts.push(text.slice(lastIndex, match.index));
+  while (rest.length > 0) {
+    const boldMatch = rest.match(/\*\*(.+?)\*\*/);
+    const codeMatch = rest.match(/`([^`]+)`/);
+    const boldIdx = boldMatch?.index ?? -1;
+    const codeIdx = codeMatch?.index ?? -1;
+
+    let nextIdx = -1;
+    let kind: "bold" | "code" | null = null;
+    if (boldIdx >= 0 && (codeIdx < 0 || boldIdx <= codeIdx)) {
+      nextIdx = boldIdx;
+      kind = "bold";
+    } else if (codeIdx >= 0) {
+      nextIdx = codeIdx;
+      kind = "code";
     }
-    parts.push(
-      <code
-        key={match.index}
-        className="rounded bg-gray-200 px-1 py-0.5 text-xs text-red-600"
-      >
-        {match[1]}
-      </code>
-    );
-    lastIndex = match.index + match[0].length;
-  }
 
-  if (lastIndex < text.length) {
-    parts.push(text.slice(lastIndex));
+    if (nextIdx < 0 || !kind) {
+      parts.push(rest);
+      break;
+    }
+
+    if (nextIdx > 0) {
+      parts.push(rest.slice(0, nextIdx));
+    }
+
+    if (kind === "bold" && boldMatch) {
+      parts.push(
+        <strong key={key++} className="font-semibold text-gray-900">
+          {boldMatch[1]}
+        </strong>
+      );
+      rest = rest.slice(nextIdx + boldMatch[0].length);
+    } else if (kind === "code" && codeMatch) {
+      parts.push(
+        <code
+          key={key++}
+          className="rounded bg-gray-200 px-1 py-0.5 text-xs text-red-600"
+        >
+          {codeMatch[1]}
+        </code>
+      );
+      rest = rest.slice(nextIdx + codeMatch[0].length);
+    }
   }
 
   return parts.length > 0 ? parts : text;

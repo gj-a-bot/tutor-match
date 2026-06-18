@@ -5,7 +5,7 @@ import {
   buildChildMatchContext,
   type ChildMatchContext,
 } from "@/lib/ai/match-context";
-import { detectTutorMatchIntent, isPureMatchIntent } from "@/lib/ai/match-intent";
+import { detectTutorMatchIntent, isPureMatchIntent, stripMatchIntentPhrases } from "@/lib/ai/match-intent";
 import type { MatchRecommendationTutor, TutorMatchMessageMetadata } from "@/types/ai";
 
 export interface ChatMatchResult {
@@ -98,13 +98,23 @@ export async function runChatTutorMatch(params: {
     childDescription: chatDescription || undefined,
   });
 
-  if (!childContext.childDescription.trim() && !isPureMatchIntent(userMessage)) {
-    childContext = await buildChildMatchContext({
-      supabase,
-      userId,
-      subject,
-      childDescription: userMessage,
-    });
+  if (!childContext.childDescription.trim()) {
+    const fromMessage = stripMatchIntentPhrases(userMessage);
+    if (fromMessage.length > 0) {
+      childContext = await buildChildMatchContext({
+        supabase,
+        userId,
+        subject,
+        childDescription: fromMessage,
+      });
+    } else if (grade?.trim()) {
+      childContext = await buildChildMatchContext({
+        supabase,
+        userId,
+        subject,
+        childDescription: `${grade.trim()} · ${subject}，希望找合适的学长`,
+      });
+    }
   }
 
   if (!childContext.childDescription.trim()) {
