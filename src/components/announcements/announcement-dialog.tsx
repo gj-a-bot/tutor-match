@@ -34,7 +34,8 @@ export function AnnouncementDialog({
   return (
     <Dialog open={open} onOpenChange={() => {}}>
       <DialogContent
-        className="max-w-md sm:max-w-lg [&>button]:hidden"
+        hideClose
+        className="max-w-md sm:max-w-lg"
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
