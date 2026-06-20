@@ -1,5 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatCurrency, formatDateRange, formatWeeklyHours } from "@/lib/platform/request-pricing";
+import {
+  formatTutorHourlyRate,
+  formatTutorHourlyRateApprox,
+  isValidHourlyRate,
+} from "@/lib/tutor/hourly-rate-display";
 
 export interface ApplicationAcceptedMessageInput {
   parentId: string;
@@ -69,9 +74,9 @@ export async function buildApplicationAcceptedResumeMessage(
   const budget =
     request?.estimated_total_price != null
       ? `预计总费用 ${formatCurrency(Number(request.estimated_total_price))}（老师到手 ${formatCurrency(Number(request.tutor_expected_income ?? 0))}）`
-      : tp?.hourly_rate
-        ? `时薪约 ${formatCurrency(tp.hourly_rate)}/时`
-        : "—";
+      : isValidHourlyRate(tp?.hourly_rate)
+        ? formatTutorHourlyRateApprox(tp!.hourly_rate)
+        : "薪资面议";
 
   const lines = [
     "【家长已接受投递 · 愿意试课】",
@@ -83,7 +88,7 @@ export async function buildApplicationAcceptedResumeMessage(
     `姓名：${tutorName}`,
     `学校：${tp?.school ?? "—"}${tp?.major ? ` · ${tp.major}` : ""}${tp?.grade ? ` · ${tp.grade}` : ""}`,
     `科目：${subjects}`,
-    `时薪：¥${tp?.hourly_rate ?? "—"}/时`,
+    `时薪：${formatTutorHourlyRate(tp?.hourly_rate)}`,
     tp?.available_times ? `可配合时间：${tp.available_times}` : "",
     tp?.bio ? `简介：${tp.bio}` : "",
     tp?.experience ? `经验：${tp.experience}` : "",

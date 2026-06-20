@@ -226,11 +226,20 @@ export default function TutorEditPage() {
             <Input
               type="number"
               required
-              min={0}
+              min={1}
+              placeholder="例如 80，需填写正整数"
               className="min-h-[48px] rounded-xl"
-              value={form.hourly_rate}
-              onChange={(e) => setForm({ ...form, hourly_rate: parseInt(e.target.value, 10) || 0 })}
+              value={form.hourly_rate > 0 ? form.hourly_rate : ""}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  hourly_rate: parseInt(e.target.value, 10) || 0,
+                })
+              }
             />
+            <p className="text-xs text-gray-500">
+              未填写时薪的简历不会向家长展示具体价格，仅显示「薪资面议」
+            </p>
           </Box>
         </Box>
 

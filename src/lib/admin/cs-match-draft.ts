@@ -1,4 +1,5 @@
 import type { CsMatchDraft, CsMatchTicket } from "@/types/admin/cs-match";
+import { isValidHourlyRate } from "@/lib/tutor/hourly-rate-display";
 
 export function buildMatchDraft(ticket: CsMatchTicket): CsMatchDraft {
   const req = ticket.related_request;
@@ -7,8 +8,8 @@ export function buildMatchDraft(ticket: CsMatchTicket): CsMatchDraft {
   else if (req?.estimated_total_price != null) amount = String(req.estimated_total_price);
   else if (req?.budget_max != null) amount = String(req.budget_max);
   else if (req?.budget_min != null) amount = String(req.budget_min);
-  else if (ticket.tutor_profile?.hourly_rate != null) {
-    amount = String(ticket.tutor_profile.hourly_rate);
+  else if (isValidHourlyRate(ticket.tutor_profile?.hourly_rate)) {
+    amount = String(ticket.tutor_profile!.hourly_rate);
   }
 
   return {

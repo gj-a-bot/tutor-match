@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Box } from "@/components/ui/box";
 import { Badge } from "@/components/ui/badge";
+import { formatTutorHourlyRate } from "@/lib/tutor/hourly-rate-display";
 
 interface ContactIntentMeta {
   type?: string;
@@ -50,9 +51,9 @@ export function SupportContextCards({
               </Badge>
             ))}
           </Box>
-          {tutor.hourlyRate != null && (
-            <p className="mt-2 text-sm text-[#00A35C]">¥{tutor.hourlyRate}/时</p>
-          )}
+          <p className="mt-2 text-sm text-[#00A35C]">
+            {formatTutorHourlyRate(tutor.hourlyRate)}
+          </p>
           <Link
             href={`/tutors/${tutor.profileId}`}
             className="mt-2 inline-block text-xs text-[#00BE6E] hover:underline"

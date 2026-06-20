@@ -2,6 +2,7 @@ import { chatCompletion } from "@/lib/ai/mimo-client";
 import type { MatchRecommendationTutor } from "@/types/ai";
 import type { TutorProfile } from "@/types/database";
 import { compareByScoreThenResumeChars } from "@/lib/tutor/resume";
+import { isValidHourlyRate } from "@/lib/tutor/hourly-rate-display";
 import { formatChildContextForAi, type ChildMatchContext } from "./match-context";
 
 interface AiRankItem {
@@ -16,7 +17,7 @@ function tutorBrief(t: TutorProfile): string {
     `姓名:${t.name}`,
     `学校:${t.school}`,
     `学科:${t.subjects.join("/")}`,
-    `时薪:${t.hourly_rate}`,
+    `时薪:${isValidHourlyRate(t.hourly_rate) ? t.hourly_rate : "面议"}`,
     `方式:${t.teaching_mode}`,
     `地区:${(t.regions ?? []).join("/") || "未填"}`,
     t.avg_rating ? `评分:${t.avg_rating}` : null,

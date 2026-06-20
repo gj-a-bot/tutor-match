@@ -1,6 +1,7 @@
 "use client";
 
 import { OptimizedAvatar } from "@/components/common/optimized-avatar";
+import { formatTutorHourlyRate } from "@/lib/tutor/hourly-rate-display";
 import type { ParentRequest, TutorProfile } from "@/types/database";
 
 export function GuestTutorPreview({ tutor }: { tutor: TutorProfile }) {
@@ -13,7 +14,9 @@ export function GuestTutorPreview({ tutor }: { tutor: TutorProfile }) {
         <p className="text-xs text-gray-400 mt-1 line-clamp-1">
           {(tutor.subjects || []).join("、")}
         </p>
-        <p className="mt-1.5 text-sm font-bold text-[#F9A825]">¥{tutor.hourly_rate}/时</p>
+        <p className="mt-1.5 text-sm font-bold text-[#F9A825]">
+          {formatTutorHourlyRate(tutor.hourly_rate)}
+        </p>
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { OptimizedAvatar } from "@/components/common/optimized-avatar";
 import { TutorCardContact } from "@/components/tutor/tutor-card-contact";
 import { TutorStatusBadge } from "@/components/tutor/tutor-status-badge";
+import { TutorHourlyRate } from "@/components/tutor/tutor-hourly-rate";
 import { isContactDisabledForTutor } from "@/lib/platform/tutor-status";
 import { TEACHING_MODE_LABELS } from "@/lib/constants";
 import type { TutorProfile } from "@/types/database";
@@ -49,9 +50,8 @@ function TutorCardComponent({
                 <h3 className="truncate text-base font-semibold text-boss-dark group-hover:text-[#00BE6E]">
                   {tutor.name}
                 </h3>
-                <span className="shrink-0 text-lg font-bold leading-none text-[#00BE6E]">
-                  ¥{tutor.hourly_rate}
-                  <span className="text-[10px] font-normal text-gray-400">/时</span>
+                <span className="shrink-0 text-right leading-tight">
+                  <TutorHourlyRate rate={tutor.hourly_rate} size="sm" />
                 </span>
               </div>
               <div className="mt-1.5 flex items-start gap-1 text-sm font-medium text-gray-700">

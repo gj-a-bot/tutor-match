@@ -12,6 +12,8 @@ import { MobileBackLink } from "@/components/layout/mobile-top-bar";
 import { isVipParent } from "@/lib/platform/membership";
 import { getParentBrowseContext } from "@/lib/platform/parent-browse-context";
 import { isContactDisabledForTutor } from "@/lib/platform/tutor-status";
+import { isValidHourlyRate } from "@/lib/tutor/hourly-rate-display";
+import { TutorHourlyRate } from "@/components/tutor/tutor-hourly-rate";
 import type { Profile, TutorProfile } from "@/types/database";
 
 export const revalidate = 60;
@@ -126,8 +128,10 @@ export default async function TutorDetailPage({ params }: PageProps) {
             </Box>
           </Box>
           <Box className="text-left sm:text-right shrink-0">
-            <p className="text-2xl font-bold text-[#00BE6E] sm:text-3xl">¥{tutor.hourly_rate}</p>
-            <p className="text-sm text-gray-400">/ 小时</p>
+            <TutorHourlyRate rate={tutor.hourly_rate} size="lg" className="block" />
+            {isValidHourlyRate(tutor.hourly_rate) && (
+              <p className="text-sm text-gray-400">/ 小时</p>
+            )}
           </Box>
         </Box>
 

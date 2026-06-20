@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Headphones } from "lucide-react";
 import { OptimizedAvatar } from "@/components/common/optimized-avatar";
 import { AuthGatedLink } from "@/components/auth/auth-gated-link";
+import { TutorHourlyRate } from "@/components/tutor/tutor-hourly-rate";
 import type { TutorProfile } from "@/types/database";
 
 interface HomeTutorSlideCardProps {
@@ -30,11 +31,12 @@ export function HomeTutorSlideCard({ tutor, requireAuth = false }: HomeTutorSlid
         </div>
       </div>
       <p className="mt-1.5 line-clamp-1 text-[10px] text-gray-600">{subjects || "多科目辅导"}</p>
-      <div className="mt-1.5 flex items-baseline justify-between">
-        <span className="text-[15px] font-black text-[#F9A825]">
-          ¥{tutor.hourly_rate}
-          <span className="text-[9px] font-medium text-gray-400">/时</span>
-        </span>
+      <div className="mt-1.5 flex items-baseline justify-between gap-1">
+        <TutorHourlyRate
+          rate={tutor.hourly_rate}
+          size="sm"
+          className="text-[15px] font-black text-[#F9A825]"
+        />
         <span className="text-[9px] text-gray-400">已接{completed}单</span>
       </div>
       <div className="mt-2 flex h-8 w-full items-center justify-center gap-1 rounded-lg bg-[#FFD54F] text-[10px] font-bold text-[#1a1a1a]">

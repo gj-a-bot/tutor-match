@@ -11,6 +11,7 @@ import { MobileTopBar } from "@/components/layout/mobile-top-bar";
 import { ChatListSkeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Box } from "@/components/ui/box";
+import { formatTutorHourlyRate } from "@/lib/tutor/hourly-rate-display";
 import type { ApplicationStatus } from "@/types/platform";
 
 type AppRow = {
@@ -59,7 +60,9 @@ function TutorResumeCard({ app }: { app: AppRow }) {
         {tp.major ? ` · ${tp.major}` : ""}
         {tp.grade ? ` · ${tp.grade}` : ""}
       </p>
-      <p className="mt-2 text-lg font-black text-[#FF6F00]">¥{tp.hourly_rate}/时</p>
+      <p className="mt-2 text-lg font-black text-[#FF6F00]">
+        {formatTutorHourlyRate(tp.hourly_rate)}
+      </p>
       <Box className="mt-2 flex flex-wrap gap-1">
         {(tp.subjects || []).map((s) => (
           <Badge key={s} variant="green" className="text-[10px]">

@@ -1,4 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  formatTutorHourlyRateApprox,
+  isValidHourlyRate,
+} from "@/lib/tutor/hourly-rate-display";
 
 export interface ContactTutorContext {
   parentId: string;
@@ -60,9 +64,9 @@ export async function buildContactTutorSystemMessage(
         ? `${request.budget_min}-${request.budget_max}/时`
         : request?.budget_min != null
           ? `${request.budget_min}/时起`
-          : tutorProfile?.hourly_rate
-            ? `约 ¥${tutorProfile.hourly_rate}/时`
-            : "—";
+          : isValidHourlyRate(tutorProfile?.hourly_rate)
+            ? formatTutorHourlyRateApprox(tutorProfile!.hourly_rate)
+            : "薪资面议";
 
   const lines = [
     "【家长想联系学习伙伴】",
