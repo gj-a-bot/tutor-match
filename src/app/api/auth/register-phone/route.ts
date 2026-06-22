@@ -12,6 +12,8 @@ import {
   validatePhoneForAuth,
 } from "@/lib/auth/phone-auth";
 import type { UserRole } from "@/types/database";
+import { rateLimitOrResponse } from "@/lib/security/rate-limit";
+import { isSameOriginRequest } from "@/lib/security/origin-check";
 
 async function handleTutorMultipartRegister(request: Request) {
   const formData = await request.formData();
@@ -97,6 +99,17 @@ export const revalidate = 0;
 
 export async function POST(request: Request) {
   try {
+    if (!isSameOriginRequest(request)) {
+      return NextResponse.json({ error: "非法请求来源" }, { status: 403 });
+    }
+
+    const limited = rateLimitOrResponse(request, {
+      scope: "auth:register-phone",
+      limit: 8,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (limited) return limited;
+
     const contentType = request.headers.get("content-type") ?? "";
 
     if (contentType.includes("multipart/form-data")) {

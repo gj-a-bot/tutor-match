@@ -11,10 +11,8 @@ export const revalidate = 0;
 
 export async function GET() {
   try {
-    const admin = await requireAdmin();
-    if (!admin) {
-      return NextResponse.json({ error: "无权限" }, { status: 403 });
-    }
+    const auth = await requireAdmin();
+    if ("error" in auth && auth.error) return auth.error;
 
     const db = createAdminClient();
 

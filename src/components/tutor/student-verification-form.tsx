@@ -11,6 +11,7 @@ import { safeFetchJson } from "@/lib/api/request";
 import {
   normalizeStudentIdNumber,
   validateStudentIdNumber,
+  STUDENT_ID_MAX_LENGTH,
 } from "@/lib/tutor/student-id-number";
 import type { TutorProfile } from "@/types/database";
 
@@ -176,11 +177,12 @@ export function StudentVerificationForm({
           className="min-h-[48px] rounded-xl"
           value={studentIdNumber}
           onChange={(e) =>
-            setStudentIdNumber(e.target.value.replace(/\D/g, "").slice(0, 10))
+            setStudentIdNumber(
+              normalizeStudentIdNumber(e.target.value).slice(0, STUDENT_ID_MAX_LENGTH)
+            )
           }
-          placeholder="10 位数字，如 2024402181"
-          inputMode="numeric"
-          maxLength={10}
+          placeholder="请填写学生证上的学号"
+          maxLength={STUDENT_ID_MAX_LENGTH}
           autoComplete="off"
         />
       </Box>

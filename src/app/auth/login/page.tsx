@@ -154,7 +154,7 @@ export default function LoginPage() {
           const activateRes = await fetch("/api/auth/activate-phone", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ phone: profilePhone }),
+            body: JSON.stringify({ phone: profilePhone, password }),
           });
           if (activateRes.ok) {
             const retry = await signInWithPasswordSafe(supabase, authEmail, password);

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/auth/require-admin";
 import {
   fetchRecentProfilesForAdmin,
   searchProfilesForAdmin,
@@ -17,30 +17,10 @@ export const revalidate = 0;
 
 export async function GET(request: Request) {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json({ error: "未登录" }, { status: 401 });
-    }
+    const auth = await requireAdmin();
+    if ("error" in auth && auth.error) return auth.error;
 
     const db = createAdminClient();
-    const { data: adminProfile, error: roleError } = await db
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (roleError) {
-      return NextResponse.json({ error: roleError.message }, { status: 500 });
-    }
-    if (adminProfile?.role !== "admin") {
-      return NextResponse.json({ error: "无权限" }, { status: 403 });
-    }
-
     const url = new URL(request.url);
     const q = url.searchParams.get("q")?.trim() ?? "";
     const recent = url.searchParams.get("recent") === "1";

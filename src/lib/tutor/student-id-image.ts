@@ -15,7 +15,7 @@ const ALLOWED_TYPES = new Set([
 export function inferStudentIdMime(file: File): string | null {
   if (file.type) {
     const t = file.type === "image/jpg" ? "image/jpeg" : file.type;
-    if (ALLOWED_TYPES.has(t) || t.startsWith("image/")) return t;
+    if (ALLOWED_TYPES.has(t)) return t;
   }
   const lower = file.name.toLowerCase();
   if (lower.endsWith(".png")) return "image/png";
@@ -26,13 +26,64 @@ export function inferStudentIdMime(file: File): string | null {
   return null;
 }
 
+export type SniffedImageMime = "image/jpeg" | "image/png" | "image/webp";
+
+/** 根据文件头识别 JPEG / PNG / WEBP（不信任客户端 MIME） */
+export function sniffImageMime(bytes: Uint8Array): SniffedImageMime | null {
+  if (
+    bytes.length >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff
+  ) {
+    return "image/jpeg";
+  }
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  return null;
+}
+
 export function validateStudentIdImage(file: File): string | null {
+  if (file.size > STUDENT_ID_MAX_BYTES) {
+    return "图片大小不能超过 5MB";
+  }
   const mime = inferStudentIdMime(file);
   if (!mime) {
     return "仅支持 JPG、PNG、WEBP 格式";
   }
-  if (file.size > STUDENT_ID_MAX_BYTES) {
+  return null;
+}
+
+export function validateStudentIdBytes(bytes: Uint8Array): string | null {
+  if (bytes.byteLength > STUDENT_ID_MAX_BYTES) {
     return "图片大小不能超过 5MB";
+  }
+  if (!sniffImageMime(bytes)) {
+    return "仅支持 JPG、PNG、WEBP 格式";
   }
   return null;
 }

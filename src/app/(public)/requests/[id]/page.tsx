@@ -38,11 +38,11 @@ import {
 
 } from "@/lib/platform/request-lifecycle";
 
-import type { ParentRequest, Profile } from "@/types/database";
+import type { ParentRequest } from "@/types/database";
 
 
 
-type RequestDetailRow = ParentRequest & { profiles?: Profile | null };
+type RequestDetailRow = ParentRequest;
 
 
 
@@ -61,7 +61,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
 
     .from("parent_requests")
 
-    .select("*, profiles(*)")
+    .select("*")
 
     .eq("id", id)
 

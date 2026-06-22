@@ -19,7 +19,7 @@ import { Box } from "@/components/ui/box";
 import { AuthLegalConsent } from "@/components/auth/auth-legal-consent";
 import { PhoneInput } from "@/components/auth/phone-input";
 import { StudentIdImageUpload } from "@/components/tutor/student-id-image-upload";
-import { normalizeStudentIdNumber } from "@/lib/tutor/student-id-number";
+import { normalizeStudentIdNumber, STUDENT_ID_MAX_LENGTH } from "@/lib/tutor/student-id-number";
 import { validateTutorRegistrationFields } from "@/lib/auth/tutor-register-server";
 
 export default function RegisterPage() {
@@ -187,11 +187,15 @@ export default function RegisterPage() {
                     id="studentIdNumber"
                     value={studentIdNumber}
                     onChange={(e) =>
-                      setStudentIdNumber(e.target.value.replace(/\D/g, "").slice(0, 10))
+                      setStudentIdNumber(
+                        normalizeStudentIdNumber(e.target.value).slice(
+                          0,
+                          STUDENT_ID_MAX_LENGTH
+                        )
+                      )
                     }
-                    placeholder="10 位数字，如 2024402181"
-                    inputMode="numeric"
-                    maxLength={10}
+                    placeholder="请填写学生证上的学号"
+                    maxLength={STUDENT_ID_MAX_LENGTH}
                     autoComplete="off"
                     className="h-12 rounded-xl border-gray-200/80 bg-[#f7f7f7]"
                   />

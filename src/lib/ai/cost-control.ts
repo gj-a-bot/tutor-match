@@ -55,8 +55,7 @@ export async function checkDailyQuota(
 
   if (error) {
     console.warn("checkDailyQuota error:", error.message);
-    // 查询失败时放行，避免阻塞用户
-    return { allowed: true, remaining: limit, limit };
+    return { allowed: false, remaining: 0, limit };
   }
 
   const used = count ?? 0;

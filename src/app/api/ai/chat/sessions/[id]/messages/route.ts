@@ -5,6 +5,7 @@ import { buildChatContext } from "@/lib/ai/session-context";
 import { stripAssessmentTag, extractAndSaveAbility } from "@/lib/ai/ability-extractor";
 import { checkXiaoYouTopic, createXiaoYouRefusalStream } from "@/lib/ai/topic-guard";
 import { checkDailyQuota, trackTokenUsage } from "@/lib/ai/cost-control";
+import { rateLimitOrResponse } from "@/lib/security/rate-limit";
 import { ABILITY_EXTRACT_INTERVAL } from "@/lib/constants/ai";
 import {
   isMimoApiKeyConfigured,
@@ -97,6 +98,14 @@ export async function POST(
     if (!user) {
       return NextResponse.json({ error: "请先登录" }, { status: 401 });
     }
+
+    const limited = rateLimitOrResponse(request, {
+      scope: "ai:chat-message",
+      limit: 40,
+      windowMs: 60 * 1000,
+      extraKey: user.id,
+    });
+    if (limited) return limited;
 
     // 获取用户 profile
     const { data: profile } = await supabase

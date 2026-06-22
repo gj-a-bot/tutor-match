@@ -1,16 +1,16 @@
-/** 学号固定 10 位纯数字，例如 2024402181 */
-export const STUDENT_ID_NUMBER_LENGTH = 10;
+/** 学号最大长度（不强制纯数字，按产品要求） */
+export const STUDENT_ID_MAX_LENGTH = 32;
 
-const STUDENT_ID_NUMBER_RE = /^\d{10}$/;
+const CONTROL_CHAR_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/;
 
 export function validateStudentIdNumber(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed) return "请填写学号";
-  if (!/^\d+$/.test(trimmed)) {
-    return "学号只能包含数字";
+  if (trimmed.length > STUDENT_ID_MAX_LENGTH) {
+    return `学号不能超过 ${STUDENT_ID_MAX_LENGTH} 个字符`;
   }
-  if (trimmed.length !== STUDENT_ID_NUMBER_LENGTH) {
-    return `学号必须为 ${STUDENT_ID_NUMBER_LENGTH} 位数字，例如 2024402181`;
+  if (CONTROL_CHAR_RE.test(trimmed)) {
+    return "学号包含非法字符";
   }
   return null;
 }
@@ -25,8 +25,5 @@ export function isTutorStudentVerificationSubmitted(
 ): boolean {
   if (!profile) return false;
   const number = normalizeStudentIdNumber(profile.student_id_number ?? "");
-  return (
-    STUDENT_ID_NUMBER_RE.test(number) &&
-    !!profile.student_id_url?.trim()
-  );
+  return number.length > 0 && !!profile.student_id_url?.trim();
 }

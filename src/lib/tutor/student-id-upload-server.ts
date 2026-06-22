@@ -2,7 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import {
   inferStudentIdMime,
+  sniffImageMime,
   studentIdStoragePath,
+  validateStudentIdBytes,
   validateStudentIdImage,
 } from "@/lib/tutor/student-id-image";
 
@@ -58,9 +60,15 @@ export async function uploadStudentIdToStorage(
     return { path: "", error: validationError };
   }
 
-  const uploadMime = resolveUploadMime(blob, fileName);
-  const path = studentIdStoragePath(userId, uploadMime);
   const bytes = new Uint8Array(await blob.arrayBuffer());
+  const bytesError = validateStudentIdBytes(bytes);
+  if (bytesError) {
+    return { path: "", error: bytesError };
+  }
+
+  const sniffed = sniffImageMime(bytes);
+  const uploadMime = sniffed ?? resolveUploadMime(blob, fileName);
+  const path = studentIdStoragePath(userId, uploadMime);
 
   const { error } = await supabase.storage.from("student-ids").upload(path, bytes, {
     upsert: true,

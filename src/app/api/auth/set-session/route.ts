@@ -2,6 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { SupabaseCookieToSet } from "@/lib/supabase/cookie-methods";
+import { rateLimitOrResponse } from "@/lib/security/rate-limit";
+import { isSameOriginRequest } from "@/lib/security/origin-check";
 
 /** 将浏览器登录获得的 session 写入服务端 cookie，供 middleware 识别 */
 
@@ -12,6 +14,17 @@ export const revalidate = 0;
 
 export async function POST(request: Request) {
   try {
+    if (!isSameOriginRequest(request)) {
+      return NextResponse.json({ error: "非法请求来源" }, { status: 403 });
+    }
+
+    const limited = rateLimitOrResponse(request, {
+      scope: "auth:set-session",
+      limit: 30,
+      windowMs: 60 * 1000,
+    });
+    if (limited) return limited;
+
     const body = await request.json();
     const access_token = body.access_token as string | undefined;
     const refresh_token = body.refresh_token as string | undefined;

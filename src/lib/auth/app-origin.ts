@@ -14,6 +14,12 @@ function normalizeLocalOrigin(origin: string) {
 }
 
 /** 站点根 URL；本地开发强制 http，避免 https://localhost 导致浏览器报错 */
+/** 服务端/API 使用的站点根 URL（无 window 时读环境变量） */
+export function getAppOrigin() {
+  const fallback = process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000";
+  return normalizeLocalOrigin(fallback);
+}
+
 export function getSiteOrigin() {
   const fallback = process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000";
 

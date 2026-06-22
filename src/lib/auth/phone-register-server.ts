@@ -6,6 +6,7 @@ import {
   normalizePhone,
   phoneToEmail,
   isPhoneAuthEmail,
+  validatePasswordForAuth,
 } from "@/lib/auth/phone-auth";
 
 async function findAuthUserIdByEmail(
@@ -66,6 +67,41 @@ export async function confirmPhoneAuthUser(
   }
 
   return { ok: true, userId };
+}
+
+/** 服务端验证手机号账号密码（激活前必须证明账号归属） */
+async function verifyPhoneAccountPassword(
+  authEmail: string,
+  password: string
+): Promise<{ ok: boolean; error?: string }> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey) {
+    return { ok: false, error: "服务配置不完整" };
+  }
+
+  const { createClient } = await import("@supabase/supabase-js");
+  const client = createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { error } = await client.auth.signInWithPassword({
+    email: authEmail,
+    password,
+  });
+
+  if (error) {
+    const code = (error.code || "").toLowerCase();
+    const unconfirmed =
+      code === "email_not_confirmed" ||
+      error.message.toLowerCase().includes("email not confirmed");
+    if (unconfirmed) {
+      return { ok: true };
+    }
+    return { ok: false, error: "手机号或密码错误" };
+  }
+
+  return { ok: true };
 }
 
 export async function registerPhoneAccount(input: {
@@ -139,19 +175,30 @@ export async function registerPhoneAccount(input: {
   return { ok: true };
 }
 
-/** 登录时补救：此前注册但未 email_confirm 的手机号账号 */
+/** 登录时补救：此前注册但未 email_confirm 的手机号账号（须验证密码） */
 export async function activatePhoneAccountForLogin(
-  phone: string
+  phone: string,
+  password: string
 ): Promise<{ ok: boolean; error?: string }> {
   const admin = tryCreateAdminClient();
   if (!admin) {
     return { ok: false, error: "服务配置不完整" };
   }
 
+  const passwordError = validatePasswordForAuth(password);
+  if (passwordError) {
+    return { ok: false, error: passwordError };
+  }
+
   const normalizedPhone = normalizePhone(phone);
   const authEmail = phoneToEmail(normalizedPhone);
   if (!isPhoneAuthEmail(authEmail)) {
     return { ok: false, error: "非手机号账号" };
+  }
+
+  const verified = await verifyPhoneAccountPassword(authEmail, password);
+  if (!verified.ok) {
+    return verified;
   }
 
   return confirmPhoneAuthUser(admin, normalizedPhone, authEmail);
