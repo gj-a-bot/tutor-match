@@ -61,60 +61,60 @@ function asStringArray(value: unknown, max = 8): string[] {
 
 function parseSteps(value: unknown): PrepTeachingStep[] {
   if (!Array.isArray(value)) return [];
-  return value
-    .map((item) => {
-      if (!item || typeof item !== "object") return null;
-      const row = item as Record<string, unknown>;
-      const title = typeof row.title === "string" ? row.title.trim() : "";
-      const content = typeof row.content === "string" ? row.content.trim() : "";
-      if (!title || !content) return null;
-      const duration =
-        typeof row.duration === "string" && row.duration.trim()
-          ? row.duration.trim()
-          : undefined;
-      return { title, content, duration };
-    })
-    .filter((item): item is PrepTeachingStep => item !== null)
-    .slice(0, 8);
+  const steps: PrepTeachingStep[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const title = typeof row.title === "string" ? row.title.trim() : "";
+    const content = typeof row.content === "string" ? row.content.trim() : "";
+    if (!title || !content) continue;
+    const duration =
+      typeof row.duration === "string" && row.duration.trim()
+        ? row.duration.trim()
+        : undefined;
+    steps.push({ title, content, duration });
+    if (steps.length >= 8) break;
+  }
+  return steps;
 }
 
 function parseExercises(value: unknown): PrepExercise[] {
   if (!Array.isArray(value)) return [];
   const levels = new Set(["基础", "提高", "拓展"]);
-  return value
-    .map((item) => {
-      if (!item || typeof item !== "object") return null;
-      const row = item as Record<string, unknown>;
-      const question = typeof row.question === "string" ? row.question.trim() : "";
-      if (!question) return null;
-      const rawDifficulty =
-        typeof row.difficulty === "string" ? row.difficulty.trim() : "基础";
-      const difficulty = levels.has(rawDifficulty)
-        ? (rawDifficulty as PrepExercise["difficulty"])
-        : "基础";
-      const hint =
-        typeof row.hint === "string" && row.hint.trim() ? row.hint.trim() : undefined;
-      return { question, hint, difficulty };
-    })
-    .filter((item): item is PrepExercise => item !== null)
-    .slice(0, 6);
+  const exercises: PrepExercise[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const question = typeof row.question === "string" ? row.question.trim() : "";
+    if (!question) continue;
+    const rawDifficulty =
+      typeof row.difficulty === "string" ? row.difficulty.trim() : "基础";
+    const difficulty = levels.has(rawDifficulty)
+      ? (rawDifficulty as PrepExercise["difficulty"])
+      : "基础";
+    const hint =
+      typeof row.hint === "string" && row.hint.trim() ? row.hint.trim() : undefined;
+    exercises.push({ question, hint, difficulty });
+    if (exercises.length >= 6) break;
+  }
+  return exercises;
 }
 
 function parseSites(value: unknown): PrepResourceSite[] {
   if (!Array.isArray(value)) return [];
-  return value
-    .map((item) => {
-      if (!item || typeof item !== "object") return null;
-      const row = item as Record<string, unknown>;
-      const name = typeof row.name === "string" ? row.name.trim() : "";
-      const url = typeof row.url === "string" ? row.url.trim() : "";
-      const description =
-        typeof row.description === "string" ? row.description.trim() : "";
-      if (!name || !url.startsWith("http")) return null;
-      return { name, url, description: description || "可搜索相关课件与教案" };
-    })
-    .filter((item): item is PrepResourceSite => item !== null)
-    .slice(0, 3);
+  const sites: PrepResourceSite[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const name = typeof row.name === "string" ? row.name.trim() : "";
+    const url = typeof row.url === "string" ? row.url.trim() : "";
+    const description =
+      typeof row.description === "string" ? row.description.trim() : "";
+    if (!name || !url.startsWith("http")) continue;
+    sites.push({ name, url, description: description || "可搜索相关课件与教案" });
+    if (sites.length >= 3) break;
+  }
+  return sites;
 }
 
 function parseLessonPlan(raw: unknown): PrepLessonPlan | null {

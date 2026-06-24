@@ -171,14 +171,14 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
       return;
     }
     void refreshRef.current();
-  }, [user?.id, authLoading, profile?.role]);
+  }, [user, authLoading, profile?.role]);
 
   /** 离开消息/客服页，或进入「我的」后同步未读 */
   useEffect(() => {
     if (authLoading || !user) return;
     if (onUserMessages || onSupportDesk) return;
     void refreshRef.current();
-  }, [user?.id, authLoading, onUserMessages, onSupportDesk, onProfilePage]);
+  }, [user, authLoading, onUserMessages, onSupportDesk, onProfilePage]);
 
   /** Realtime + 轮询兜底 */
   useEffect(() => {
@@ -312,7 +312,7 @@ export function UnreadMessagesProvider({ children }: { children: ReactNode }) {
       if (debounceRef.current) clearTimeout(debounceRef.current);
       teardown?.();
     };
-  }, [user?.id, authLoading, supabase, isAdmin, isParent, scheduleRefresh]);
+  }, [user, authLoading, supabase, isAdmin, isParent, scheduleRefresh]);
 
   const value = useMemo(
     () => ({
