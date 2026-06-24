@@ -9,6 +9,7 @@ import {
   FilePlus,
   GraduationCap,
   ClipboardList,
+  Sparkles,
 } from "lucide-react";
 import { useUser } from "@/hooks/use-user";
 import { isVipParent } from "@/lib/platform/membership";
@@ -23,6 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { XIAO_YOU_NAME } from "@/lib/constants/ai";
 import type { UserRole } from "@/types/database";
 
 interface HomeRoleEntriesProps {
@@ -122,6 +124,13 @@ export function HomeRoleEntries({ role }: HomeRoleEntriesProps) {
         >
           <h2 className="mb-3 text-base font-bold text-[#1a1a1a]">大学生功能区</h2>
           <div className="grid grid-cols-2 gap-2.5">
+            <HomeEntryCard
+              icon={Sparkles}
+              title={XIAO_YOU_NAME}
+              description="接单后可备课，结课结算后暂停"
+              href="/ai"
+              highlight
+            />
             <HomeEntryCard
               icon={GraduationCap}
               title={

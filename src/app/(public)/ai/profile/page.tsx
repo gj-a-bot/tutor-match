@@ -31,7 +31,21 @@ export default function AbilityProfilePage() {
     })();
   }, []);
 
+  useEffect(() => {
+    if (profile?.role === "tutor") {
+      router.replace("/ai");
+    }
+  }, [profile?.role, router]);
+
   if (authLoading || profileLoading) {
+    return (
+      <div className="page-container px-4 py-8">
+        <ProfileFormSkeleton />
+      </div>
+    );
+  }
+
+  if (profile?.role === "tutor") {
     return (
       <div className="page-container px-4 py-8">
         <ProfileFormSkeleton />

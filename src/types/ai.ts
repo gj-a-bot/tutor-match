@@ -164,3 +164,53 @@ export interface RecommendInput {
   budgetMax?: number;
   teachingMode?: "online" | "offline" | "both";
 }
+
+/** 备课助手 — 教学步骤 */
+export interface PrepTeachingStep {
+  title: string;
+  duration?: string;
+  content: string;
+}
+
+/** 备课助手 — 课堂练习 */
+export interface PrepExercise {
+  question: string;
+  hint?: string;
+  difficulty: "基础" | "提高" | "拓展";
+}
+
+/** 备课助手 — AI 教案 */
+export interface PrepLessonPlan {
+  objectives: string[];
+  keyPoints: string[];
+  difficulties: string[];
+  steps: PrepTeachingStep[];
+  exercises: PrepExercise[];
+}
+
+/** 备课助手 — 课件网站推荐 */
+export interface PrepResourceSite {
+  name: string;
+  url: string;
+  description: string;
+}
+
+/** 备课助手 — 资源推荐 */
+export interface PrepResourceRecommendation {
+  sites: PrepResourceSite[];
+  searchKeywords: string[];
+}
+
+/** 备课助手 — 完整生成结果 */
+export interface PrepAssistantResult {
+  lessonPlan: PrepLessonPlan;
+  resources: PrepResourceRecommendation;
+  disclaimer?: string;
+}
+
+/** 备课助手 — 生成请求 */
+export interface PrepGenerateInput {
+  grade: string;
+  subject: string;
+  topic: string;
+}

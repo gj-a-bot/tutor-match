@@ -15,6 +15,7 @@ import { useAiSessions } from "@/hooks/use-ai-sessions";
 import { AiSessionList } from "@/components/ai/ai-session-list";
 import { AiNewSessionDialog } from "@/components/ai/ai-new-session-dialog";
 import { AiVipBlocked } from "@/components/ai/ai-vip-blocked";
+import { XiaoYouPrepPanel } from "@/components/ai/xiao-you-prep-panel";
 import { useUser } from "@/hooks/use-user";
 import { useToast } from "@/contexts/toast-context";
 import { getAiAccessDeniedReason } from "@/lib/ai/access";
@@ -31,6 +32,7 @@ export default function AiPartnerPage() {
   const [creating, setCreating] = useState<string | null>(null);
 
   const accessDenied = getAiAccessDeniedReason(user, profile);
+  const isTutor = profile?.role === "tutor";
 
   const featureIcons = {
     qa: Sparkles,
@@ -70,6 +72,14 @@ export default function AiPartnerPage() {
         <ProfileFormSkeleton />
       </div>
     );
+  }
+
+  if (isTutor) {
+    return <XiaoYouPrepPanel />;
+  }
+
+  if (!user) {
+    return <XiaoYouPrepPanel />;
   }
 
   if (accessDenied) {

@@ -32,6 +32,13 @@ export const MIN_INTERACTIONS_FOR_PROFILE = 5;
 export const DAILY_LIMIT_FREE = 10;
 export const DAILY_LIMIT_VIP = 10;
 
+/** 大学生备课助手 */
+export const PREP_ASSISTANT_DISCLAIMER =
+  "内容由 AI 辅助生成，请结合学生实际情况与教材调整，不可替代您的专业判断。";
+/** 大学生在小优页的副标题 */
+export const XIAO_YOU_PREP_TAGLINE = "接单后可生成教案框架，结课结算后暂停至下一单";
+export const DAILY_LIMIT_TUTOR_PREP = 15;
+
 /** 匹配推荐：返回 Top N */
 export const MATCH_TOP_N = 10;
 

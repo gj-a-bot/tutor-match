@@ -22,6 +22,7 @@ function buildNavItems(profile: Profile | null | undefined) {
 
   if (profile?.role === "tutor") {
     items.push({ href: "/tutor/edit", label: "我的简历" });
+    items.push({ href: "/ai", label: XIAO_YOU_NAME, matchPrefix: "/ai" });
   } else if (profile?.role === "admin" || isVipParent(profile)) {
     items.push({ href: "/parent", label: "找学长" });
   }

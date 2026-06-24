@@ -28,6 +28,12 @@ const TUTOR_TABS: TabItem[] = [
     match: (p) => p.startsWith("/requests"),
   },
   {
+    href: "/ai",
+    label: "小优",
+    icon: Sparkles,
+    match: (p) => p.startsWith("/ai"),
+  },
+  {
     href: "/messages",
     label: "消息",
     icon: MessageCircle,

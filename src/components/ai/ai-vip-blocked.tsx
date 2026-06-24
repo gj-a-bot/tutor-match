@@ -232,27 +232,7 @@ function GuestView() {
   );
 }
 
-function TutorView() {
-  return (
-    <div className="mx-auto max-w-lg px-4 pb-32 pt-8 text-center">
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E8FFF3] text-lg font-bold text-[#00A35C]">
-        优
-      </div>
-      <h1 className="mt-4 text-xl font-bold text-boss-dark">{XIAO_YOU_NAME}面向家长 VIP</h1>
-      <p className="mt-3 text-sm leading-relaxed text-gray-600">
-        {XIAO_YOU_NAME}是家长的 AI 学习助手，大学生请使用「找需求」向家长投递简历。
-      </p>
-      <Link href="/requests" className="mt-8 inline-block">
-        <Button variant="boss" className="min-h-[48px] rounded-xl px-8">
-          浏览学习需求
-        </Button>
-      </Link>
-    </div>
-  );
-}
-
 export function AiVipBlocked({ reason }: { reason: AiAccessDeniedReason }) {
   if (reason === "guest") return <GuestView />;
-  if (reason === "tutor") return <TutorView />;
   return <ParentNotVipView />;
 }

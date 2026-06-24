@@ -15,6 +15,7 @@ import {
   Search,
   Users,
   Package,
+  Sparkles,
 } from "lucide-react";
 import { useUser } from "@/hooks/use-user";
 import { useTutorResumeStatus } from "@/hooks/use-tutor-resume-status";
@@ -28,6 +29,7 @@ import { EmergencyCallButton } from "@/components/safety/emergency-call-button";
 import { cn } from "@/lib/utils";
 import { normalizeUnreadCount } from "@/lib/unread/normalize-count";
 import { CUSTOMER_SERVICE_PHONE_LINES } from "@/lib/constants/customer-service";
+import { XIAO_YOU_NAME } from "@/lib/constants/ai";
 import type { LucideIcon } from "lucide-react";
 
 type MenuItem = {
@@ -204,13 +206,19 @@ export function ProfileHub() {
   if (profile.role === "tutor") {
     serviceItems.push(
       {
+        href: "/ai",
+        label: XIAO_YOU_NAME,
+        desc: "接单后可生成教案，结课结算后暂停",
+        icon: Sparkles,
+        highlight: true,
+      },
+      {
         href: "/tutor/edit",
         label: "我的简历",
         desc: tutorProfile
           ? `当前状态：${reviewLabel}`
           : "查看审核状态并编辑资料",
         icon: GraduationCap,
-        highlight: true,
       },
       {
         href: "/tutor/verify",

@@ -6,9 +6,17 @@ export const AI_VIP_REQUIRED_MESSAGE =
 
 export type AiAccessProfile = VipParentProfileCheck;
 
-export type AiAccessDeniedReason = "guest" | "tutor" | "not_vip";
+export type AiAccessDeniedReason = "guest" | "not_vip";
 
-/** VIP 家长或管理员可使用小优 AI */
+/** 大学生或管理员可使用小优备课（在 /ai 页） */
+export function canUsePrepAssistant(
+  profile: AiAccessProfile | null | undefined
+): boolean {
+  if (!profile) return false;
+  return profile.role === "tutor" || profile.role === "admin";
+}
+
+/** VIP 家长或管理员可使用小优 AI 答疑聊天 */
 export function canUseAiPartner(
   profile: AiAccessProfile | null | undefined
 ): boolean {
@@ -24,7 +32,7 @@ export function getAiAccessDeniedReason(
   profile: AiAccessProfile | null | undefined
 ): AiAccessDeniedReason | null {
   if (!user) return "guest";
-  if (profile?.role === "tutor") return "tutor";
+  if (profile?.role === "tutor") return null;
   if (!canUseAiPartner(profile)) return "not_vip";
   return null;
 }
