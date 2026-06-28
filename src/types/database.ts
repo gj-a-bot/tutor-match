@@ -1,3 +1,5 @@
+import type { ChatType, ParentMembership } from "@/types/platform";
+
 export type UserRole = "parent" | "tutor" | "admin";
 export type ContentStatus = "pending" | "approved" | "rejected" | "banned";
 export type UnlockStatus = "pending" | "approved" | "rejected";

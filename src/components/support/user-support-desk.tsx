@@ -48,7 +48,7 @@ export function UserSupportDesk() {
     if (!authLoading && !user) {
       setLoading(false);
     }
-  }, [authLoading, user?.id, profile?.role, initSession]);
+  }, [authLoading, user, profile, initSession]);
 
   if (authLoading || loading) {
     return (
