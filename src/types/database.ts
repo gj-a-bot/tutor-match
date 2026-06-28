@@ -1,9 +1,9 @@
-import type { ChatType, ParentMembership } from "@/types/platform";
-
 export type UserRole = "parent" | "tutor" | "admin";
 export type ContentStatus = "pending" | "approved" | "rejected" | "banned";
 export type UnlockStatus = "pending" | "approved" | "rejected";
 export type TeachingMode = "online" | "offline" | "both";
+
+export type OrgCertStatus = "none" | "pending" | "approved" | "rejected";
 
 export interface Profile {
   id: string;
@@ -28,6 +28,13 @@ export interface Profile {
   /** 试课不满意退出后普通家长不可再主动联系 */
   proactive_contact_frozen?: boolean;
   ban_until?: string | null;
+  org_verified?: boolean;
+  org_cert_status?: OrgCertStatus;
+  org_name?: string | null;
+  org_license_path?: string | null;
+  org_authorization_path?: string | null;
+  org_cert_submitted_at?: string | null;
+  org_cert_reviewed_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -118,6 +125,7 @@ export interface ParentRequest {
   view_count: number;
   featured_priority?: number;
   trial_fee_policy_ack_at?: string | null;
+  is_org_request?: boolean;
   created_at: string;
   updated_at: string;
   profiles?: Profile;

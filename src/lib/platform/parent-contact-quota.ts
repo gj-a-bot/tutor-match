@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isVipParent } from "@/lib/platform/membership";
+import { hasEnhancedParentAccess, isVipParent } from "@/lib/platform/membership";
 import {
   PROACTIVE_CONTACT_FROZEN_MESSAGE,
 } from "@/lib/platform/information-fee-policy";
@@ -49,7 +49,7 @@ export function isParentProactiveContactFrozen(
   profile: Profile | null | undefined
 ): boolean {
   if (!profile || profile.role !== "parent") return false;
-  if (isVipParent(profile)) return false;
+  if (hasEnhancedParentAccess(profile)) return false;
   return Boolean(profile.proactive_contact_frozen);
 }
 
@@ -62,7 +62,7 @@ export async function checkParentContactTutor(
     return { ok: true, deductQuota: false, useReplacementBonus: false };
   }
 
-  if (isVipParent(profile)) {
+  if (hasEnhancedParentAccess(profile)) {
     return { ok: true, deductQuota: false, useReplacementBonus: false };
   }
 

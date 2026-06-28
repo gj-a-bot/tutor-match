@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ADMIN_PAGE_SIZE } from "@/lib/constants/pagination";
 import { ListSkeleton } from "@/components/ui/skeleton";
-import type { TutorProfile, ParentRequest, UnlockRequest } from "@/types/database";
+import type { TutorProfile, ParentRequest, UnlockRequest, Profile } from "@/types/database";
 import { Box } from "@/components/ui/box";
 import { CsCollectWorkbench } from "@/components/admin/cs-collect-workbench";
 import { AdminRequestsWithdrawPanel } from "@/components/admin/admin-requests-withdraw-panel";
@@ -24,10 +24,17 @@ export default function AdminPage() {
     users: 0,
     unlocks: 0,
     pendingStudentIds: 0,
+    pendingOrgCerts: 0,
   });
   const [pendingTutors, setPendingTutors] = useState<TutorProfile[]>([]);
   const [pendingStudentVerifications, setPendingStudentVerifications] = useState<
     TutorProfile[]
+  >([]);
+  const [pendingOrgCertifications, setPendingOrgCertifications] = useState<
+    Pick<
+      Profile,
+      "id" | "display_name" | "phone" | "org_name" | "org_cert_submitted_at"
+    >[]
   >([]);
   const [pendingRequests, setPendingRequests] = useState<ParentRequest[]>([]);
   const [unlockList, setUnlockList] = useState<UnlockRequest[]>([]);
@@ -37,6 +44,7 @@ export default function AdminPage() {
   const [requestPage, setRequestPage] = useState(1);
   const [unlockPage, setUnlockPage] = useState(1);
   const [studentIdPage, setStudentIdPage] = useState(1);
+  const [orgCertPage, setOrgCertPage] = useState(1);
   const [platformStats, setPlatformStats] = useState<{
     openConversations: number;
     pendingApplications: number;
@@ -44,7 +52,7 @@ export default function AdminPage() {
     platformFees: number;
   } | null>(null);
   const [reviewSheet, setReviewSheet] = useState<{
-    type: "tutor" | "request" | "student_verification";
+    type: "tutor" | "request" | "student_verification" | "org_verification";
     id: string;
     title: string;
     subtitle: string;
@@ -57,6 +65,7 @@ export default function AdminPage() {
       requestPage: String(requestPage),
       unlockPage: String(unlockPage),
       studentIdPage: String(studentIdPage),
+      orgCertPage: String(orgCertPage),
     });
     const res = await fetch(`/api/admin/dashboard?${params}`);
     if (!res.ok) {
@@ -77,6 +86,9 @@ export default function AdminPage() {
     setPendingStudentVerifications(
       (data.pendingStudentVerifications as TutorProfile[]) ?? []
     );
+    setPendingOrgCertifications(
+      (data.pendingOrgCertifications as typeof pendingOrgCertifications) ?? []
+    );
     try {
       const pRes = await fetch("/api/admin/platform");
       if (pRes.ok) {
@@ -87,7 +99,7 @@ export default function AdminPage() {
       setPlatformStats(null);
     }
     setLoading(false);
-  }, [tutorPage, requestPage, unlockPage, studentIdPage]);
+  }, [tutorPage, requestPage, unlockPage, studentIdPage, orgCertPage]);
 
   useEffect(() => {
     load();
@@ -151,6 +163,11 @@ export default function AdminPage() {
             value: stats.pendingStudentIds,
             highlight: stats.pendingStudentIds > 0,
           },
+          {
+            label: "待审机构认证",
+            value: stats.pendingOrgCerts,
+            highlight: stats.pendingOrgCerts > 0,
+          },
         ].map((item) => (
           <Box key={item.label} className="rounded-xl border bg-white p-4 sm:p-6 shadow-card">
             <p className="text-xs sm:text-sm text-gray-500">{item.label}</p>
@@ -172,6 +189,14 @@ export default function AdminPage() {
             {stats.pendingStudentIds > 0 && (
               <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#00BE6E] px-1 text-[10px] font-bold text-white">
                 {stats.pendingStudentIds > 99 ? "99+" : stats.pendingStudentIds}
+              </span>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="org-cert">
+            机构认证
+            {stats.pendingOrgCerts > 0 && (
+              <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#00BE6E] px-1 text-[10px] font-bold text-white">
+                {stats.pendingOrgCerts > 99 ? "99+" : stats.pendingOrgCerts}
               </span>
             )}
           </TabsTrigger>
@@ -243,6 +268,42 @@ export default function AdminPage() {
             page={studentIdPage}
             onPageChange={setStudentIdPage}
             hasMore={pendingStudentVerifications.length >= ADMIN_PAGE_SIZE}
+          />
+        </TabsContent>
+
+        <TabsContent value="org-cert" className="mt-6 space-y-3">
+          <p className="text-sm text-gray-500 mb-2">
+            家长注册时选填机构认证，需核对营业执照与盖章授权书。
+          </p>
+          {pendingOrgCertifications.map((p) => (
+            <AdminReviewListCard
+              key={p.id}
+              title={p.org_name || p.display_name || "机构认证"}
+              subtitle={p.display_name ? `家长：${p.display_name}` : undefined}
+              meta={
+                p.org_cert_submitted_at
+                  ? `提交于 ${new Date(p.org_cert_submitted_at).toLocaleString("zh-CN")}`
+                  : p.phone
+                    ? `手机 ${p.phone}`
+                    : undefined
+              }
+              onClick={() =>
+                setReviewSheet({
+                  type: "org_verification",
+                  id: p.id,
+                  title: p.org_name || p.display_name || "机构认证",
+                  subtitle: "机构认证审核",
+                })
+              }
+            />
+          ))}
+          {pendingOrgCertifications.length === 0 && (
+            <p className="text-gray-500">暂无待审机构认证</p>
+          )}
+          <AdminPager
+            page={orgCertPage}
+            onPageChange={setOrgCertPage}
+            hasMore={pendingOrgCertifications.length >= ADMIN_PAGE_SIZE}
           />
         </TabsContent>
 

@@ -21,11 +21,16 @@ export async function GET(request: Request) {
     1,
     parseInt(searchParams.get("studentIdPage") || "1", 10)
   );
+  const orgCertPage = Math.max(
+    1,
+    parseInt(searchParams.get("orgCertPage") || "1", 10)
+  );
 
   const tutorFrom = (tutorPage - 1) * ADMIN_PAGE_SIZE;
   const requestFrom = (requestPage - 1) * ADMIN_PAGE_SIZE;
   const unlockFrom = (unlockPage - 1) * ADMIN_PAGE_SIZE;
   const studentIdFrom = (studentIdPage - 1) * ADMIN_PAGE_SIZE;
+  const orgCertFrom = (orgCertPage - 1) * ADMIN_PAGE_SIZE;
 
   const admin = createAdminClient();
 
@@ -35,10 +40,12 @@ export async function GET(request: Request) {
     { count: userCount },
     { count: unlockCount },
     { count: pendingStudentIdCount },
+    { count: pendingOrgCertCount },
     { data: tutors },
     { data: requests },
     { data: unlocks },
     { data: pendingStudentIds },
+    { data: pendingOrgCerts },
   ] = await Promise.all([
     admin.from("tutor_profiles").select("*", { count: "exact", head: true }),
     admin.from("parent_requests").select("*", { count: "exact", head: true }),
@@ -52,6 +59,10 @@ export async function GET(request: Request) {
       .select("*", { count: "exact", head: true })
       .not("student_id_url", "is", null)
       .eq("school_verified", false),
+    admin
+      .from("profiles")
+      .select("*", { count: "exact", head: true })
+      .eq("org_cert_status", "pending"),
     admin
       .from("tutor_profiles")
       .select("id,name,school,subjects,hourly_rate,status,created_at")
@@ -77,6 +88,14 @@ export async function GET(request: Request) {
       .eq("school_verified", false)
       .order("created_at", { ascending: false })
       .range(studentIdFrom, studentIdFrom + ADMIN_PAGE_SIZE - 1),
+    admin
+      .from("profiles")
+      .select(
+        "id,display_name,phone,org_name,org_cert_status,org_cert_submitted_at,created_at"
+      )
+      .eq("org_cert_status", "pending")
+      .order("org_cert_submitted_at", { ascending: true })
+      .range(orgCertFrom, orgCertFrom + ADMIN_PAGE_SIZE - 1),
   ]);
 
   return NextResponse.json({
@@ -86,10 +105,12 @@ export async function GET(request: Request) {
       users: userCount || 0,
       unlocks: unlockCount || 0,
       pendingStudentIds: pendingStudentIdCount || 0,
+      pendingOrgCerts: pendingOrgCertCount || 0,
     },
     pendingTutors: tutors || [],
     pendingRequests: requests || [],
     unlockList: unlocks || [],
     pendingStudentVerifications: pendingStudentIds || [],
+    pendingOrgCertifications: pendingOrgCerts || [],
   });
 }

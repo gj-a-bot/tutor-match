@@ -15,6 +15,7 @@ import {
   Search,
   Users,
   Package,
+  Building2,
   Sparkles,
 } from "lucide-react";
 import { useUser } from "@/hooks/use-user";
@@ -22,7 +23,7 @@ import { useTutorResumeStatus } from "@/hooks/use-tutor-resume-status";
 import { TutorResumeReviewBadge } from "@/components/tutor/tutor-resume-review-status";
 import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { UnreadBadge } from "@/components/common/unread-badge";
-import { isVipParent, getMembershipLabel } from "@/lib/platform/membership";
+import { isVipParent, isOrgVerifiedParent, getMembershipLabel } from "@/lib/platform/membership";
 import { NetworkFallback } from "@/components/common/network-fallback";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { EmergencyCallButton } from "@/components/safety/emergency-call-button";
@@ -141,6 +142,8 @@ export function ProfileHub() {
   }
 
   const isVip = isVipParent(profile);
+  const isOrgVerified = isOrgVerifiedParent(profile);
+  const orgPending = profile.org_cert_status === "pending";
   const displayName = profile.display_name || profile.email?.split("@")[0] || "用户";
 
   const serviceItems: MenuItem[] = [
@@ -173,8 +176,23 @@ export function ProfileHub() {
         label: isVip ? "VIP 会员" : "升级 VIP",
         desc: getMembershipLabel(profile.parent_membership),
         icon: Crown,
-        highlight: !isVip,
+        highlight: !isVip && !isOrgVerified,
       },
+      ...(!isOrgVerified
+        ? [
+            {
+              href: "/parent/org-cert",
+              label: "机构认证",
+              desc: orgPending
+                ? "材料审核中"
+                : profile.org_cert_status === "rejected"
+                  ? "审核未通过，可重新提交"
+                  : "上传营业执照与授权书",
+              icon: Building2,
+              highlight: profile.org_cert_status === "rejected",
+            },
+          ]
+        : []),
       ...(isVip
         ? [
             {
@@ -279,10 +297,24 @@ export function ProfileHub() {
                 ? "学习伙伴"
                 : "管理员"}
           </p>
-          {profile.role === "parent" && isVip && (
-            <span className="mt-1 inline-block rounded-full bg-[#00BE6E] px-2 py-0.5 text-[10px] font-medium text-white">
-              VIP
-            </span>
+          {profile.role === "parent" && (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {isVip && (
+                <span className="inline-block rounded-full bg-[#00BE6E] px-2 py-0.5 text-[10px] font-medium text-white">
+                  VIP
+                </span>
+              )}
+              {isOrgVerified && (
+                <span className="inline-block rounded-full bg-[#1a56db] px-2 py-0.5 text-[10px] font-medium text-white">
+                  机构认证
+                </span>
+              )}
+              {orgPending && !isOrgVerified && (
+                <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800">
+                  机构认证审核中
+                </span>
+              )}
+            </div>
           )}
         </div>
       </div>

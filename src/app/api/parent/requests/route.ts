@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { fetchProfileOnce } from "@/lib/profile/fetch-profile";
-import { isVipParent } from "@/lib/platform/membership";
+import { hasEnhancedParentAccess, isOrgVerifiedParent } from "@/lib/platform/membership";
 import {
   checkParentCanPublishRequest,
   VIP_REQUEST_FEATURED_PRIORITY,
@@ -18,6 +18,10 @@ import {
   validateParentRequestStartDate,
   type ParentRequestFormValues,
 } from "@/lib/parent/validate-request-form";
+import {
+  validateOrgRequestForm,
+  ORG_REQUEST_REQUIRED_MESSAGE,
+} from "@/lib/parent/validate-org-request-form";
 import type { TeachingMode } from "@/types/database";
 
 
@@ -59,13 +63,58 @@ export async function POST(request: Request) {
     }
 
     const featuredPriority =
-      profile && isVipParent(profile) ? VIP_REQUEST_FEATURED_PRIORITY : 0;
+      profile && hasEnhancedParentAccess(profile) ? VIP_REQUEST_FEATURED_PRIORITY : 0;
 
     const body = (await request.json()) as ParentRequestFormValues & {
       teaching_mode?: TeachingMode;
       schedule?: string;
       ackTrialFeePolicy?: boolean;
+      is_org_request?: boolean;
+      title?: string;
     };
+
+    if (body.is_org_request === true) {
+      if (!isOrgVerifiedParent(profile)) {
+        return NextResponse.json(
+          { error: "仅机构认证通过的家长可使用机构发布" },
+          { status: 403 }
+        );
+      }
+
+      const title = String(body.title ?? "").trim();
+      const description = String(body.description ?? "").trim();
+      const orgErr = validateOrgRequestForm({ title, description });
+      if (orgErr) {
+        return NextResponse.json({ error: orgErr }, { status: 400 });
+      }
+
+      const region = profile?.city?.trim() || "全国";
+      const { data, error } = await supabase
+        .from("parent_requests")
+        .insert({
+          user_id: user.id,
+          subject: title,
+          grade: "机构",
+          region,
+          teaching_mode: "both" as TeachingMode,
+          description,
+          status: "pending",
+          featured_priority: featuredPriority,
+          is_org_request: true,
+        })
+        .select("id")
+        .single();
+
+      if (error) {
+        console.error("POST /api/parent/requests (org):", error);
+        return NextResponse.json(
+          { error: ORG_REQUEST_REQUIRED_MESSAGE },
+          { status: error.code === "23502" ? 400 : 500 }
+        );
+      }
+
+      return NextResponse.json({ id: data.id, success: true });
+    }
 
     const form: ParentRequestFormValues = {
       subject: body.subject ?? "",

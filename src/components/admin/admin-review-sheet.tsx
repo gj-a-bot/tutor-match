@@ -16,7 +16,7 @@ import type { ParentRequest, TutorProfile } from "@/types/database";
 import { Loader2, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type ReviewType = "tutor" | "request" | "student_verification";
+type ReviewType = "tutor" | "request" | "student_verification" | "org_verification";
 
 interface AdminContact {
   email?: string | null;
@@ -36,6 +36,20 @@ interface TutorDetailPayload {
 interface RequestDetailPayload {
   request: ParentRequest;
   contact: AdminContact | null;
+}
+
+interface OrgCertDetailPayload {
+  profile: {
+    id: string;
+    display_name: string | null;
+    org_name: string | null;
+    org_cert_submitted_at: string | null;
+  };
+  contact: AdminContact | null;
+  licensePreviewUrl: string | null;
+  authorizationPreviewUrl: string | null;
+  licenseIsPdf?: boolean;
+  authorizationIsPdf?: boolean;
 }
 
 function DetailRow({ label, value }: { label: string; value?: string | null }) {
@@ -58,6 +72,46 @@ function ContactBlock({ contact }: { contact: AdminContact | null }) {
       <DetailRow label="微信" value={contact.wechat} />
       <DetailRow label="QQ" value={contact.qq} />
     </Box>
+  );
+}
+
+function OrgDocPreview({
+  label,
+  url,
+  isPdf,
+}: {
+  label: string;
+  url: string | null;
+  isPdf?: boolean;
+}) {
+  if (!url) {
+    return (
+      <p className="text-sm text-gray-400 rounded-2xl border border-dashed p-4 text-center">
+        无法预览{label}
+      </p>
+    );
+  }
+  if (isPdf) {
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-center justify-center gap-2 rounded-2xl border bg-gray-50 px-4 py-8 text-sm font-medium text-[#00A35C] hover:bg-gray-100"
+      >
+        点击查看 PDF（{label}）
+      </a>
+    );
+  }
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="block overflow-hidden rounded-2xl border bg-gray-50"
+    >
+      <img src={url} alt={label} className="max-h-64 w-full object-contain" />
+    </a>
   );
 }
 
@@ -90,6 +144,7 @@ export function AdminReviewSheet({
   const [acting, setActing] = useState(false);
   const [tutorDetail, setTutorDetail] = useState<TutorDetailPayload | null>(null);
   const [requestDetail, setRequestDetail] = useState<RequestDetailPayload | null>(null);
+  const [orgDetail, setOrgDetail] = useState<OrgCertDetailPayload | null>(null);
 
   const load = useCallback(async () => {
     if (!itemId || !open) return;
@@ -97,11 +152,14 @@ export function AdminReviewSheet({
     setError("");
     setTutorDetail(null);
     setRequestDetail(null);
+    setOrgDetail(null);
     try {
       const url =
-        type === "tutor" || type === "student_verification"
-          ? `/api/admin/review/tutor/${itemId}`
-          : `/api/admin/review/request/${itemId}`;
+        type === "org_verification"
+          ? `/api/admin/review/org/${itemId}`
+          : type === "tutor" || type === "student_verification"
+            ? `/api/admin/review/tutor/${itemId}`
+            : `/api/admin/review/request/${itemId}`;
       const res = await fetch(url, { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) {
@@ -109,10 +167,11 @@ export function AdminReviewSheet({
         setLoading(false);
         return;
       }
-      if (type === "tutor" || type === "student_verification") {
+      if (type === "org_verification") {
+        setOrgDetail(data as OrgCertDetailPayload);
+      } else if (type === "tutor" || type === "student_verification") {
         setTutorDetail(data as TutorDetailPayload);
-      }
-      else setRequestDetail(data as RequestDetailPayload);
+      } else setRequestDetail(data as RequestDetailPayload);
     } catch {
       setError("网络错误");
     }
@@ -129,9 +188,11 @@ export function AdminReviewSheet({
     const endpoint =
       type === "student_verification"
         ? "/api/admin/student-verification"
-        : "/api/admin/approve";
+        : type === "org_verification"
+          ? "/api/admin/org-verification"
+          : "/api/admin/approve";
     const body =
-      type === "student_verification"
+      type === "student_verification" || type === "org_verification"
         ? { id: itemId, action }
         : { type: type === "tutor" ? "tutor" : "request", id: itemId, action };
     await fetch(endpoint, {
@@ -145,9 +206,11 @@ export function AdminReviewSheet({
   };
 
   const isStudentVerification = type === "student_verification";
+  const isOrgVerification = type === "org_verification";
 
   const t = tutorDetail?.tutor;
   const r = requestDetail?.request;
+  const org = orgDetail?.profile;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -161,11 +224,13 @@ export function AdminReviewSheet({
         <Box className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-gray-200" />
         <DialogHeader className="shrink-0 border-b px-4 pb-3 pt-2">
           <DialogTitle className="text-base pr-6">
-            {isStudentVerification
-              ? "审核学生证"
-              : type === "tutor"
-                ? "审核学习伙伴资料"
-                : "审核家长需求"}
+            {isOrgVerification
+              ? "审核机构认证"
+              : isStudentVerification
+                ? "审核学生证"
+                : type === "tutor"
+                  ? "审核学习伙伴资料"
+                  : "审核家长需求"}
           </DialogTitle>
           {summaryTitle && (
             <p className="text-sm font-medium text-[#1a1a1a] truncate">{summaryTitle}</p>
@@ -184,6 +249,43 @@ export function AdminReviewSheet({
           )}
           {error && (
             <Box className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</Box>
+          )}
+
+          {!loading && !error && isOrgVerification && org && (
+            <Box className="space-y-4">
+              <Box className="rounded-2xl border bg-gray-50/80 p-3 space-y-0">
+                <DetailRow label="家长" value={org.display_name} />
+                <DetailRow label="机构" value={org.org_name} />
+                <DetailRow
+                  label="提交时间"
+                  value={
+                    org.org_cert_submitted_at
+                      ? new Date(org.org_cert_submitted_at).toLocaleString("zh-CN")
+                      : null
+                  }
+                />
+              </Box>
+
+              <Box>
+                <p className="text-xs font-semibold text-gray-500 mb-2">营业执照</p>
+                <OrgDocPreview
+                  label="营业执照"
+                  url={orgDetail?.licensePreviewUrl ?? null}
+                  isPdf={orgDetail?.licenseIsPdf}
+                />
+              </Box>
+
+              <Box>
+                <p className="text-xs font-semibold text-gray-500 mb-2">授权委托书</p>
+                <OrgDocPreview
+                  label="授权委托书"
+                  url={orgDetail?.authorizationPreviewUrl ?? null}
+                  isPdf={orgDetail?.authorizationIsPdf}
+                />
+              </Box>
+
+              <ContactBlock contact={orgDetail?.contact ?? null} />
+            </Box>
           )}
 
           {!loading && !error && (type === "tutor" || isStudentVerification) && t && (
@@ -388,7 +490,11 @@ export function AdminReviewSheet({
               disabled={acting || loading}
               onClick={() => void submit("rejected")}
             >
-              {isStudentVerification ? "拒绝认证" : "拒绝"}
+              {isOrgVerification
+                ? "拒绝认证"
+                : isStudentVerification
+                  ? "拒绝认证"
+                  : "拒绝"}
             </Button>
             <Button
               type="button"
@@ -399,9 +505,11 @@ export function AdminReviewSheet({
             >
               {acting
                 ? "处理中…"
-                : isStudentVerification
-                  ? "通过学校认证"
-                  : "通过审核"}
+                : isOrgVerification
+                  ? "通过机构认证"
+                  : isStudentVerification
+                    ? "通过学校认证"
+                    : "通过审核"}
             </Button>
           </Box>
         </Box>

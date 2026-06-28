@@ -21,6 +21,7 @@ import {
   isRequestGrayedInList,
   isRequestOpenForApplications,
 } from "@/lib/platform/request-lifecycle";
+import { isOrgRequest } from "@/lib/parent/org-request";
 import type { ParentRequest } from "@/types/database";
 import type { MineApplicationItem } from "@/app/api/applications/mine/route";
 import { formatDistanceToNow } from "date-fns";
@@ -85,6 +86,7 @@ function RequestCardBody({
   const closedHint = getRequestClosedListHint(lifecycle);
   const applicants = request.applicant_count ?? 0;
   const views = request.view_count ?? 0;
+  const orgRequest = isOrgRequest(request);
 
   return (
     <Card
@@ -104,18 +106,26 @@ function RequestCardBody({
                   VIP 优先
                 </Badge>
               )}
+              {orgRequest && (
+                <Badge variant="outline" className="border-[#1a56db]/40 text-[10px] text-[#1a56db]">
+                  机构需求
+                </Badge>
+              )}
               <Badge
                 variant="green"
                 className={`text-xs font-semibold ${grayed ? "opacity-60" : ""}`}
               >
                 {request.subject}
               </Badge>
-              <span
-                className={`text-sm font-semibold ${grayed ? "text-gray-500" : "text-boss-dark"}`}
-              >
-                {request.grade}
-              </span>
+              {!orgRequest && (
+                <span
+                  className={`text-sm font-semibold ${grayed ? "text-gray-500" : "text-boss-dark"}`}
+                >
+                  {request.grade}
+                </span>
+              )}
             </div>
+            {!orgRequest && (
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-gray-500">
               <span className="inline-flex items-center gap-0.5 font-medium text-gray-600">
                 <MapPin className="h-3 w-3 shrink-0 text-gray-400" />
@@ -124,18 +134,26 @@ function RequestCardBody({
               <span className="text-gray-300">·</span>
               <span>{TEACHING_MODE_LABELS[request.teaching_mode]}</span>
             </div>
-            {cyclePricing && (
+            )}
+            {orgRequest && request.description && (
+              <p className={`mt-2 text-xs line-clamp-3 ${grayed ? "text-gray-400" : "text-gray-600"}`}>
+                {request.description}
+              </p>
+            )}
+            {!orgRequest && cyclePricing && (
               <RequestMetaLine request={request} grayed={grayed} />
             )}
           </div>
-          <RequestPricingDisplay
-            request={request}
-            showTutorIncome={showTutorIncome}
-            compact
-          />
+          {!orgRequest && (
+            <RequestPricingDisplay
+              request={request}
+              showTutorIncome={showTutorIncome}
+              compact
+            />
+          )}
         </div>
 
-        {request.description?.trim() && (
+        {!orgRequest && request.description?.trim() && (
           <p
             className={`mt-2 line-clamp-2 text-xs sm:text-sm ${
               grayed ? "text-gray-400" : "text-gray-500"

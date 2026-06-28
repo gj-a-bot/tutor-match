@@ -4,8 +4,32 @@ import type { ParentMembership } from "@/types/platform";
 /** isVipParent 判定所需的最小 profile 字段（支持 Supabase 部分 select） */
 export type VipParentProfileCheck = Pick<Profile, "role"> &
   Partial<
-    Pick<Profile, "is_banned" | "ban_until" | "parent_membership" | "vip_expires_at">
+    Pick<
+      Profile,
+      | "is_banned"
+      | "ban_until"
+      | "parent_membership"
+      | "vip_expires_at"
+      | "org_verified"
+    >
   >;
+
+/** 机构认证已通过的家长 */
+export function isOrgVerifiedParent(
+  profile: VipParentProfileCheck | null | undefined
+): boolean {
+  if (!profile || profile.role !== "parent") return false;
+  if (profile.is_banned) return false;
+  if (profile.ban_until && new Date(profile.ban_until) > new Date()) return false;
+  return profile.org_verified === true;
+}
+
+/** 发布需求 / 主动联系等权益：VIP 或机构认证 */
+export function hasEnhancedParentAccess(
+  profile: VipParentProfileCheck | null | undefined
+): boolean {
+  return isVipParent(profile) || isOrgVerifiedParent(profile);
+}
 
 /** 是否为有效 VIP 家长 */
 export function isVipParent(
@@ -29,6 +53,12 @@ export const FREE_PARENT_BENEFITS = [
   "发布家教需求（每月最多 3 次），学生可主动投递简历",
   "浏览所有大学生家教简历",
   "每月可主动联系 1 位学生（用完后仅能处理投递，无法再联系其他学生）",
+] as const;
+
+export const ORG_VERIFIED_BENEFITS = [
+  "平台「机构认证」专属标识",
+  "机构专属发布：直接列出需求，无需填写时薪周期",
+  "无限发布、可主动联系大学生（客服撮合）",
 ] as const;
 
 export const VIP_BENEFITS = [

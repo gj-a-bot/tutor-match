@@ -21,6 +21,18 @@ import { PhoneInput } from "@/components/auth/phone-input";
 import { StudentIdImageUpload } from "@/components/tutor/student-id-image-upload";
 import { normalizeStudentIdNumber, STUDENT_ID_MAX_LENGTH } from "@/lib/tutor/student-id-number";
 import { validateTutorRegistrationFields } from "@/lib/auth/tutor-register-server";
+import {
+  ParentOrgCertSection,
+  type ParentOrgCertState,
+} from "@/components/auth/parent-org-cert-section";
+import { validateParentOrgRegistrationFields } from "@/lib/auth/parent-org-register-validation";
+
+const EMPTY_ORG_CERT: ParentOrgCertState = {
+  enabled: false,
+  orgName: "",
+  licenseFile: null,
+  authorizationFile: null,
+};
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -33,6 +45,7 @@ export default function RegisterPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [orgCert, setOrgCert] = useState<ParentOrgCertState>(EMPTY_ORG_CERT);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,6 +78,19 @@ export default function RegisterPage() {
       }
     }
 
+    if (role === "parent" && orgCert.enabled) {
+      const orgError = validateParentOrgRegistrationFields({
+        orgCertEnabled: true,
+        orgName: orgCert.orgName,
+        hasLicense: !!orgCert.licenseFile,
+        hasAuthorization: !!orgCert.authorizationFile,
+      });
+      if (orgError) {
+        setError(orgError);
+        return;
+      }
+    }
+
     setLoading(true);
     setError("");
 
@@ -83,6 +109,27 @@ export default function RegisterPage() {
         body.append("school", school.trim());
         body.append("studentIdNumber", normalizeStudentIdNumber(studentIdNumber));
         body.append("file", studentIdFile!);
+
+        const res = await fetch("/api/auth/register-phone", {
+          method: "POST",
+          body,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setError(data.error || "注册失败");
+          setLoading(false);
+          return;
+        }
+      } else if (orgCert.enabled) {
+        const body = new FormData();
+        body.append("role", "parent");
+        body.append("phone", profilePhone);
+        body.append("password", password);
+        body.append("displayName", defaultName);
+        body.append("orgCertEnabled", "1");
+        body.append("orgName", orgCert.orgName.trim());
+        body.append("licenseFile", orgCert.licenseFile!);
+        body.append("authorizationFile", orgCert.authorizationFile!);
 
         const res = await fetch("/api/auth/register-phone", {
           method: "POST",
@@ -141,7 +188,10 @@ export default function RegisterPage() {
               <button
                 key={item.value}
                 type="button"
-                onClick={() => setRole(item.value)}
+                onClick={() => {
+                  setRole(item.value);
+                  if (item.value === "tutor") setOrgCert(EMPTY_ORG_CERT);
+                }}
                 className={cn(
                   "rounded-xl border-2 p-4 text-left transition-all",
                   role === item.value
@@ -168,6 +218,15 @@ export default function RegisterPage() {
                 中国大陆 11 位手机号，注册后使用该号码登录
               </p>
             </Box>
+
+            {role === "parent" && (
+              <ParentOrgCertSection
+                disabled={loading}
+                value={orgCert}
+                onChange={setOrgCert}
+                onError={setError}
+              />
+            )}
 
             {role === "tutor" && (
               <>

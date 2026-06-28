@@ -3,13 +3,15 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Crown } from "lucide-react";
-import { isVipParent } from "@/lib/platform/membership";
+import { isVipParent, isOrgVerifiedParent } from "@/lib/platform/membership";
 import { useUser } from "@/hooks/use-user";
 import { Box } from "@/components/ui/box";
 
 type LimitsPayload = {
   limits: {
     isVip: boolean;
+    isOrgVerified?: boolean;
+    hasEnhancedAccess?: boolean;
     requestsUsedThisMonth: number;
     requestsLimit: number | null;
     requestsRemaining: number | null;
@@ -42,6 +44,23 @@ export function ParentPublishLimitsHint() {
       <Box className="mb-4 rounded-xl border border-[#00BE6E]/30 bg-[#E8FFF3]/50 px-4 py-3 text-sm text-[#006B3D]">
         <span className="font-medium">VIP 家长</span>
         ：无限发布需求，您的需求将优先展示在首页。
+      </Box>
+    );
+  }
+
+  if (isOrgVerifiedParent(profile) || limits.isOrgVerified) {
+    return (
+      <Box className="mb-4 rounded-xl border border-[#1a56db]/30 bg-blue-50/50 px-4 py-3 text-sm text-[#1e40af]">
+        <span className="font-medium">机构认证</span>
+        ：使用机构专属发布方式，无限发布需求并优先展示。
+      </Box>
+    );
+  }
+
+  if (profile.org_cert_status === "pending") {
+    return (
+      <Box className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        机构认证审核中，通过后将享有无限发布与联系权益。
       </Box>
     );
   }

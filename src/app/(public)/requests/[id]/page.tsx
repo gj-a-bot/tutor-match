@@ -37,6 +37,7 @@ import {
   isRequestOpenForApplications,
 
 } from "@/lib/platform/request-lifecycle";
+import { isOrgRequest } from "@/lib/parent/org-request";
 
 import type { ParentRequest } from "@/types/database";
 
@@ -118,6 +119,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
   const applicants = request.applicant_count ?? 0;
 
   const views = request.view_count ?? 0;
+  const orgRequest = isOrgRequest(request);
 
 
 
@@ -146,15 +148,21 @@ export default async function RequestDetailPage({ params }: PageProps) {
             <div className="flex flex-wrap items-center gap-2 mb-2">
 
               <RequestLifecycleBadge lifecycle={lifecycle} />
+              {orgRequest && (
+                <Badge variant="outline" className="border-[#1a56db]/40 text-[#1a56db]">
+                  机构需求
+                </Badge>
+              )}
 
             </div>
 
             <h1 className="text-xl font-bold text-boss-dark sm:text-2xl break-words">
 
-              {request.subject} · {request.grade}
+              {orgRequest ? request.subject : `${request.subject} · ${request.grade}`}
 
             </h1>
 
+            {!orgRequest && (
             <Box className="mt-3 flex flex-wrap items-center gap-3 text-sm text-gray-500">
 
               <span className="flex items-center gap-1">
@@ -182,6 +190,18 @@ export default async function RequestDetailPage({ params }: PageProps) {
               </span>
 
             </Box>
+            )}
+            {orgRequest && (
+            <Box className="mt-3 flex flex-wrap items-center gap-3 text-sm text-gray-500">
+              <span className="flex items-center gap-1">
+                <Clock className="h-4 w-4" />
+                {formatDistanceToNow(new Date(request.created_at), {
+                  addSuffix: true,
+                  locale: zhCN,
+                })}
+              </span>
+            </Box>
+            )}
 
             <Box className="mt-3 flex flex-wrap gap-4 text-sm text-gray-500">
 
@@ -211,11 +231,13 @@ export default async function RequestDetailPage({ params }: PageProps) {
 
         </Box>
 
+        {!orgRequest && (
         <Box className="mt-6">
           <RequestPricingDisplay request={request} showTutorIncome={isTutor && !isOwner} />
         </Box>
+        )}
 
-        {request.schedule && (
+        {!orgRequest && request.schedule && (
 
           <Box className="mt-6 rounded-lg bg-boss-light p-4">
 
@@ -231,7 +253,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
 
         <Box className="mt-8">
 
-          <h2 className="font-semibold text-boss-dark mb-2">需求描述</h2>
+          <h2 className="font-semibold text-boss-dark mb-2">{orgRequest ? "需求详情" : "需求描述"}</h2>
 
           <p className="text-gray-600 whitespace-pre-wrap leading-relaxed">
 

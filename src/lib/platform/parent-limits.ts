@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Profile } from "@/types/database";
-import { isVipParent } from "@/lib/platform/membership";
+import { hasEnhancedParentAccess, isVipParent } from "@/lib/platform/membership";
 
 export const FREE_MONTHLY_REQUEST_LIMIT = 3;
 export const FREE_MONTHLY_CONTACT_QUOTA = 1;
@@ -65,7 +65,7 @@ export async function checkParentCanPublishRequest(
   if (profile.role !== "parent") {
     return { ok: true, remaining: null };
   }
-  if (isVipParent(profile)) {
+  if (hasEnhancedParentAccess(profile)) {
     return { ok: true, remaining: null };
   }
 
@@ -91,7 +91,7 @@ export async function ensureParentMonthlyContactQuota(
   supabase: SupabaseClient,
   profile: Profile
 ): Promise<Profile> {
-  if (profile.role !== "parent" || isVipParent(profile)) {
+  if (profile.role !== "parent" || hasEnhancedParentAccess(profile)) {
     return profile;
   }
 
@@ -126,6 +126,8 @@ export async function ensureParentMonthlyContactQuota(
 
 export type ParentLimitsSummary = {
   isVip: boolean;
+  isOrgVerified: boolean;
+  hasEnhancedAccess: boolean;
   requestsUsedThisMonth: number;
   requestsLimit: number | null;
   requestsRemaining: number | null;
@@ -145,13 +147,15 @@ export async function getParentLimitsSummary(
 ): Promise<ParentLimitsSummary> {
   const refreshed = await ensureParentMonthlyContactQuota(supabase, profile);
   const vip = isVipParent(refreshed);
+  const orgVerified = refreshed.org_verified === true;
+  const enhanced = hasEnhancedParentAccess(refreshed);
   const used = await countParentRequestsThisMonth(supabase, refreshed.id);
 
   const frozen =
-    !vip && Boolean(refreshed.proactive_contact_frozen);
+    !enhanced && Boolean(refreshed.proactive_contact_frozen);
   const replacementBonus = refreshed.replacement_contact_bonus ?? 0;
 
-  let contactQuota = vip
+  let contactQuota = enhanced
     ? 999
     : refreshed.parent_contact_quota == null
       ? FREE_MONTHLY_CONTACT_QUOTA
@@ -162,15 +166,17 @@ export async function getParentLimitsSummary(
   }
 
   const lockedContactTutorId =
-    !vip && contactQuota <= 0 && replacementBonus <= 0
+    !enhanced && contactQuota <= 0 && replacementBonus <= 0
       ? await getParentLockedContactTutorId(supabase, refreshed.id)
       : null;
 
   return {
     isVip: vip,
+    isOrgVerified: orgVerified,
+    hasEnhancedAccess: enhanced,
     requestsUsedThisMonth: used,
-    requestsLimit: vip ? null : FREE_MONTHLY_REQUEST_LIMIT,
-    requestsRemaining: vip ? null : Math.max(0, FREE_MONTHLY_REQUEST_LIMIT - used),
+    requestsLimit: enhanced ? null : FREE_MONTHLY_REQUEST_LIMIT,
+    requestsRemaining: enhanced ? null : Math.max(0, FREE_MONTHLY_REQUEST_LIMIT - used),
     contactQuota,
     contactQuotaPeriod: currentQuotaPeriod(),
     lockedContactTutorId,

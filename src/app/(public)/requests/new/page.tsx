@@ -29,8 +29,9 @@ import {
   formatDateRange,
   PLATFORM_FEE_RATE,
 } from "@/lib/platform/request-pricing";
-import { isVipParent } from "@/lib/platform/membership";
+import { isVipParent, isOrgVerifiedParent } from "@/lib/platform/membership";
 import { ParentPublishLimitsHint } from "@/components/parent/parent-publish-limits";
+import { OrgNewRequestForm } from "@/components/parent/org-new-request-form";
 import { TrialFeePolicyNotice } from "@/components/parent/trial-fee-policy-notice";
 import { TRIAL_FEE_POLICY_ACK_REQUIRED } from "@/lib/platform/information-fee-policy";
 import { safeFetchJson } from "@/lib/api/request";
@@ -181,6 +182,18 @@ export default function NewRequestPage() {
   if (!user) return <Box className="p-8 text-center">请先登录</Box>;
   if (profile?.role !== "parent") {
     return <Box className="p-8 text-center">仅家长可发布需求</Box>;
+  }
+
+  if (isOrgVerifiedParent(profile)) {
+    return (
+      <Box className="mx-auto max-w-2xl px-4 py-6 pb-24 lg:px-8 lg:py-8">
+        <h1 className="text-2xl font-bold text-boss-dark mb-2">发布机构需求</h1>
+        <p className="text-sm text-gray-500 mb-4">
+          机构认证账号：直接列出您的需求即可，无需填写时薪、周期等选项
+        </p>
+        <OrgNewRequestForm />
+      </Box>
+    );
   }
 
   return (
