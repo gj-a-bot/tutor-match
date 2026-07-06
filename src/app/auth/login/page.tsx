@@ -237,10 +237,12 @@ export default function LoginPage() {
       try {
         await syncSessionToServer(signInData.session);
       } catch (syncErr) {
+        const syncMsg =
+          syncErr instanceof Error ? syncErr.message : "登录状态同步失败";
         setError(
-          syncErr instanceof Error
-            ? `${syncErr.message}（请刷新后重试，或关闭代理/广告拦截）`
-            : "登录状态同步失败，请刷新页面后重试"
+          syncMsg.includes("非法") || syncMsg.includes("请求来源")
+            ? `${syncMsg}。请确认使用与站点一致的地址访问（勿混用 IP、localhost 与正式域名）。`
+            : `${syncMsg}（请刷新后重试，或关闭代理/广告拦截）`
         );
         setLoading(false);
         return;

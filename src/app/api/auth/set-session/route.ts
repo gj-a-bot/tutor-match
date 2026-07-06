@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { SupabaseCookieToSet } from "@/lib/supabase/cookie-methods";
 import { rateLimitOrResponse } from "@/lib/security/rate-limit";
-import { isSameOriginRequest } from "@/lib/security/origin-check";
+import { isSameOriginRequest, ORIGIN_REJECTED_MESSAGE } from "@/lib/security/origin-check";
 
 /** 将浏览器登录获得的 session 写入服务端 cookie，供 middleware 识别 */
 
@@ -15,7 +15,7 @@ export const revalidate = 0;
 export async function POST(request: Request) {
   try {
     if (!isSameOriginRequest(request)) {
-      return NextResponse.json({ error: "非法请求来源" }, { status: 403 });
+      return NextResponse.json({ error: ORIGIN_REJECTED_MESSAGE }, { status: 403 });
     }
 
     const limited = rateLimitOrResponse(request, {
