@@ -12,6 +12,7 @@ import {
 import { CsRoleAvatar } from "@/components/support/cs-role-avatar";
 import { getRoleBadgeStyle, getCsDisplayStatus } from "@/lib/support/cs-ui";
 import { isVipParent } from "@/lib/platform/membership";
+import { adminSearchPrimaryLabel } from "@/lib/admin/search-profiles";
 import type { Profile } from "@/types/database";
 import type { CsQueueStatus } from "@/types/platform";
 import type { ManualPaymentStatus } from "@/types/platform";
@@ -19,10 +20,13 @@ import { cn } from "@/lib/utils";
 import { PAYMENT_STATUS_LABEL } from "@/lib/support/cs-ui";
 
 interface CsChatHeaderProps {
-  profile: Pick<
+  profile: (Pick<
     Profile,
-    "id" | "display_name" | "avatar_url" | "role" | "email" | "parent_membership" | "vip_expires_at" | "is_banned"
-  > | null;
+    "id" | "display_name" | "avatar_url" | "role" | "email" | "parent_membership" | "vip_expires_at" | "is_banned" | "phone"
+  > & {
+    tutor_name?: string | null;
+    tutor_school?: string | null;
+  }) | null;
   csStatus: CsQueueStatus;
   unreadAdmin: number;
   paymentStatus?: ManualPaymentStatus | string | null;
@@ -44,7 +48,24 @@ export function CsChatHeader({
   onMarkReplied,
   className,
 }: CsChatHeaderProps) {
-  const name = profile?.display_name || profile?.email || "用户";
+  const name = profile
+    ? adminSearchPrimaryLabel({
+        id: profile.id,
+        display_name: profile.display_name,
+        email: profile.email,
+        role: profile.role,
+        avatar_url: profile.avatar_url,
+        phone: profile.phone ?? null,
+        tutor_name: profile.tutor_name,
+        tutor_school: profile.tutor_school,
+      })
+    : "用户";
+  const nameHint =
+    profile?.tutor_name &&
+    profile.display_name &&
+    profile.tutor_name.trim() !== profile.display_name.trim()
+      ? `账号昵称 ${profile.display_name}${profile.phone ? ` · ${profile.phone}` : ""}`
+      : profile?.phone || null;
   const isVip = isVipParent(profile as Profile | null);
   const roleBadge = getRoleBadgeStyle(profile?.role ?? "parent", isVip);
   const statusLabel = getCsDisplayStatus(csStatus, unreadAdmin);
@@ -95,6 +116,9 @@ export function CsChatHeader({
               {statusLabel}
             </span>
           </div>
+          {nameHint && (
+            <p className="mt-0.5 truncate text-[10px] text-gray-400">{nameHint}</p>
+          )}
           <p className="mt-0.5 text-xs text-[#00BE6E]">{payLabel}</p>
           {profile?.is_banned && (
             <p className="text-[10px] text-red-500">已拉黑</p>

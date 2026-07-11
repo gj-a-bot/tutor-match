@@ -293,7 +293,7 @@ export function AdminSupportDesk() {
     ) : (
       <Box className="hidden min-h-0 flex-1 flex-col items-center justify-center bg-[#f5f6f8] text-sm text-gray-400 md:flex">
         <p>选择左侧会话开始处理</p>
-        <p className="mt-1 text-xs text-gray-300">支持搜索昵称，或点「联系用户」主动发消息</p>
+        <p className="mt-1 text-xs text-gray-300">支持搜姓名、手机、学校，或点「联系用户」主动发消息</p>
       </Box>
     );
 

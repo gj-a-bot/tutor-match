@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/auth/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSupportAdminId } from "@/lib/chat/support";
 import { getOrCreateSupportSession, insertHubMessage } from "@/lib/chat/support-hub";
+import { adminSearchPrimaryLabel, searchProfilesForAdmin } from "@/lib/admin/search-profiles";
 import type { UserRole } from "@/types/database";
 
 /** 管理员主动与指定用户建立客服会话 */
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
       userId: targetUserId,
       userRole: profile.role as UserRole,
       intent: "general",
-      summary: `管理员主动联系 · ${profile.display_name || profile.email || "用户"}`,
+      summary: `管理员主动联系 · ${adminSearchPrimaryLabel(profile)}`,
     });
 
     if (!result.session) {
@@ -145,18 +146,69 @@ export async function GET(request: Request) {
         : null,
     }));
 
+    const tutorUserIds = [
+      ...new Set(
+        list
+          .filter((row) => (row.profiles as { role?: string } | null)?.role === "tutor")
+          .map((row) => row.user_id as string)
+      ),
+    ];
+    const tutorNameByUserId = new Map<string, { name: string; school: string | null }>();
+    if (tutorUserIds.length > 0) {
+      const { data: tutors } = await db
+        .from("tutor_profiles")
+        .select("user_id,name,school")
+        .in("user_id", tutorUserIds);
+      for (const t of tutors ?? []) {
+        tutorNameByUserId.set(t.user_id, { name: t.name, school: t.school });
+      }
+    }
+
+    list = list.map((row) => {
+      const p = row.profiles as Record<string, unknown> | null;
+      if (!p || p.role !== "tutor") return row;
+      const meta = tutorNameByUserId.get(row.user_id as string);
+      if (!meta) return row;
+      return {
+        ...row,
+        profiles: {
+          ...p,
+          tutor_name: meta.name,
+          tutor_school: meta.school,
+        },
+      };
+    });
+
     if (q) {
+      const { users: matched } = await searchProfilesForAdmin(db, q);
+      const matchIds = new Set(matched.map((u) => u.id));
       const lower = q.toLowerCase();
       list = list.filter((row) => {
-        const p = row.profiles as { display_name?: string; email?: string } | null;
-        const name = (p?.display_name || p?.email || "").toLowerCase();
+        if (matchIds.has(row.user_id as string)) return true;
+        const p = row.profiles as {
+          display_name?: string;
+          email?: string;
+          phone?: string;
+          tutor_name?: string;
+          tutor_school?: string;
+        } | null;
+        const name = (
+          p?.tutor_name ||
+          p?.display_name ||
+          p?.email ||
+          ""
+        ).toLowerCase();
+        const phone = (p?.phone || "").toLowerCase();
+        const school = (p?.tutor_school || "").toLowerCase();
         const title = ((row as { request_title?: string }).request_title || "").toLowerCase();
         const summary = (row.summary || "").toLowerCase();
         return (
           name.includes(lower) ||
+          phone.includes(lower) ||
+          school.includes(lower) ||
           title.includes(lower) ||
           summary.includes(lower) ||
-          row.user_id.includes(lower)
+          (row.user_id as string).includes(lower)
         );
       });
     }

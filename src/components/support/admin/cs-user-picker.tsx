@@ -13,12 +13,11 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { safeFetchJson } from "@/lib/api/request";
 import { cn } from "@/lib/utils";
-import type { Profile } from "@/types/database";
-
-const ROLE_LABEL: Record<string, string> = {
-  parent: "家长",
-  tutor: "大学生",
-};
+import {
+  adminSearchPrimaryLabel,
+  adminSearchSecondaryLabel,
+  type AdminSearchProfile,
+} from "@/lib/admin/search-profiles";
 
 interface CsUserPickerProps {
   open: boolean;
@@ -32,7 +31,7 @@ export function CsUserPicker({
   onConversationReady,
 }: CsUserPickerProps) {
   const [query, setQuery] = useState("");
-  const [users, setUsers] = useState<Profile[]>([]);
+  const [users, setUsers] = useState<AdminSearchProfile[]>([]);
   const [searching, setSearching] = useState(false);
   const [startingId, setStartingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -47,7 +46,7 @@ export function CsUserPicker({
       ? `/api/admin/users/search?q=${encodeURIComponent(q.trim())}`
       : "/api/admin/users/search?recent=1";
 
-    const { data, error: fetchErr } = await safeFetchJson<{ users: Profile[] }>(
+    const { data, error: fetchErr } = await safeFetchJson<{ users: AdminSearchProfile[] }>(
       path,
       undefined,
       { label: "搜索用户", timeoutMs: 20000, retries: 1 }
@@ -109,14 +108,14 @@ export function CsUserPicker({
         <DialogHeader>
           <DialogTitle>联系用户</DialogTitle>
           <DialogDescription>
-            可直接选择下方最近用户，或搜索昵称、邮箱发起会话。
+            可搜简历姓名、账号昵称、手机号、学校、微信/QQ、机构名；结果会同时显示手机号与账号昵称，方便核对。
           </DialogDescription>
         </DialogHeader>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <Input
             className="pl-9"
-            placeholder="搜索昵称、邮箱…"
+            placeholder="姓名 / 昵称 / 手机 / 学校 / 微信…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoFocus
@@ -150,35 +149,35 @@ export function CsUserPicker({
             <p className="py-8 text-center text-sm text-gray-400">未找到匹配用户</p>
           )}
           {!searching &&
-            users.map((u) => (
-              <button
-                key={u.id}
-                type="button"
-                disabled={startingId === u.id}
-                className={cn(
-                  "flex w-full items-center gap-3 border-b px-3 py-3 text-left last:border-0 hover:bg-gray-50 active:bg-gray-100",
-                  startingId === u.id && "opacity-60"
-                )}
-                onClick={() => void startChat(u.id)}
-              >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E8FFF3] text-sm font-bold text-[#009A59]">
-                  {(u.display_name || u.email || "?").slice(0, 1).toUpperCase()}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-[#1a1a1a]">
-                    {u.display_name || "未设置昵称"}
+            users.map((u) => {
+              const primary = adminSearchPrimaryLabel(u);
+              const secondary = adminSearchSecondaryLabel(u);
+              return (
+                <button
+                  key={u.id}
+                  type="button"
+                  disabled={startingId === u.id}
+                  className={cn(
+                    "flex w-full items-center gap-3 border-b px-3 py-3 text-left last:border-0 hover:bg-gray-50 active:bg-gray-100",
+                    startingId === u.id && "opacity-60"
+                  )}
+                  onClick={() => void startChat(u.id)}
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E8FFF3] text-sm font-bold text-[#009A59]">
+                    {primary.slice(0, 1).toUpperCase()}
                   </span>
-                  <span className="block truncate text-xs text-gray-500">
-                    {ROLE_LABEL[u.role] ?? u.role} · {u.email || u.id.slice(0, 8)}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-[#1a1a1a]">{primary}</span>
+                    <span className="block truncate text-xs text-gray-500">{secondary}</span>
                   </span>
-                </span>
-                {startingId === u.id ? (
-                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-gray-400" />
-                ) : (
-                  <MessageCirclePlus className="h-4 w-4 shrink-0 text-[#00BE6E]" />
-                )}
-              </button>
-            ))}
+                  {startingId === u.id ? (
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin text-gray-400" />
+                  ) : (
+                    <MessageCirclePlus className="h-4 w-4 shrink-0 text-[#00BE6E]" />
+                  )}
+                </button>
+              );
+            })}
         </div>
         <Button type="button" variant="outline" className="w-full" onClick={() => onOpenChange(false)}>
           取消

@@ -10,6 +10,7 @@ import {
   getRoleBadgeStyle,
 } from "@/lib/support/cs-ui";
 import { isVipParent } from "@/lib/platform/membership";
+import { adminSearchPrimaryLabel } from "@/lib/admin/search-profiles";
 import type { CsQueueStatus } from "@/types/platform";
 import type { Profile } from "@/types/database";
 
@@ -27,10 +28,13 @@ export type CsConversationRow = {
   related_tutor_id?: string | null;
   payment_status?: string | null;
   request_title?: string | null;
-  profiles: Pick<
+  profiles: (Pick<
     Profile,
-    "id" | "display_name" | "avatar_url" | "role" | "email" | "parent_membership" | "vip_expires_at"
-  > | null;
+    "id" | "display_name" | "avatar_url" | "role" | "email" | "parent_membership" | "vip_expires_at" | "phone"
+  > & {
+    tutor_name?: string | null;
+    tutor_school?: string | null;
+  }) | null;
 };
 
 interface CsConversationItemProps {
@@ -45,7 +49,18 @@ function CsConversationItemComponent({
   onSelect,
 }: CsConversationItemProps) {
   const p = conv.profiles;
-  const name = p?.display_name || p?.email || "用户";
+  const name = p
+    ? adminSearchPrimaryLabel({
+        id: p.id,
+        display_name: p.display_name,
+        email: p.email,
+        role: p.role,
+        avatar_url: p.avatar_url,
+        phone: p.phone ?? null,
+        tutor_name: p.tutor_name,
+        tutor_school: p.tutor_school,
+      })
+    : "用户";
   const unread = conv.unread_count_admin ?? 0;
   const isVip = isVipParent(p as Profile | null);
   const roleBadge = getRoleBadgeStyle(p?.role ?? "parent", isVip);

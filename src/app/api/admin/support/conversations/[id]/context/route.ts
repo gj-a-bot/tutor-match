@@ -72,9 +72,27 @@ export async function GET(
       tutor = data;
     }
 
+    let tutorProfile = null;
+    if (profile?.role === "tutor") {
+      const { data: tp } = await db
+        .from("tutor_profiles")
+        .select("name,school")
+        .eq("user_id", conv.user_id)
+        .maybeSingle();
+      if (tp) {
+        tutorProfile = tp;
+      }
+    }
+
     return NextResponse.json({
       conversation: conv,
-      profile,
+      profile: profile
+        ? {
+            ...profile,
+            tutor_name: tutorProfile?.name ?? null,
+            tutor_school: tutorProfile?.school ?? null,
+          }
+        : null,
       request,
       order,
       tutor,
