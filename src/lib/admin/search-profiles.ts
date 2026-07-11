@@ -20,6 +20,19 @@ export type AdminSearchProfile = {
   created_at?: string | null;
 };
 
+/** 展示用标签（字段均可选，便于局部 profile 查询） */
+export type AdminSearchProfileLabelInput = {
+  id?: string;
+  role?: string;
+  display_name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  org_name?: string | null;
+  tutor_name?: string | null;
+  tutor_school?: string | null;
+  wechat?: string | null;
+};
+
 type TutorMeta = { user_id: string; name: string; school: string | null };
 
 function sanitizeKeyword(q: string): string {
@@ -274,7 +287,7 @@ export async function searchProfilesForAdmin(
 }
 
 /** 管理员搜索结果展示用主标题 */
-export function adminSearchPrimaryLabel(user: AdminSearchProfile): string {
+export function adminSearchPrimaryLabel(user: AdminSearchProfileLabelInput): string {
   return (
     user.tutor_name?.trim() ||
     user.display_name?.trim() ||
@@ -287,10 +300,10 @@ export function adminSearchPrimaryLabel(user: AdminSearchProfile): string {
 }
 
 /** 管理员搜索结果展示用副标题（便于核对身份） */
-export function adminSearchSecondaryLabel(user: AdminSearchProfile): string {
+export function adminSearchSecondaryLabel(user: AdminSearchProfileLabelInput): string {
   const parts: string[] = [];
   const roleLabel =
-    user.role === "parent" ? "家长" : user.role === "tutor" ? "大学生" : user.role;
+    user.role === "parent" ? "家长" : user.role === "tutor" ? "大学生" : user.role ?? "用户";
   parts.push(roleLabel);
 
   if (user.phone) parts.push(`手机 ${user.phone}`);

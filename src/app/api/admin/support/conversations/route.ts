@@ -6,6 +6,21 @@ import { getOrCreateSupportSession, insertHubMessage } from "@/lib/chat/support-
 import { adminSearchPrimaryLabel, searchProfilesForAdmin } from "@/lib/admin/search-profiles";
 import type { UserRole } from "@/types/database";
 
+function normalizeJoinedProfile(
+  profiles: unknown
+): Record<string, unknown> | null {
+  if (Array.isArray(profiles)) {
+    const first = profiles[0];
+    return first && typeof first === "object"
+      ? (first as Record<string, unknown>)
+      : null;
+  }
+  if (profiles && typeof profiles === "object") {
+    return profiles as Record<string, unknown>;
+  }
+  return null;
+}
+
 /** 管理员主动与指定用户建立客服会话 */
 
 /** 依赖 cookies 登录态，禁止静态生成 */
@@ -27,7 +42,7 @@ export async function POST(request: Request) {
     const db = createAdminClient();
     const { data: profile, error: profileErr } = await db
       .from("profiles")
-      .select("id,role,display_name,email")
+      .select("id,role,display_name,email,phone")
       .eq("id", targetUserId)
       .maybeSingle();
 
@@ -39,11 +54,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "不能对管理员账号发起会话" }, { status: 400 });
     }
 
+    let tutorName: string | null = null;
+    if (profile.role === "tutor") {
+      const { data: tp } = await db
+        .from("tutor_profiles")
+        .select("name")
+        .eq("user_id", targetUserId)
+        .maybeSingle();
+      tutorName = tp?.name ?? null;
+    }
+
     const result = await getOrCreateSupportSession(db, {
       userId: targetUserId,
       userRole: profile.role as UserRole,
       intent: "general",
-      summary: `管理员主动联系 · ${adminSearchPrimaryLabel(profile)}`,
+      summary: `管理员主动联系 · ${adminSearchPrimaryLabel({
+        ...profile,
+        tutor_name: tutorName,
+      })}`,
     });
 
     if (!result.session) {
@@ -116,7 +144,7 @@ export async function GET(request: Request) {
 
     if (role !== "all") {
       list = list.filter((row) => {
-        const p = row.profiles as { role?: string } | null;
+        const p = normalizeJoinedProfile(row.profiles);
         return p?.role === role;
       });
     }
@@ -149,7 +177,7 @@ export async function GET(request: Request) {
     const tutorUserIds = [
       ...new Set(
         list
-          .filter((row) => (row.profiles as { role?: string } | null)?.role === "tutor")
+          .filter((row) => normalizeJoinedProfile(row.profiles)?.role === "tutor")
           .map((row) => row.user_id as string)
       ),
     ];
@@ -165,7 +193,7 @@ export async function GET(request: Request) {
     }
 
     list = list.map((row) => {
-      const p = row.profiles as Record<string, unknown> | null;
+      const p = normalizeJoinedProfile(row.profiles);
       if (!p || p.role !== "tutor") return row;
       const meta = tutorNameByUserId.get(row.user_id as string);
       if (!meta) return row;
@@ -177,7 +205,7 @@ export async function GET(request: Request) {
           tutor_school: meta.school,
         },
       };
-    });
+    }) as typeof list;
 
     if (q) {
       const { users: matched } = await searchProfilesForAdmin(db, q);
@@ -185,7 +213,7 @@ export async function GET(request: Request) {
       const lower = q.toLowerCase();
       list = list.filter((row) => {
         if (matchIds.has(row.user_id as string)) return true;
-        const p = row.profiles as {
+        const p = normalizeJoinedProfile(row.profiles) as {
           display_name?: string;
           email?: string;
           phone?: string;

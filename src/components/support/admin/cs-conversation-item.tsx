@@ -51,11 +51,9 @@ function CsConversationItemComponent({
   const p = conv.profiles;
   const name = p
     ? adminSearchPrimaryLabel({
-        id: p.id,
         display_name: p.display_name,
         email: p.email,
         role: p.role,
-        avatar_url: p.avatar_url,
         phone: p.phone ?? null,
         tutor_name: p.tutor_name,
         tutor_school: p.tutor_school,

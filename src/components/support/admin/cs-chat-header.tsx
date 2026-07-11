@@ -50,11 +50,9 @@ export function CsChatHeader({
 }: CsChatHeaderProps) {
   const name = profile
     ? adminSearchPrimaryLabel({
-        id: profile.id,
         display_name: profile.display_name,
         email: profile.email,
         role: profile.role,
-        avatar_url: profile.avatar_url,
         phone: profile.phone ?? null,
         tutor_name: profile.tutor_name,
         tutor_school: profile.tutor_school,
