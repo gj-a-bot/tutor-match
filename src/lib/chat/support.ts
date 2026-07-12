@@ -21,7 +21,7 @@ export async function getSupportAdminId(
   _supabase?: SupabaseClient
 ): Promise<string | null> {
   if (cachedSupportAdminId !== undefined) {
-    return cachedSupportAdminId;
+    return cachedSupportAdminId ?? null;
   }
 
   const envId = process.env.SUPPORT_ADMIN_USER_ID?.trim() || null;
@@ -30,7 +30,7 @@ export async function getSupportAdminId(
 
   if (!db) {
     cachedSupportAdminId = envId;
-    return cachedSupportAdminId;
+    return envId;
   }
 
   const { data, error } = await db
@@ -51,7 +51,7 @@ export async function getSupportAdminId(
       "getSupportAdminId: 未配置 SUPABASE_SERVICE_ROLE_KEY，且用户 RLS 无法读取管理员账号"
     );
   }
-  return cachedSupportAdminId;
+  return cachedSupportAdminId ?? null;
 }
 
 /** 客服会话固定：用户为 parent，管理员为 tutor（避免正反两条会话） */
