@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { UserRole } from "@/types/database";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 
 /** 联系客服统一入口（登录后） */
 export const SUPPORT_MESSAGES_PATH = "/messages?support=1";
@@ -8,16 +9,49 @@ export function getSupportLoginRedirect() {
   return `/auth/login?redirect=${encodeURIComponent(SUPPORT_MESSAGES_PATH)}`;
 }
 
-/** 平台唯一客服：第一个管理员账号 */
-export async function getSupportAdminId(supabase: SupabaseClient) {
-  const { data } = await supabase
+let cachedSupportAdminId: string | null | undefined;
+
+/** 测试或管理员变更后可调用以刷新缓存 */
+export function resetSupportAdminIdCache() {
+  cachedSupportAdminId = undefined;
+}
+
+/** 平台唯一客服：第一个管理员账号（须 service role；030 RLS 后用户 JWT 不可读 admin 行） */
+export async function getSupportAdminId(
+  _supabase?: SupabaseClient
+): Promise<string | null> {
+  if (cachedSupportAdminId !== undefined) {
+    return cachedSupportAdminId;
+  }
+
+  const envId = process.env.SUPPORT_ADMIN_USER_ID?.trim() || null;
+  const adminClient = tryCreateAdminClient();
+  const db = adminClient ?? _supabase;
+
+  if (!db) {
+    cachedSupportAdminId = envId;
+    return cachedSupportAdminId;
+  }
+
+  const { data, error } = await db
     .from("profiles")
     .select("id")
     .eq("role", "admin")
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
-  return data?.id ?? null;
+
+  if (error) {
+    console.warn("getSupportAdminId:", error.message);
+  }
+
+  cachedSupportAdminId = data?.id ?? envId;
+  if (!cachedSupportAdminId && !adminClient) {
+    console.warn(
+      "getSupportAdminId: 未配置 SUPABASE_SERVICE_ROLE_KEY，且用户 RLS 无法读取管理员账号"
+    );
+  }
+  return cachedSupportAdminId;
 }
 
 /** 客服会话固定：用户为 parent，管理员为 tutor（避免正反两条会话） */
@@ -102,7 +136,7 @@ export async function ensureSupportChat(
 
   const adminId = await getSupportAdminId(supabase);
   if (!adminId) {
-    return { chatId: null, error: "暂无客服在线，请稍后再试" };
+    return { chatId: null, error: "暂无平台客服，请稍后再试" };
   }
 
   const existingId = await findSupportChat(supabase, userId, adminId);

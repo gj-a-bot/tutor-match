@@ -88,9 +88,10 @@ function TutorCardContactComponent({
         alert(data.error ?? "当前不可主动联系，请等待学生投递简历");
         return;
       }
-      router.push("/messages");
+      alert(data.error ?? "联系客服失败，请稍后重试");
+      return;
     } catch {
-      router.push("/messages");
+      alert("网络错误，请稍后重试");
     } finally {
       setLoading(false);
     }
