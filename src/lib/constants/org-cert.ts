@@ -10,7 +10,7 @@ export const ORG_CERT_INSTRUCTIONS = [
 ] as const;
 
 export const ORG_CERT_BENEFITS = [
-  "审核通过后显示「机构认证」标识",
-  "可使用机构专属发布方式（直接列出需求）",
-  "可在平台联系大学生，享有无限发布额度",
+  "注册后立即显示机构名称，进入机构工作台",
+  "审核通过后可发布招聘/兼职（大学生可见）",
+  "审核通过后可面向家长发布班课/托管等服务",
 ] as const;

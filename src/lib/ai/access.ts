@@ -1,5 +1,5 @@
 import {
-  isOrgVerifiedParent,
+  isOrgAccountParent,
   isVipParent,
   type VipParentProfileCheck,
 } from "@/lib/platform/membership";
@@ -32,7 +32,7 @@ export function canUseAiPartner(
   if (profile.role === "admin") return true;
   if (profile.role === "tutor") return false;
   if (profile.role === "parent") {
-    if (isOrgVerifiedParent(profile)) return false;
+    if (isOrgAccountParent(profile)) return false;
     return isVipParent(profile);
   }
   return false;
@@ -44,7 +44,7 @@ export function getAiAccessDeniedReason(
 ): AiAccessDeniedReason | null {
   if (!user) return "guest";
   if (profile?.role === "tutor") return null;
-  if (isOrgVerifiedParent(profile)) return "org";
+  if (isOrgAccountParent(profile)) return "org";
   if (!canUseAiPartner(profile)) return "not_vip";
   return null;
 }

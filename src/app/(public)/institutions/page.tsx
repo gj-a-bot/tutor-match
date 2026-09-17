@@ -13,7 +13,7 @@ import { requestFiltersFromSearchParams } from "@/lib/browse/request-browse-filt
 import { checkTutorsBrowseAccess } from "@/lib/platform/tutors-access";
 import { ParentFindModeSwitch } from "@/components/parent/parent-find-mode-switch";
 import { OrgRecruitmentHub } from "@/components/parent/org-recruitment-hub";
-import { isOrgVerifiedParent } from "@/lib/platform/membership";
+import { isOrgAccountParent, isOrgVerifiedParent } from "@/lib/platform/membership";
 import { VipTutorsBlocked } from "@/components/platform/vip-tutors-blocked";
 
 export const revalidate = 30;
@@ -43,8 +43,16 @@ export default async function InstitutionsPage({ searchParams: params }: PagePro
     return <VipTutorsBlocked reason={access.reason} />;
   }
 
-  if (access.profile.role === "parent" && isOrgVerifiedParent(access.profile)) {
-    return <OrgRecruitmentHub />;
+  if (access.profile.role === "parent" && isOrgAccountParent(access.profile)) {
+    const status = access.profile.org_cert_status;
+    return (
+      <OrgRecruitmentHub
+        verified={isOrgVerifiedParent(access.profile)}
+        pending={status === "pending"}
+        rejected={status === "rejected"}
+        orgName={access.profile.org_name}
+      />
+    );
   }
 
   const page = Math.max(1, parseInt(params.page || "1", 10));

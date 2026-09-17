@@ -44,6 +44,7 @@ export default function LoginPage() {
   const [method, setMethod] = useState<AuthMethod>("phone");
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
   const [registered, setRegistered] = useState(false);
+  const [registeredOrg, setRegisteredOrg] = useState(false);
   const [needConfirm, setNeedConfirm] = useState(false);
   const [callbackError, setCallbackError] = useState(false);
   const [resetDone, setResetDone] = useState(false);
@@ -60,6 +61,7 @@ export default function LoginPage() {
     const params = new URLSearchParams(window.location.search);
     setRedirectTo(params.get("redirect"));
     setRegistered(params.get("registered") === "1");
+    setRegisteredOrg(params.get("org") === "1");
     const confirm = params.get("confirm") === "1";
     const cbErr = params.get("error") === "callback";
     setNeedConfirm(confirm);
@@ -184,6 +186,7 @@ export default function LoginPage() {
               });
 
               let tutorState = { hasCompleteResume: true, hasStudentVerification: true };
+              let orgState = { isOrgAccount: false };
               if (role === "tutor") {
                 const { data: tp } = await supabase
                   .from("tutor_profiles")
@@ -196,11 +199,24 @@ export default function LoginPage() {
                   hasCompleteResume: isTutorResumeComplete(tp),
                   hasStudentVerification: isTutorStudentVerificationSubmitted(tp),
                 };
+              } else if (role === "parent") {
+                const { data: orgProfile } = await supabase
+                  .from("profiles")
+                  .select("org_verified,org_cert_status")
+                  .eq("id", authUser.id)
+                  .maybeSingle();
+                orgState = {
+                  isOrgAccount:
+                    orgProfile?.org_verified === true ||
+                    orgProfile?.org_cert_status === "pending" ||
+                    orgProfile?.org_cert_status === "approved" ||
+                    orgProfile?.org_cert_status === "rejected",
+                };
               }
 
               router.refresh();
               router.replace(
-                getRoleAwareLoginDestination(redirectTo, role, tutorState)
+                getRoleAwareLoginDestination(redirectTo, role, tutorState, orgState)
               );
               return;
             }
@@ -256,6 +272,7 @@ export default function LoginPage() {
       });
 
       let tutorState = { hasCompleteResume: true, hasStudentVerification: true };
+      let orgState = { isOrgAccount: false };
       if (role === "tutor") {
         const { data: tp } = await supabase
           .from("tutor_profiles")
@@ -268,12 +285,26 @@ export default function LoginPage() {
           hasCompleteResume: isTutorResumeComplete(tp),
           hasStudentVerification: isTutorStudentVerificationSubmitted(tp),
         };
+      } else if (role === "parent") {
+        const { data: orgProfile } = await supabase
+          .from("profiles")
+          .select("org_verified,org_cert_status")
+          .eq("id", authUser.id)
+          .maybeSingle();
+        orgState = {
+          isOrgAccount:
+            orgProfile?.org_verified === true ||
+            orgProfile?.org_cert_status === "pending" ||
+            orgProfile?.org_cert_status === "approved" ||
+            orgProfile?.org_cert_status === "rejected",
+        };
       }
 
       const destination = getRoleAwareLoginDestination(
         redirectTo,
         role,
-        tutorState
+        tutorState,
+        orgState
       );
       router.refresh();
       router.replace(destination);
@@ -301,7 +332,9 @@ export default function LoginPage() {
 
           {registered && !needConfirm && (
             <Box className="mb-4 rounded-lg bg-[#E8FFF3] px-4 py-3 text-sm text-[#00A35C]">
-              注册成功，请使用手机号登录
+              {registeredOrg
+                ? "机构注册成功。登录后即可进入机构工作台；材料审核通过后可发布信息。"
+                : "注册成功，请使用手机号登录"}
             </Box>
           )}
           {method === "email" && needConfirm && (

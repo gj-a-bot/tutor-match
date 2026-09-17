@@ -3,12 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import type { UserRole } from "@/types/database";
 import { getAuthExceptionMessage } from "@/lib/auth/messages";
 import {
   normalizePhone,
@@ -19,33 +19,32 @@ import { Box } from "@/components/ui/box";
 import { AuthLegalConsent } from "@/components/auth/auth-legal-consent";
 import { PhoneInput } from "@/components/auth/phone-input";
 import { StudentIdImageUpload } from "@/components/tutor/student-id-image-upload";
+import { OrgCertFileUpload } from "@/components/auth/org-cert-file-upload";
 import { normalizeStudentIdNumber, STUDENT_ID_MAX_LENGTH } from "@/lib/tutor/student-id-number";
 import { validateTutorRegistrationFields } from "@/lib/auth/tutor-register-server";
-import {
-  ParentOrgCertSection,
-  type ParentOrgCertState,
-} from "@/components/auth/parent-org-cert-section";
 import { validateParentOrgRegistrationFields } from "@/lib/auth/parent-org-register-validation";
+import {
+  ORG_AUTHORIZATION_TEMPLATE_URL,
+  ORG_CERT_BENEFITS,
+  ORG_CERT_INSTRUCTIONS,
+} from "@/lib/constants/org-cert";
 
-const EMPTY_ORG_CERT: ParentOrgCertState = {
-  enabled: false,
-  orgName: "",
-  licenseFile: null,
-  authorizationFile: null,
-};
+type RegisterKind = "parent" | "tutor" | "org";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const [role, setRole] = useState<UserRole>("parent");
+  const [kind, setKind] = useState<RegisterKind>("parent");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [school, setSchool] = useState("");
   const [studentIdNumber, setStudentIdNumber] = useState("");
   const [studentIdFile, setStudentIdFile] = useState<File | null>(null);
+  const [orgName, setOrgName] = useState("");
+  const [licenseFile, setLicenseFile] = useState<File | null>(null);
+  const [authorizationFile, setAuthorizationFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
-  const [orgCert, setOrgCert] = useState<ParentOrgCertState>(EMPTY_ORG_CERT);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,7 +65,7 @@ export default function RegisterPage() {
       return;
     }
 
-    if (role === "tutor") {
+    if (kind === "tutor") {
       const tutorFieldError = validateTutorRegistrationFields({
         school,
         studentIdNumber,
@@ -78,12 +77,12 @@ export default function RegisterPage() {
       }
     }
 
-    if (role === "parent" && orgCert.enabled) {
+    if (kind === "org") {
       const orgError = validateParentOrgRegistrationFields({
         orgCertEnabled: true,
-        orgName: orgCert.orgName,
-        hasLicense: !!orgCert.licenseFile,
-        hasAuthorization: !!orgCert.authorizationFile,
+        orgName,
+        hasLicense: !!licenseFile,
+        hasAuthorization: !!authorizationFile,
       });
       if (orgError) {
         setError(orgError);
@@ -96,14 +95,14 @@ export default function RegisterPage() {
 
     const profilePhone = normalizePhone(phone);
     const defaultName =
-      role === "tutor"
+      kind === "tutor"
         ? `同学${profilePhone.slice(-4)}`
-        : orgCert.enabled && orgCert.orgName.trim()
-          ? orgCert.orgName.trim()
+        : kind === "org"
+          ? orgName.trim()
           : `家长${profilePhone.slice(-4)}`;
 
     try {
-      if (role === "tutor") {
+      if (kind === "tutor") {
         const body = new FormData();
         body.append("phone", profilePhone);
         body.append("password", password);
@@ -122,16 +121,16 @@ export default function RegisterPage() {
           setLoading(false);
           return;
         }
-      } else if (orgCert.enabled) {
+      } else if (kind === "org") {
         const body = new FormData();
         body.append("role", "parent");
         body.append("phone", profilePhone);
         body.append("password", password);
         body.append("displayName", defaultName);
         body.append("orgCertEnabled", "1");
-        body.append("orgName", orgCert.orgName.trim());
-        body.append("licenseFile", orgCert.licenseFile!);
-        body.append("authorizationFile", orgCert.authorizationFile!);
+        body.append("orgName", orgName.trim());
+        body.append("licenseFile", licenseFile!);
+        body.append("authorizationFile", authorizationFile!);
 
         const res = await fetch("/api/auth/register-phone", {
           method: "POST",
@@ -150,7 +149,7 @@ export default function RegisterPage() {
           body: JSON.stringify({
             phone: profilePhone,
             password,
-            role,
+            role: "parent",
             displayName: defaultName,
           }),
         });
@@ -162,7 +161,11 @@ export default function RegisterPage() {
         }
       }
 
-      router.push("/auth/login?registered=1");
+      router.push(
+        kind === "org"
+          ? "/auth/login?registered=1&org=1"
+          : "/auth/login?registered=1"
+      );
       router.refresh();
     } catch (err) {
       setError(getAuthExceptionMessage(err));
@@ -180,29 +183,29 @@ export default function RegisterPage() {
           <CardDescription>手机号注册，无需短信验证码</CardDescription>
         </CardHeader>
         <CardContent>
-          <Box className="mb-6 grid grid-cols-2 gap-3">
+          <Box className="mb-6 grid grid-cols-3 gap-2">
             {(
               [
-                { value: "parent" as const, label: "我是家长", desc: "发布需求、接收投递简历" },
-                { value: "tutor" as const, label: "我是大学生", desc: "填写简历、向需求投递" },
+                { value: "parent" as const, label: "家长", desc: "找大学生/机构" },
+                { value: "tutor" as const, label: "大学生", desc: "接单辅导" },
+                { value: "org" as const, label: "机构", desc: "招聘/招生" },
               ] as const
             ).map((item) => (
               <button
                 key={item.value}
                 type="button"
-                onClick={() => {
-                  setRole(item.value);
-                  if (item.value === "tutor") setOrgCert(EMPTY_ORG_CERT);
-                }}
+                onClick={() => setKind(item.value)}
                 className={cn(
-                  "rounded-xl border-2 p-4 text-left transition-all",
-                  role === item.value
-                    ? "border-[#00BE6E] bg-[#E8FFF3]"
+                  "rounded-xl border-2 p-3 text-left transition-all",
+                  kind === item.value
+                    ? item.value === "org"
+                      ? "border-[#1a56db] bg-blue-50"
+                      : "border-[#00BE6E] bg-[#E8FFF3]"
                     : "border-gray-100 hover:border-gray-200"
                 )}
               >
-                <p className="font-semibold text-boss-dark">{item.label}</p>
-                <p className="mt-1 text-xs text-gray-500">{item.desc}</p>
+                <p className="text-sm font-semibold text-boss-dark">{item.label}</p>
+                <p className="mt-0.5 text-[11px] text-gray-500 leading-snug">{item.desc}</p>
               </button>
             ))}
           </Box>
@@ -221,16 +224,59 @@ export default function RegisterPage() {
               </p>
             </Box>
 
-            {role === "parent" && (
-              <ParentOrgCertSection
-                disabled={loading}
-                value={orgCert}
-                onChange={setOrgCert}
-                onError={setError}
-              />
+            {kind === "org" && (
+              <>
+                <Box className="rounded-xl border border-[#1a56db]/20 bg-blue-50/50 px-3 py-2.5 text-xs text-[#1e40af] leading-relaxed">
+                  注册时需上传营业执照与授权委托书。提交后即可用该账号登录，审核通过后开放发布招聘与机构服务。
+                </Box>
+                <Box className="space-y-2">
+                  <Label htmlFor="orgName">机构名称 *</Label>
+                  <Input
+                    id="orgName"
+                    value={orgName}
+                    onChange={(e) => setOrgName(e.target.value)}
+                    placeholder="与营业执照一致的机构全称"
+                    maxLength={100}
+                    className="h-12 rounded-xl border-gray-200/80 bg-[#f7f7f7]"
+                  />
+                </Box>
+                <Box className="rounded-xl border border-gray-100 bg-gray-50 p-3 space-y-2">
+                  <p className="text-xs font-semibold text-gray-700">授权委托书说明</p>
+                  <ol className="list-decimal space-y-1 pl-4 text-xs text-gray-600">
+                    {ORG_CERT_INSTRUCTIONS.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ol>
+                  <Link
+                    href={ORG_AUTHORIZATION_TEMPLATE_URL}
+                    download
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-medium text-[#1a56db] shadow-sm"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    下载《授权委托书》模板
+                  </Link>
+                </Box>
+                <OrgCertFileUpload
+                  label="营业执照 *"
+                  disabled={loading}
+                  file={licenseFile}
+                  onFileChange={setLicenseFile}
+                />
+                <OrgCertFileUpload
+                  label="盖章后的授权委托书 *"
+                  disabled={loading}
+                  file={authorizationFile}
+                  onFileChange={setAuthorizationFile}
+                />
+                <ul className="space-y-1 rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-600">
+                  {ORG_CERT_BENEFITS.map((b) => (
+                    <li key={b}>· {b}</li>
+                  ))}
+                </ul>
+              </>
             )}
 
-            {role === "tutor" && (
+            {kind === "tutor" && (
               <>
                 <Box className="space-y-2">
                   <Label htmlFor="school">学校 *</Label>
@@ -279,40 +325,39 @@ export default function RegisterPage() {
               <Input
                 id="password"
                 type="password"
-                required
-                minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={6}
                 placeholder="至少 6 位"
-                autoComplete="new-password"
-                className="h-12 rounded-xl border-gray-200/80 bg-[#f7f7f7] text-base focus-visible:ring-[#00BE6E]/20"
+                className="h-12 rounded-xl border-gray-200/80 bg-[#f7f7f7]"
               />
             </Box>
 
-            {error && <p className="text-sm text-destructive">{error}</p>}
-
             <AuthLegalConsent
               checked={agreedToTerms}
-              onCheckedChange={(v) => {
-                setAgreedToTerms(v);
-                if (v) setError("");
-              }}
-              className="pt-1"
+              onCheckedChange={setAgreedToTerms}
             />
+
+            {error && <p className="text-sm text-destructive">{error}</p>}
 
             <Button
               type="submit"
               variant="boss"
-              className="h-12 w-full rounded-xl text-base"
-              disabled={loading || !agreedToTerms}
+              className="w-full h-12 rounded-xl text-base"
+              disabled={loading}
             >
-              {loading ? "注册中…" : "手机号注册"}
+              {loading
+                ? "注册中…"
+                : kind === "org"
+                  ? "提交机构注册"
+                  : "注册"}
             </Button>
           </form>
 
           <p className="mt-6 text-center text-sm text-gray-500">
             已有账号？{" "}
-            <Link href="/auth/login" className="text-[#00BE6E] hover:underline">
+            <Link href="/auth/login" className="font-medium text-[#00A35C]">
               去登录
             </Link>
           </p>

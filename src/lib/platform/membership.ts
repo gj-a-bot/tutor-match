@@ -18,7 +18,7 @@ export type VipParentProfileCheck = Pick<Profile, "role"> &
     >
   >;
 
-/** 机构认证已通过的家长 */
+/** 机构认证已通过的家长（可发布招聘/机构服务） */
 export function isOrgVerifiedParent(
   profile: VipParentProfileCheck | null | undefined
 ): boolean {
@@ -26,6 +26,21 @@ export function isOrgVerifiedParent(
   if (profile.is_banned) return false;
   if (profile.ban_until && new Date(profile.ban_until) > new Date()) return false;
   return profile.org_verified === true;
+}
+
+/**
+ * 机构账号（含审核中 / 已通过 / 被拒可重提）
+ * 用于登录后展示机构界面；发布权限仍以 isOrgVerifiedParent 为准
+ */
+export function isOrgAccountParent(
+  profile: VipParentProfileCheck | null | undefined
+): boolean {
+  if (!profile || profile.role !== "parent") return false;
+  if (profile.is_banned) return false;
+  if (profile.ban_until && new Date(profile.ban_until) > new Date()) return false;
+  if (profile.org_verified === true) return true;
+  const status = profile.org_cert_status;
+  return status === "pending" || status === "approved" || status === "rejected";
 }
 
 /**

@@ -18,7 +18,7 @@ import {
 import { VipTutorsBlocked } from "@/components/platform/vip-tutors-blocked";
 import { ParentFindModeSwitch } from "@/components/parent/parent-find-mode-switch";
 import { OrgRecruitmentHub } from "@/components/parent/org-recruitment-hub";
-import { isOrgVerifiedParent } from "@/lib/platform/membership";
+import { isOrgAccountParent, isOrgVerifiedParent } from "@/lib/platform/membership";
 
 export const revalidate = 30;
 
@@ -39,8 +39,16 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
     return <VipTutorsBlocked reason={access.reason} />;
   }
 
-  if (access.profile.role === "parent" && isOrgVerifiedParent(access.profile)) {
-    return <OrgRecruitmentHub />;
+  if (access.profile.role === "parent" && isOrgAccountParent(access.profile)) {
+    const status = access.profile.org_cert_status;
+    return (
+      <OrgRecruitmentHub
+        verified={isOrgVerifiedParent(access.profile)}
+        pending={status === "pending"}
+        rejected={status === "rejected"}
+        orgName={access.profile.org_name}
+      />
+    );
   }
 
   let isVip = false;

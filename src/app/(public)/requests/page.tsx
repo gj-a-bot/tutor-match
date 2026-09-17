@@ -37,10 +37,15 @@ export default async function RequestsPage({ searchParams: params }: PageProps) 
     if (viewer?.role === "parent") {
       const { data: parentProfile } = await supabase
         .from("profiles")
-        .select("org_verified")
+        .select("org_verified,org_cert_status")
         .eq("id", user.id)
         .maybeSingle();
-      redirect(parentProfile?.org_verified === true ? "/parent" : "/tutors");
+      const isOrg =
+        parentProfile?.org_verified === true ||
+        parentProfile?.org_cert_status === "pending" ||
+        parentProfile?.org_cert_status === "approved" ||
+        parentProfile?.org_cert_status === "rejected";
+      redirect(isOrg ? "/parent" : "/tutors");
     }
     showTutorIncome = viewer?.role === "tutor";
   }

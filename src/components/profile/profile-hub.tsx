@@ -24,7 +24,7 @@ import { useTutorResumeStatus } from "@/hooks/use-tutor-resume-status";
 import { TutorResumeReviewBadge } from "@/components/tutor/tutor-resume-review-status";
 import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { UnreadBadge } from "@/components/common/unread-badge";
-import { isVipParent, isOrgVerifiedParent, getMembershipLabel, getProfileDisplayName } from "@/lib/platform/membership";
+import { isVipParent, isOrgVerifiedParent, isOrgAccountParent, getMembershipLabel, getProfileDisplayName } from "@/lib/platform/membership";
 import { NetworkFallback } from "@/components/common/network-fallback";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { EmergencyCallButton } from "@/components/safety/emergency-call-button";
@@ -144,7 +144,9 @@ export function ProfileHub() {
 
   const isVip = isVipParent(profile);
   const isOrgVerified = isOrgVerifiedParent(profile);
+  const isOrgAccount = isOrgAccountParent(profile);
   const orgPending = profile.org_cert_status === "pending";
+  const orgRejected = profile.org_cert_status === "rejected";
   const displayName = getProfileDisplayName(profile);
 
   const serviceItems: MenuItem[] = [
@@ -157,21 +159,39 @@ export function ProfileHub() {
     },
   ];
 
-  if (profile.role === "parent" && isOrgVerified) {
+  if (profile.role === "parent" && isOrgAccount) {
     serviceItems.push(
       {
         href: "/parent",
-        label: "发布招聘",
-        desc: "面向大学生发布招聘、兼职信息",
+        label: "机构工作台",
+        desc: isOrgVerified
+          ? "发布招聘与面向家长的服务"
+          : orgPending
+            ? "认证审核中，通过后可发布"
+            : "完善认证后可发布信息",
         icon: Briefcase,
         highlight: true,
       },
-      {
-        href: "/requests/new?audience=parent",
-        label: "面向家长发布",
-        desc: "班课/托管等，家长可在「找机构」看到",
-        icon: Building2,
-      },
+      ...(isOrgVerified
+        ? [
+            {
+              href: "/requests/new?audience=parent",
+              label: "面向家长发布",
+              desc: "班课/托管等，家长可在「找机构」看到",
+              icon: Building2,
+            },
+          ]
+        : orgRejected
+          ? [
+              {
+                href: "/parent/org-cert",
+                label: "重新提交认证",
+                desc: "上次未通过，可重新上传材料",
+                icon: Building2,
+                highlight: true,
+              },
+            ]
+          : []),
       {
         href: "/my-requests",
         label: "我发布的信息",
@@ -311,8 +331,14 @@ export function ProfileHub() {
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg font-bold text-boss-dark">{displayName}</p>
           <p className="text-sm text-gray-500">
-            {isOrgVerified
-              ? "认证机构"
+            {isOrgAccount
+              ? isOrgVerified
+                ? "认证机构"
+                : orgPending
+                  ? "机构认证审核中"
+                  : orgRejected
+                    ? "机构认证未通过"
+                    : "机构账号"
               : profile.role === "parent"
                 ? getMembershipLabel(profile.parent_membership)
                 : profile.role === "tutor"
@@ -321,7 +347,7 @@ export function ProfileHub() {
           </p>
           {profile.role === "parent" && (
             <div className="mt-1 flex flex-wrap gap-1">
-              {isVip && (
+              {isVip && !isOrgAccount && (
                 <span className="inline-block rounded-full bg-[#00BE6E] px-2 py-0.5 text-[10px] font-medium text-white">
                   VIP
                 </span>
@@ -334,6 +360,11 @@ export function ProfileHub() {
               {orgPending && !isOrgVerified && (
                 <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800">
                   机构认证审核中
+                </span>
+              )}
+              {orgRejected && !isOrgVerified && (
+                <span className="inline-block rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-medium text-red-700">
+                  认证未通过
                 </span>
               )}
             </div>

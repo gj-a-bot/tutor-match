@@ -9,7 +9,7 @@ import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { useUser } from "@/hooks/use-user";
 import { readProfileSessionCache } from "@/lib/profile/session-cache";
 import { normalizeUnreadCount } from "@/lib/unread/normalize-count";
-import { isOrgVerifiedParent } from "@/lib/platform/membership";
+import { isOrgAccountParent } from "@/lib/platform/membership";
 import type { UserRole } from "@/types/database";
 
 type TabItem = {
@@ -168,7 +168,7 @@ export function MobileTabBar() {
   const cachedRole = user ? readProfileSessionCache(user.id)?.role : null;
   const metaRole = user?.user_metadata?.role as UserRole | undefined;
   const role = profile?.role ?? cachedRole ?? metaRole;
-  const isOrg = isOrgVerifiedParent(profile);
+  const isOrg = isOrgAccountParent(profile);
   const tabs = resolveTabs(role, Boolean(user), isOrg);
 
   return (

@@ -45,11 +45,16 @@ export type TutorLoginProfileState = {
   hasStudentVerification: boolean;
 };
 
-/** 学生首次登录：未完成学生证认证或简历则引导补全 */
+export type OrgLoginProfileState = {
+  isOrgAccount: boolean;
+};
+
+/** 学生首次登录：未完成学生证认证或简历则引导补全；机构账号进入工作台 */
 export function getRoleAwareLoginDestination(
   redirect: string | null | undefined,
   role: "parent" | "tutor" | "admin",
-  tutorState: TutorLoginProfileState
+  tutorState: TutorLoginProfileState,
+  orgState?: OrgLoginProfileState
 ) {
   const base = getLoginDestination(redirect);
 
@@ -62,6 +67,12 @@ export function getRoleAwareLoginDestination(
       (base === "/" || base.startsWith("/requests"))
     ) {
       return "/tutor/edit?onboarding=1";
+    }
+  }
+
+  if (role === "parent" && orgState?.isOrgAccount) {
+    if (base === "/" || base.startsWith("/tutors") || base.startsWith("/ai")) {
+      return "/parent";
     }
   }
 
