@@ -24,7 +24,6 @@ import {
 } from "@/lib/parent/validate-org-request-form";
 import { parseOrgRequestAudience } from "@/lib/parent/org-request";
 import type { TeachingMode } from "@/types/database";
-import { notifyNewDemandPublished } from "@/lib/wechat/subscribe-message";
 
 
 /** 依赖 cookies 登录态，禁止静态生成 */
@@ -156,14 +155,6 @@ export async function POST(request: Request) {
         );
       }
 
-      if (audience === "tutor") {
-        void notifyNewDemandPublished({
-          requestId: data.id,
-          subject: title,
-          grade: "机构招聘",
-        });
-      }
-
       return NextResponse.json({ id: data.id, success: true });
     }
 
@@ -264,16 +255,6 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
-
-    void notifyNewDemandPublished({
-      requestId: data.id,
-      subject: form.subject.trim(),
-      grade: form.grade.trim(),
-    }).then((r) => {
-      if (r.sent > 0) {
-        console.info("[subscribe] new demand notified tutors:", r.sent);
-      }
-    });
 
     return NextResponse.json({ id: data.id, success: true });
   } catch (err) {
