@@ -24,7 +24,7 @@ import { useTutorResumeStatus } from "@/hooks/use-tutor-resume-status";
 import { TutorResumeReviewBadge } from "@/components/tutor/tutor-resume-review-status";
 import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { UnreadBadge } from "@/components/common/unread-badge";
-import { isVipParent, isOrgVerifiedParent, isOrgAccountParent, getMembershipLabel, getProfileDisplayName } from "@/lib/platform/membership";
+import { isVipParent, isOrgVerifiedParent, isOrgAccountParent, getAccountTypeLabel, getProfileDisplayName } from "@/lib/platform/membership";
 import { NetworkFallback } from "@/components/common/network-fallback";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { EmergencyCallButton } from "@/components/safety/emergency-call-button";
@@ -144,7 +144,9 @@ export function ProfileHub() {
 
   const isVip = isVipParent(profile);
   const isOrgVerified = isOrgVerifiedParent(profile);
-  const isOrgAccount = isOrgAccountParent(profile);
+  const isOrgAccount =
+    isOrgAccountParent(profile) ||
+    user?.user_metadata?.account_type === "org";
   const orgPending = profile.org_cert_status === "pending";
   const orgRejected = profile.org_cert_status === "rejected";
   const displayName = getProfileDisplayName(profile);
@@ -218,7 +220,7 @@ export function ProfileHub() {
       {
         href: "/membership",
         label: isVip ? "VIP 会员" : "升级 VIP",
-        desc: getMembershipLabel(profile.parent_membership),
+        desc: isVip ? "VIP 会员" : "普通会员",
         icon: Crown,
         highlight: !isVip,
       },
@@ -331,19 +333,7 @@ export function ProfileHub() {
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg font-bold text-boss-dark">{displayName}</p>
           <p className="text-sm text-gray-500">
-            {isOrgAccount
-              ? isOrgVerified
-                ? "认证机构"
-                : orgPending
-                  ? "机构认证审核中"
-                  : orgRejected
-                    ? "机构认证未通过"
-                    : "机构账号"
-              : profile.role === "parent"
-                ? getMembershipLabel(profile.parent_membership)
-                : profile.role === "tutor"
-                  ? "学习伙伴"
-                  : "管理员"}
+            {getAccountTypeLabel(profile)}
           </p>
           {profile.role === "parent" && (
             <div className="mt-1 flex flex-wrap gap-1">
@@ -352,19 +342,9 @@ export function ProfileHub() {
                   VIP
                 </span>
               )}
-              {isOrgVerified && (
+              {isOrgAccount && (
                 <span className="inline-block rounded-full bg-[#1a56db] px-2 py-0.5 text-[10px] font-medium text-white">
-                  机构认证
-                </span>
-              )}
-              {orgPending && !isOrgVerified && (
-                <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800">
-                  机构认证审核中
-                </span>
-              )}
-              {orgRejected && !isOrgVerified && (
-                <span className="inline-block rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-medium text-red-700">
-                  认证未通过
+                  {isOrgVerified ? "机构" : orgPending ? "机构审核中" : orgRejected ? "机构未通过" : "机构"}
                 </span>
               )}
             </div>

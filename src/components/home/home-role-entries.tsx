@@ -10,9 +10,11 @@ import {
   GraduationCap,
   ClipboardList,
   Sparkles,
+  Briefcase,
+  Building2,
 } from "lucide-react";
 import { useUser } from "@/hooks/use-user";
-import { isVipParent } from "@/lib/platform/membership";
+import { isOrgAccountParent, isOrgVerifiedParent, isVipParent } from "@/lib/platform/membership";
 import { isTutorResumeComplete } from "@/lib/tutor/resume";
 import { HomeEntryCard } from "@/components/home/home-entry-card";
 import {
@@ -38,7 +40,15 @@ export function HomeRoleEntries({ role }: HomeRoleEntriesProps) {
   const [resumeComplete, setResumeComplete] = useState<boolean | null>(null);
 
   const isVip = isVipParent(profile);
-  const isParent = role === "parent" || role === "admin";
+  const metaAccountType =
+    typeof user?.user_metadata?.account_type === "string"
+      ? user.user_metadata.account_type
+      : null;
+  const isOrg =
+    isOrgAccountParent(profile) ||
+    (role === "parent" && metaAccountType === "org");
+  const isOrgVerified = isOrgVerifiedParent(profile);
+  const isParent = (role === "parent" || role === "admin") && !isOrg;
   const isTutor = role === "tutor";
 
   const publishHref = "/requests/new";
@@ -75,6 +85,40 @@ export function HomeRoleEntries({ role }: HomeRoleEntriesProps) {
 
   const loading = isTutor && profileLoading && resumeComplete === null;
 
+  if (isOrg) {
+    return (
+      <motion.section
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="rounded-2xl border border-[#1a56db]/25 bg-white p-3 shadow-local sm:p-4"
+      >
+        <h2 className="mb-3 text-base font-bold text-[#1a1a1a]">机构功能区</h2>
+        <div className="grid grid-cols-2 gap-2.5">
+          <HomeEntryCard
+            icon={Briefcase}
+            title="机构工作台"
+            description={
+              isOrgVerified ? "发布招聘与机构服务" : "审核中，通过后可发布"
+            }
+            href="/parent"
+            highlight
+          />
+          <HomeEntryCard
+            icon={Building2}
+            title="我发布的"
+            description="查看审核与投递"
+            href="/my-requests"
+          />
+        </div>
+        {!isOrgVerified && (
+          <p className="mt-2.5 text-center text-[11px] text-gray-500">
+            材料审核通过后即可发布招聘与面向家长的服务信息
+          </p>
+        )}
+      </motion.section>
+    );
+  }
+
   if (isParent) {
     return (
       <>
@@ -109,7 +153,6 @@ export function HomeRoleEntries({ role }: HomeRoleEntriesProps) {
             </p>
           )}
         </motion.section>
-
       </>
     );
   }
@@ -133,9 +176,7 @@ export function HomeRoleEntries({ role }: HomeRoleEntriesProps) {
             />
             <HomeEntryCard
               icon={GraduationCap}
-              title={
-                resumeComplete ? "编辑简历" : "完善简历"
-              }
+              title={resumeComplete ? "编辑简历" : "完善简历"}
               description={
                 resumeComplete === false
                   ? "先完善才能投递"

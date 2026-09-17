@@ -40,7 +40,27 @@ export function isOrgAccountParent(
   if (profile.ban_until && new Date(profile.ban_until) > new Date()) return false;
   if (profile.org_verified === true) return true;
   const status = profile.org_cert_status;
-  return status === "pending" || status === "approved" || status === "rejected";
+  if (status === "pending" || status === "approved" || status === "rejected") {
+    return true;
+  }
+  // 兜底：已填写机构名即视为机构账号（避免字段未同步时仍显示家长会员）
+  return Boolean(profile.org_name?.trim());
+}
+
+/** 账号类型文案：机构不显示「普通会员」 */
+export function getAccountTypeLabel(
+  profile: VipParentProfileCheck | null | undefined
+): string {
+  if (!profile) return "用户";
+  if (profile.role === "tutor") return "学习伙伴";
+  if (profile.role === "admin") return "管理员";
+  if (isOrgAccountParent(profile)) {
+    if (isOrgVerifiedParent(profile)) return "机构";
+    if (profile.org_cert_status === "pending") return "机构（审核中）";
+    if (profile.org_cert_status === "rejected") return "机构（未通过）";
+    return "机构";
+  }
+  return getMembershipLabel(profile.parent_membership);
 }
 
 /**
@@ -61,7 +81,9 @@ export function getProfileDisplayName(
     (profile.role === "parent" || profile.role == null) &&
     (profile.org_verified === true ||
       profile.org_cert_status === "approved" ||
-      profile.org_cert_status === "pending")
+      profile.org_cert_status === "pending" ||
+      profile.org_cert_status === "rejected" ||
+      Boolean(orgName))
   ) {
     return orgName;
   }

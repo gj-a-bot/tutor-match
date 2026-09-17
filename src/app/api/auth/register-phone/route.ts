@@ -173,6 +173,16 @@ async function handleParentMultipartRegister(formData: FormData) {
     );
   }
 
+  await admin.auth.admin.updateUserById(userId, {
+    user_metadata: {
+      role: "parent",
+      display_name: orgName.trim() || displayName,
+      phone: normalizedPhone,
+      account_type: "org",
+      org_name: orgName.trim(),
+    },
+  });
+
   return NextResponse.json({ ok: true, existing: result.existing ?? false });
 }
 

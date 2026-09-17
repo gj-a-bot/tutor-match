@@ -14,12 +14,21 @@ import { cn } from "@/lib/utils";
 import { isVipParent, isOrgAccountParent, getProfileDisplayName } from "@/lib/platform/membership";
 import { XIAO_YOU_NAME } from "@/lib/constants/ai";
 import type { Profile } from "@/types/database";
+import type { User } from "@supabase/supabase-js";
 
-function buildNavItems(profile: Profile | null | undefined) {
+function isOrgFromUser(profile: Profile | null | undefined, user: User | null | undefined) {
+  if (isOrgAccountParent(profile)) return true;
+  return user?.user_metadata?.account_type === "org";
+}
+
+function buildNavItems(
+  profile: Profile | null | undefined,
+  user: User | null | undefined
+) {
   const items: { href: string; label: string; showUnread?: boolean; matchPrefix?: string }[] = [
     { href: "/", label: "首页" },
   ];
-  const isOrg = isOrgAccountParent(profile);
+  const isOrg = isOrgFromUser(profile, user);
 
   if (profile?.role === "tutor") {
     items.push({ href: "/tutor/edit", label: "我的简历" });
@@ -56,7 +65,8 @@ function NavbarComponent({ immersive = false }: { immersive?: boolean }) {
   const showAuthActions = !authLoading;
   const showUserMenu = showAuthActions && !!user;
   const showGuestMenu = showAuthActions && !user;
-  const navItems = buildNavItems(profile);
+  const navItems = buildNavItems(profile, user);
+  const isOrg = isOrgFromUser(profile, user);
 
   if (immersive) {
     return null;
@@ -76,7 +86,7 @@ function NavbarComponent({ immersive = false }: { immersive?: boolean }) {
         <SiteLogo size="nav" priority={pathname === "/"} />
 
         <nav className="hidden items-center gap-1 md:flex">
-          {profile?.role === "parent" && !isOrgAccountParent(profile) && (
+          {profile?.role === "parent" && !isOrg && (
             <Link
               href="/membership"
               className={cn(

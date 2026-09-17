@@ -6,6 +6,7 @@ import { Crown, Check } from "lucide-react";
 import { useUser } from "@/hooks/use-user";
 import {
   isVipParent,
+  isOrgAccountParent,
   VIP_BENEFITS,
   FREE_PARENT_BENEFITS,
 } from "@/lib/platform/membership";
@@ -58,6 +59,21 @@ export default function MembershipPage() {
     return (
       <Box className="mx-auto max-w-lg px-4 py-16 text-center text-gray-600">
         仅发布学习需求的账号可开通会员
+      </Box>
+    );
+  }
+
+  if (isOrgAccountParent(profile)) {
+    return (
+      <Box className="mx-auto max-w-lg px-4 py-16 text-center text-gray-600">
+        <p>机构账号无需开通家长会员</p>
+        <button
+          type="button"
+          className="mt-4 text-sm font-medium text-[#00A35C]"
+          onClick={() => router.push("/parent")}
+        >
+          返回机构工作台
+        </button>
       </Box>
     );
   }

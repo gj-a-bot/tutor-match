@@ -168,7 +168,13 @@ export function MobileTabBar() {
   const cachedRole = user ? readProfileSessionCache(user.id)?.role : null;
   const metaRole = user?.user_metadata?.role as UserRole | undefined;
   const role = profile?.role ?? cachedRole ?? metaRole;
-  const isOrg = isOrgAccountParent(profile);
+  const isOrg =
+    isOrgAccountParent(profile) ||
+    user?.user_metadata?.account_type === "org" ||
+    Boolean(
+      user &&
+        readProfileSessionCache(user.id)?.org_name?.trim()
+    );
   const tabs = resolveTabs(role, Boolean(user), isOrg);
 
   return (
