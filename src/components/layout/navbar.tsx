@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { memo } from "react";
 import { SiteLogo } from "@/components/layout/site-logo";
-import { MessageSquare, User, Shield } from "lucide-react";
+import { MessageSquare, User as UserIcon, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UnreadBadge } from "@/components/common/unread-badge";
 import { useUser } from "@/hooks/use-user";
@@ -14,16 +14,16 @@ import { cn } from "@/lib/utils";
 import { isVipParent, isOrgAccountParent, getProfileDisplayName } from "@/lib/platform/membership";
 import { XIAO_YOU_NAME } from "@/lib/constants/ai";
 import type { Profile } from "@/types/database";
-import type { User } from "@supabase/supabase-js";
+import type { User as AuthUser } from "@supabase/supabase-js";
 
-function isOrgFromUser(profile: Profile | null | undefined, user: User | null | undefined) {
+function isOrgFromUser(profile: Profile | null | undefined, user: AuthUser | null | undefined) {
   if (isOrgAccountParent(profile)) return true;
   return user?.user_metadata?.account_type === "org";
 }
 
 function buildNavItems(
   profile: Profile | null | undefined,
-  user: User | null | undefined
+  user: AuthUser | null | undefined
 ) {
   const items: { href: string; label: string; showUnread?: boolean; matchPrefix?: string }[] = [
     { href: "/", label: "首页" },
@@ -156,7 +156,7 @@ function NavbarComponent({ immersive = false }: { immersive?: boolean }) {
                 href="/profile"
                 className="flex items-center gap-2 rounded-lg px-3 py-1.5 hover:bg-gray-50 max-w-[120px]"
               >
-                <User className="h-4 w-4 text-gray-500 shrink-0" />
+                <UserIcon className="h-4 w-4 text-gray-500 shrink-0" />
                 {profileLoading && !profile ? (
                   <Skeleton className="h-4 w-12" />
                 ) : (
