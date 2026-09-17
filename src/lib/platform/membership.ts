@@ -32,14 +32,18 @@ export function isOrgVerifiedParent(
  * 对外展示名：机构账号优先显示机构名，避免「家长XXXX」
  */
 export function getProfileDisplayName(
-  profile: VipParentProfileCheck | null | undefined,
+  profile:
+    | (Partial<Pick<Profile, "role" | "org_name" | "org_verified" | "org_cert_status" | "display_name" | "email">> &
+        object)
+    | null
+    | undefined,
   fallback = "用户"
 ): string {
   if (!profile) return fallback;
   const orgName = profile.org_name?.trim();
   if (
-    profile.role === "parent" &&
     orgName &&
+    (profile.role === "parent" || profile.role == null) &&
     (profile.org_verified === true ||
       profile.org_cert_status === "approved" ||
       profile.org_cert_status === "pending")

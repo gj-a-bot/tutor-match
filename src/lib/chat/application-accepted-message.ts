@@ -26,7 +26,7 @@ export async function buildApplicationAcceptedResumeMessage(
   ] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id,display_name,email,org_name,org_verified,org_cert_status")
+      .select("id,display_name,email,role,org_name,org_verified,org_cert_status")
       .eq("id", input.parentId)
       .single(),
     supabase
