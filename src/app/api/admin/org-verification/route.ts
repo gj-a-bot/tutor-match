@@ -27,7 +27,7 @@ export async function POST(request: Request) {
 
   const { data: profile, error: fetchErr } = await admin
     .from("profiles")
-    .select("id,org_cert_status,org_license_path,org_authorization_path")
+    .select("id,org_cert_status,org_license_path,org_authorization_path,org_name")
     .eq("id", id)
     .maybeSingle();
 
@@ -44,6 +44,7 @@ export async function POST(request: Request) {
   }
 
   const now = new Date().toISOString();
+  const orgName = typeof profile.org_name === "string" ? profile.org_name.trim() : "";
   const patch =
     action === "approved"
       ? {
@@ -51,6 +52,7 @@ export async function POST(request: Request) {
           org_cert_status: "approved" as const,
           org_cert_reviewed_at: now,
           updated_at: now,
+          ...(orgName ? { display_name: orgName } : {}),
         }
       : {
           org_verified: false,

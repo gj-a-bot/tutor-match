@@ -5,6 +5,7 @@ import {
   formatTutorHourlyRateApprox,
   isValidHourlyRate,
 } from "@/lib/tutor/hourly-rate-display";
+import { getProfileDisplayName } from "@/lib/platform/membership";
 
 export interface ApplicationAcceptedMessageInput {
   parentId: string;
@@ -25,7 +26,7 @@ export async function buildApplicationAcceptedResumeMessage(
   ] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id,display_name,email")
+      .select("id,display_name,email,org_name,org_verified,org_cert_status")
       .eq("id", input.parentId)
       .single(),
     supabase
@@ -61,7 +62,7 @@ export async function buildApplicationAcceptedResumeMessage(
     tags?: string[];
   } | null;
 
-  const parentName = parent?.display_name || parent?.email || "家长";
+  const parentName = getProfileDisplayName(parent, parent?.email || "家长");
   const tutorName = tp?.name ?? "学习伙伴";
   const subjects = (tp?.subjects ?? []).join("、") || "—";
   const tags = (tp?.tags ?? []).slice(0, 8).join("、");

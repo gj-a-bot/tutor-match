@@ -22,13 +22,53 @@ import {
   validateOrgRequestForm,
   ORG_REQUEST_REQUIRED_MESSAGE,
 } from "@/lib/parent/validate-org-request-form";
+import { parseOrgRequestAudience } from "@/lib/parent/org-request";
 import type { TeachingMode } from "@/types/database";
+import { notifyNewDemandPublished } from "@/lib/wechat/subscribe-message";
 
 
 /** 依赖 cookies 登录态，禁止静态生成 */
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 export const revalidate = 0;
+
+const MY_REQUEST_SELECT =
+  "id,subject,grade,region,status,lifecycle_status,teaching_mode,hourly_rate,schedule,description,detailed_address,applicant_count,view_count,created_at,is_org_request,org_audience";
+
+/** 家长「我的需求」列表（小程序 / Web 共用，支持 Bearer） */
+export async function GET() {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: "请先登录" }, { status: 401 });
+    }
+
+    const profile = await fetchProfileOnce(supabase, user.id);
+    if (profile?.role !== "parent" && profile?.role !== "admin") {
+      return NextResponse.json({ error: "仅家长可查看我的需求" }, { status: 403 });
+    }
+
+    const { data, error } = await supabase
+      .from("parent_requests")
+      .select(MY_REQUEST_SELECT)
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("GET /api/parent/requests:", error);
+      return NextResponse.json({ error: "加载失败" }, { status: 500 });
+    }
+
+    return NextResponse.json({ requests: data ?? [] });
+  } catch (err) {
+    console.error("GET /api/parent/requests:", err);
+    return NextResponse.json({ error: "网络异常" }, { status: 500 });
+  }
+}
 
 export async function POST(request: Request) {
   try {
@@ -71,6 +111,7 @@ export async function POST(request: Request) {
       ackTrialFeePolicy?: boolean;
       is_org_request?: boolean;
       title?: string;
+      org_audience?: string;
     };
 
     if (body.is_org_request === true) {
@@ -88,19 +129,21 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: orgErr }, { status: 400 });
       }
 
+      const audience = parseOrgRequestAudience(body.org_audience) ?? "tutor";
       const region = profile?.city?.trim() || "全国";
       const { data, error } = await supabase
         .from("parent_requests")
         .insert({
           user_id: user.id,
           subject: title,
-          grade: "机构",
+          grade: audience === "parent" ? "机构服务" : "机构招聘",
           region,
           teaching_mode: "both" as TeachingMode,
           description,
           status: "pending",
           featured_priority: featuredPriority,
           is_org_request: true,
+          org_audience: audience,
         })
         .select("id")
         .single();
@@ -111,6 +154,14 @@ export async function POST(request: Request) {
           { error: ORG_REQUEST_REQUIRED_MESSAGE },
           { status: error.code === "23502" ? 400 : 500 }
         );
+      }
+
+      if (audience === "tutor") {
+        void notifyNewDemandPublished({
+          requestId: data.id,
+          subject: title,
+          grade: "机构招聘",
+        });
       }
 
       return NextResponse.json({ id: data.id, success: true });
@@ -213,6 +264,16 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
+
+    void notifyNewDemandPublished({
+      requestId: data.id,
+      subject: form.subject.trim(),
+      grade: form.grade.trim(),
+    }).then((r) => {
+      if (r.sent > 0) {
+        console.info("[subscribe] new demand notified tutors:", r.sent);
+      }
+    });
 
     return NextResponse.json({ id: data.id, success: true });
   } catch (err) {

@@ -60,6 +60,7 @@ export async function saveParentOrgCertification(
     .from("profiles")
     .update({
       org_name: input.orgName,
+      display_name: input.orgName,
       org_license_path: licenseUpload.path,
       org_authorization_path: authUpload.path,
       org_cert_status: "pending",

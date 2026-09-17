@@ -16,6 +16,10 @@ import {
   tutorFiltersToSearchParams,
 } from "@/lib/browse/tutor-browse-filters";
 import { VipTutorsBlocked } from "@/components/platform/vip-tutors-blocked";
+import { ParentFindModeSwitch } from "@/components/parent/parent-find-mode-switch";
+import { OrgRecruitmentHub } from "@/components/parent/org-recruitment-hub";
+import { isOrgVerifiedParent } from "@/lib/platform/membership";
+
 export const revalidate = 30;
 
 interface PageProps {
@@ -33,6 +37,10 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
       redirect(`/auth/login?redirect=${encodeURIComponent("/tutors")}`);
     }
     return <VipTutorsBlocked reason={access.reason} />;
+  }
+
+  if (access.profile.role === "parent" && isOrgVerifiedParent(access.profile)) {
+    return <OrgRecruitmentHub />;
   }
 
   let isVip = false;
@@ -62,9 +70,15 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
       <div className="mb-4">
         <h1 className="text-xl font-bold text-boss-dark sm:text-2xl">辅导</h1>
         <p className="mt-1 text-sm text-gray-500">
-          学长学姐 · 可免费浏览；学生可向您的需求投递简历，普通家长每月仅可主动联系 1 位
+          可选择找大学生一对一，或浏览认证机构服务
         </p>
       </div>
+
+      <ParentFindModeSwitch
+        mode="tutors"
+        tutorsHref="/tutors"
+        institutionsHref="/institutions?audience=parent"
+      />
 
       <div className="lg:grid lg:grid-cols-[240px_1fr] lg:gap-8">
         <Suspense fallback={<div className="hidden lg:block h-64 animate-pulse rounded-xl bg-gray-100" />}>

@@ -17,13 +17,14 @@ import {
   Package,
   Building2,
   Sparkles,
+  Briefcase,
 } from "lucide-react";
 import { useUser } from "@/hooks/use-user";
 import { useTutorResumeStatus } from "@/hooks/use-tutor-resume-status";
 import { TutorResumeReviewBadge } from "@/components/tutor/tutor-resume-review-status";
 import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { UnreadBadge } from "@/components/common/unread-badge";
-import { isVipParent, isOrgVerifiedParent, getMembershipLabel } from "@/lib/platform/membership";
+import { isVipParent, isOrgVerifiedParent, getMembershipLabel, getProfileDisplayName } from "@/lib/platform/membership";
 import { NetworkFallback } from "@/components/common/network-fallback";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { EmergencyCallButton } from "@/components/safety/emergency-call-button";
@@ -144,7 +145,7 @@ export function ProfileHub() {
   const isVip = isVipParent(profile);
   const isOrgVerified = isOrgVerifiedParent(profile);
   const orgPending = profile.org_cert_status === "pending";
-  const displayName = profile.display_name || profile.email?.split("@")[0] || "用户";
+  const displayName = getProfileDisplayName(profile);
 
   const serviceItems: MenuItem[] = [
     {
@@ -156,7 +157,30 @@ export function ProfileHub() {
     },
   ];
 
-  if (profile.role === "parent") {
+  if (profile.role === "parent" && isOrgVerified) {
+    serviceItems.push(
+      {
+        href: "/parent",
+        label: "发布招聘",
+        desc: "面向大学生发布招聘、兼职信息",
+        icon: Briefcase,
+        highlight: true,
+      },
+      {
+        href: "/requests/new?audience=parent",
+        label: "面向家长发布",
+        desc: "班课/托管等，家长可在「找机构」看到",
+        icon: Building2,
+      },
+      {
+        href: "/my-requests",
+        label: "我发布的信息",
+        desc: "查看审核状态与收到的投递",
+        icon: ClipboardList,
+        highlight: parentApplicationsUnread > 0,
+      }
+    );
+  } else if (profile.role === "parent") {
     serviceItems.push(
       {
         href: "/requests/new",
@@ -176,23 +200,19 @@ export function ProfileHub() {
         label: isVip ? "VIP 会员" : "升级 VIP",
         desc: getMembershipLabel(profile.parent_membership),
         icon: Crown,
-        highlight: !isVip && !isOrgVerified,
+        highlight: !isVip,
       },
-      ...(!isOrgVerified
-        ? [
-            {
-              href: "/parent/org-cert",
-              label: "机构认证",
-              desc: orgPending
-                ? "材料审核中"
-                : profile.org_cert_status === "rejected"
-                  ? "审核未通过，可重新提交"
-                  : "上传营业执照与授权书",
-              icon: Building2,
-              highlight: profile.org_cert_status === "rejected",
-            },
-          ]
-        : []),
+      {
+        href: "/parent/org-cert",
+        label: "机构认证",
+        desc: orgPending
+          ? "材料审核中"
+          : profile.org_cert_status === "rejected"
+            ? "审核未通过，可重新提交"
+            : "上传营业执照与授权书",
+        icon: Building2,
+        highlight: profile.org_cert_status === "rejected",
+      },
       ...(isVip
         ? [
             {
@@ -208,7 +228,7 @@ export function ProfileHub() {
     serviceItems.push({
       href: "/tutors",
       label: "辅导",
-      desc: "浏览大学生学习伙伴",
+      desc: "找大学生或找机构",
       icon: Search,
     });
     if (!isVip) {
@@ -291,11 +311,13 @@ export function ProfileHub() {
         <div className="min-w-0 flex-1">
           <p className="truncate text-lg font-bold text-boss-dark">{displayName}</p>
           <p className="text-sm text-gray-500">
-            {profile.role === "parent"
-              ? getMembershipLabel(profile.parent_membership)
-              : profile.role === "tutor"
-                ? "学习伙伴"
-                : "管理员"}
+            {isOrgVerified
+              ? "认证机构"
+              : profile.role === "parent"
+                ? getMembershipLabel(profile.parent_membership)
+                : profile.role === "tutor"
+                  ? "学习伙伴"
+                  : "管理员"}
           </p>
           {profile.role === "parent" && (
             <div className="mt-1 flex flex-wrap gap-1">

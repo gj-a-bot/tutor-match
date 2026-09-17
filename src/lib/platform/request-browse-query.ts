@@ -14,6 +14,8 @@ export interface RequestBrowseFilters {
   region?: string;
   mode?: string;
   lifecycle?: string;
+  /** 机构受众过滤：tutor=大学生招聘市场；parent=家长找机构；omit=默认排除面向家长的机构帖 */
+  orgAudience?: "tutor" | "parent" | "any";
 }
 
 export function applyRequestBrowseFilters(
@@ -30,6 +32,15 @@ export function applyRequestBrowseFilters(
     q = q.eq("lifecycle_status", statuses[0]);
   } else if (statuses.length > 1) {
     q = q.in("lifecycle_status", statuses);
+  }
+
+  if (filters.orgAudience === "parent") {
+    q = q.eq("is_org_request", true).eq("org_audience", "parent");
+  } else if (filters.orgAudience === "tutor") {
+    q = q.eq("is_org_request", true).eq("org_audience", "tutor");
+  } else if (filters.orgAudience !== "any") {
+    // 大学生「找需求」：排除面向家长的机构展示帖
+    q = q.not("org_audience", "eq", "parent");
   }
 
   if (filters.q) {

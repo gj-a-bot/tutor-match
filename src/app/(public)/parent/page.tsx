@@ -19,6 +19,9 @@ import {
   tutorFiltersToSearchParams,
 } from "@/lib/browse/tutor-browse-filters";
 import { VipTutorsBlocked } from "@/components/platform/vip-tutors-blocked";
+import { OrgRecruitmentHub } from "@/components/parent/org-recruitment-hub";
+import { ParentFindModeSwitch } from "@/components/parent/parent-find-mode-switch";
+import { isOrgVerifiedParent } from "@/lib/platform/membership";
 
 export const revalidate = 30;
 
@@ -26,7 +29,7 @@ interface PageProps {
   searchParams: Record<string, string | undefined>;
 }
 
-/** 家长：找学长 + 发布需求整合入口 */
+/** 家长：找学长 + 发布需求；机构：招聘枢纽 */
 export default async function ParentHubPage({ searchParams: params }: PageProps) {
   const page = Math.max(1, parseInt(params.page || "1", 10));
   const filters = tutorFiltersFromSearchParams(params);
@@ -38,6 +41,10 @@ export default async function ParentHubPage({ searchParams: params }: PageProps)
       redirect(`/auth/login?redirect=${encodeURIComponent("/parent")}`);
     }
     return <VipTutorsBlocked reason={access.reason} parentHub />;
+  }
+
+  if (access.profile.role === "parent" && isOrgVerifiedParent(access.profile)) {
+    return <OrgRecruitmentHub />;
   }
 
   let isVip = false;
@@ -70,6 +77,12 @@ export default async function ParentHubPage({ searchParams: params }: PageProps)
           浏览学习伙伴 · 同时可发布需求等待投递
         </p>
       </div>
+
+      <ParentFindModeSwitch
+        mode="tutors"
+        tutorsHref="/parent"
+        institutionsHref="/institutions?audience=parent"
+      />
 
       <Link
         href="/requests/new"

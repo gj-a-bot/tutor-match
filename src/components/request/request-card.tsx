@@ -21,7 +21,7 @@ import {
   isRequestGrayedInList,
   isRequestOpenForApplications,
 } from "@/lib/platform/request-lifecycle";
-import { isOrgRequest } from "@/lib/parent/org-request";
+import { isOrgRequest, getOrgRequestAudience } from "@/lib/parent/org-request";
 import type { ParentRequest } from "@/types/database";
 import type { MineApplicationItem } from "@/app/api/applications/mine/route";
 import { formatDistanceToNow } from "date-fns";
@@ -87,13 +87,16 @@ function RequestCardBody({
   const applicants = request.applicant_count ?? 0;
   const views = request.view_count ?? 0;
   const orgRequest = isOrgRequest(request);
+  const orgAudience = getOrgRequestAudience(request);
 
   return (
     <Card
       className={`w-full max-w-full overflow-hidden border-l-4 transition-shadow contain-content ${
         grayed
           ? "border-l-gray-300 bg-gray-50/90 opacity-[0.92]"
-          : "border-l-[#00BE6E] hover:shadow-card-hover"
+          : orgAudience === "parent"
+            ? "border-l-[#1a56db] hover:shadow-card-hover"
+            : "border-l-[#00BE6E] hover:shadow-card-hover"
       }`}
     >
       <CardContent className="p-3.5 sm:p-4">
@@ -106,9 +109,14 @@ function RequestCardBody({
                   VIP 优先
                 </Badge>
               )}
-              {orgRequest && (
+              {orgAudience === "tutor" && (
                 <Badge variant="outline" className="border-[#1a56db]/40 text-[10px] text-[#1a56db]">
-                  机构需求
+                  机构招聘
+                </Badge>
+              )}
+              {orgAudience === "parent" && (
+                <Badge variant="outline" className="border-[#1a56db]/40 text-[10px] text-[#1a56db]">
+                  机构服务
                 </Badge>
               )}
               <Badge
@@ -166,7 +174,11 @@ function RequestCardBody({
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-400">
           <span className="inline-flex items-center gap-0.5">
             <Users className="h-3 w-3" />
-            {applicants > 0 ? `已有 ${applicants} 位大学生报名` : "暂无人报名"}
+            {orgAudience === "parent"
+              ? "机构发布 · 家长可咨询客服"
+              : applicants > 0
+                ? `已有 ${applicants} 位大学生报名`
+                : "暂无人报名"}
           </span>
           <span className="inline-flex items-center gap-0.5">
             <Clock className="h-3 w-3" />

@@ -232,7 +232,32 @@ function GuestView() {
   );
 }
 
+function OrgBlockedView() {
+  return (
+    <div className="mx-auto max-w-lg space-y-5 px-4 pb-32 pt-4">
+      <div className="rounded-2xl border border-[#1a56db]/20 bg-blue-50/50 p-5 shadow-card">
+        <h1 className="text-xl font-bold text-gray-900">{XIAO_YOU_NAME}暂不可用</h1>
+        <p className="mt-2 text-sm leading-relaxed text-gray-600">
+          机构认证账号专注于招聘发布与面向家长的服务展示，不提供{XIAO_YOU_NAME}学习助手。
+        </p>
+      </div>
+      <Link href="/parent" className="block">
+        <Button className="min-h-[48px] w-full rounded-xl text-base font-semibold" variant="boss">
+          去发布招聘
+        </Button>
+      </Link>
+      <Link
+        href="/requests/new?audience=parent"
+        className="block text-center text-sm text-[#00A35C]"
+      >
+        面向家长发布服务信息 →
+      </Link>
+    </div>
+  );
+}
+
 export function AiVipBlocked({ reason }: { reason: AiAccessDeniedReason }) {
   if (reason === "guest") return <GuestView />;
+  if (reason === "org") return <OrgBlockedView />;
   return <ParentNotVipView />;
 }

@@ -18,7 +18,7 @@ async function requireAiAccess(
 ) {
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, parent_membership, vip_expires_at, is_banned, ban_until")
+    .select("role, parent_membership, vip_expires_at, is_banned, ban_until, org_verified")
     .eq("id", userId)
     .single();
 

@@ -55,10 +55,13 @@ export default function ParentOrgCertPage() {
         <Box className="rounded-xl border bg-white p-6 shadow-card space-y-3">
           <p className="text-sm text-gray-600">
             您已通过机构认证
-            {profile.org_name ? `（${profile.org_name}）` : ""}。可在「发布需求」中使用机构简化表单发布需求。
+            {profile.org_name ? `（${profile.org_name}）` : ""}。可在「找学长/招聘」发布大学生招聘，也可面向家长发布机构服务。
           </p>
-          <Link href="/requests/new" className="inline-block text-sm font-medium text-[#00A35C] hover:underline">
-            去发布机构需求 →
+          <Link href="/parent" className="inline-block text-sm font-medium text-[#00A35C] hover:underline">
+            去发布招聘 →
+          </Link>
+          <Link href="/requests/new?audience=parent" className="ml-4 inline-block text-sm font-medium text-[#1a56db] hover:underline">
+            面向家长发布 →
           </Link>
         </Box>
       ) : pending ? (

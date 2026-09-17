@@ -7,6 +7,9 @@ export type TeachingMode = "online" | "offline" | "both";
 
 export type OrgCertStatus = "none" | "pending" | "approved" | "rejected";
 
+/** 机构需求受众：面向大学生招聘 / 面向家长展示 */
+export type OrgRequestAudience = "tutor" | "parent";
+
 export interface Profile {
   id: string;
   email: string;
@@ -128,6 +131,8 @@ export interface ParentRequest {
   featured_priority?: number;
   trial_fee_policy_ack_at?: string | null;
   is_org_request?: boolean;
+  /** 机构需求受众；仅 is_org_request 时有值 */
+  org_audience?: OrgRequestAudience | null;
   created_at: string;
   updated_at: string;
   profiles?: Profile;

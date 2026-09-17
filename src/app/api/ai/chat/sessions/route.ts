@@ -40,7 +40,7 @@ export async function GET() {
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("id, role, parent_membership, vip_expires_at, is_banned, ban_until")
+      .select("id, role, parent_membership, vip_expires_at, is_banned, ban_until, org_verified")
       .eq("id", user.id)
       .single();
 
@@ -92,7 +92,7 @@ export async function POST(request: Request) {
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("id, role, display_name, parent_membership, vip_expires_at, is_banned, ban_until")
+      .select("id, role, display_name, parent_membership, vip_expires_at, is_banned, ban_until, org_verified")
       .eq("id", user.id)
       .single();
 

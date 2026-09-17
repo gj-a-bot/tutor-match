@@ -1,7 +1,7 @@
 import { KEFU_AVATAR_URL } from "@/lib/constants/support-assets";
 import { ROLE_LABEL } from "@/lib/support/cs-ui";
 import type { Message, Profile, UserRole } from "@/types/database";
-import { isVipParent } from "@/lib/platform/membership";
+import { getProfileDisplayName, isVipParent } from "@/lib/platform/membership";
 
 export type ChatSenderRole = "parent" | "tutor" | "admin";
 
@@ -21,7 +21,19 @@ export const KEFU_PARTICIPANT: ChatParticipantInfo = {
 };
 
 export function profileToParticipant(
-  profile: Pick<Profile, "id" | "display_name" | "avatar_url" | "role" | "email" | "parent_membership" | "vip_expires_at"> | null,
+  profile: Pick<
+    Profile,
+    | "id"
+    | "display_name"
+    | "avatar_url"
+    | "role"
+    | "email"
+    | "parent_membership"
+    | "vip_expires_at"
+    | "org_name"
+    | "org_verified"
+    | "org_cert_status"
+  > | null,
   fallbackRole: UserRole = "parent"
 ): ChatParticipantInfo {
   if (!profile) {
@@ -40,7 +52,7 @@ export function profileToParticipant(
   return {
     userId: profile.id,
     role,
-    displayName: profile.display_name || profile.email || ROLE_LABEL[role] || "用户",
+    displayName: getProfileDisplayName(profile, ROLE_LABEL[role] || "用户"),
     avatarUrl: profile.avatar_url,
     isVip: isVipParent(profile),
   };

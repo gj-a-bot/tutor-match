@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     // 获取 profile 并检查 VIP
     const { data: profile } = await supabase
       .from("profiles")
-      .select("id, role, parent_membership, vip_expires_at, is_banned, ban_until")
+      .select("id, role, parent_membership, vip_expires_at, is_banned, ban_until, org_verified")
       .eq("id", user.id)
       .single();
 

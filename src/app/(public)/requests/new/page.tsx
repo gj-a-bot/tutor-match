@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useUser } from "@/hooks/use-user";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { GRADES, REGIONS, GENDER_OPTIONS } from "@/lib/constants";
 import { SubjectSelectOptions } from "@/components/search/subject-select-options";
-import type { TeachingMode } from "@/types/database";
+import type { OrgRequestAudience, TeachingMode } from "@/types/database";
 import { ProfileFormSkeleton } from "@/components/ui/skeleton";
 import { Box } from "@/components/ui/box";
 import { NumberStepper } from "@/components/ui/number-stepper";
@@ -27,7 +27,6 @@ import {
   endDateFromStartAndWeeks,
   formatCurrency,
   formatDateRange,
-  PLATFORM_FEE_RATE,
 } from "@/lib/platform/request-pricing";
 import { isVipParent, isOrgVerifiedParent } from "@/lib/platform/membership";
 import { ParentPublishLimitsHint } from "@/components/parent/parent-publish-limits";
@@ -42,6 +41,7 @@ import {
   validateParentRequestDurationWeeks,
   validateParentRequestStartDate,
 } from "@/lib/parent/validate-request-form";
+import { parseOrgRequestAudience } from "@/lib/parent/org-request";
 
 function todayIso() {
   const d = new Date();
@@ -53,7 +53,9 @@ function todayIso() {
 
 export default function NewRequestPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, profile, authLoading, profileLoading } = useUser();
+  const audienceParam = parseOrgRequestAudience(searchParams.get("audience"));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [ackTrialFeePolicy, setAckTrialFeePolicy] = useState(false);
@@ -185,13 +187,22 @@ export default function NewRequestPage() {
   }
 
   if (isOrgVerifiedParent(profile)) {
+    const audience: OrgRequestAudience = audienceParam ?? "parent";
+    const isRecruitment = audience === "tutor";
     return (
       <Box className="mx-auto max-w-2xl px-4 py-6 pb-24 lg:px-8 lg:py-8">
-        <h1 className="text-2xl font-bold text-boss-dark mb-2">发布机构需求</h1>
+        <h1 className="text-2xl font-bold text-boss-dark mb-2">
+          {isRecruitment ? "发布招聘 / 兼职" : "面向家长发布"}
+        </h1>
         <p className="text-sm text-gray-500 mb-4">
-          机构认证账号：直接列出您的需求即可，无需填写时薪、周期等选项
+          {isRecruitment
+            ? "发布后大学生可在「找需求」中看到并投递"
+            : "发布后家长可在「找机构」中浏览您的服务信息"}
         </p>
-        <OrgNewRequestForm />
+        <OrgNewRequestForm
+          audience={audience}
+          allowAudienceSwitch={!audienceParam}
+        />
       </Box>
     );
   }

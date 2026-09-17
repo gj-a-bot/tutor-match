@@ -3,6 +3,7 @@ import {
   formatTutorHourlyRateApprox,
   isValidHourlyRate,
 } from "@/lib/tutor/hourly-rate-display";
+import { getProfileDisplayName } from "@/lib/platform/membership";
 
 export interface ContactTutorContext {
   parentId: string;
@@ -25,7 +26,7 @@ export async function buildContactTutorSystemMessage(
   ] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id,display_name,email")
+      .select("id,display_name,email,org_name,org_verified,org_cert_status")
       .eq("id", ctx.parentId)
       .single(),
     supabase
@@ -49,7 +50,8 @@ export async function buildContactTutorSystemMessage(
       : Promise.resolve({ data: null }),
   ]);
 
-  const parentName = parent?.display_name || parent?.email || ctx.parentId.slice(0, 8);
+  const parentName =
+    getProfileDisplayName(parent, parent?.email || ctx.parentId.slice(0, 8));
   const tutorName = tutorProfile?.name || "学习伙伴";
   const school = tutorProfile?.school || "—";
   const subjects = (tutorProfile?.subjects || []).join("、") || "—";

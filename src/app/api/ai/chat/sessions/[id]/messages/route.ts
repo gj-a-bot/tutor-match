@@ -110,7 +110,7 @@ export async function POST(
     // 获取用户 profile
     const { data: profile } = await supabase
       .from("profiles")
-      .select("id, role, display_name, parent_membership, vip_expires_at, is_banned, ban_until")
+      .select("id, role, display_name, parent_membership, vip_expires_at, is_banned, ban_until, org_verified")
       .eq("id", user.id)
       .single();
 

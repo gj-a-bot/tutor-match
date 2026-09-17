@@ -11,7 +11,7 @@ import { useUser } from "@/hooks/use-user";
 import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { isVipParent } from "@/lib/platform/membership";
+import { isVipParent, isOrgVerifiedParent, getProfileDisplayName } from "@/lib/platform/membership";
 import { XIAO_YOU_NAME } from "@/lib/constants/ai";
 import type { Profile } from "@/types/database";
 
@@ -19,15 +19,18 @@ function buildNavItems(profile: Profile | null | undefined) {
   const items: { href: string; label: string; showUnread?: boolean; matchPrefix?: string }[] = [
     { href: "/", label: "首页" },
   ];
+  const isOrg = isOrgVerifiedParent(profile);
 
   if (profile?.role === "tutor") {
     items.push({ href: "/tutor/edit", label: "我的简历" });
     items.push({ href: "/ai", label: XIAO_YOU_NAME, matchPrefix: "/ai" });
+  } else if (isOrg) {
+    items.push({ href: "/parent", label: "发布招聘" });
   } else if (profile?.role === "admin" || isVipParent(profile)) {
     items.push({ href: "/parent", label: "找学长" });
   }
 
-  if (profile?.role === "parent" || profile?.role === "admin") {
+  if ((profile?.role === "parent" || profile?.role === "admin") && !isOrg) {
     items.push({
       href: "/ai",
       label: XIAO_YOU_NAME,
@@ -36,7 +39,9 @@ function buildNavItems(profile: Profile | null | undefined) {
   }
 
   items.push(
-    { href: "/requests", label: "找需求" },
+    ...(isOrg
+      ? [{ href: "/my-requests", label: "我的发布" as const }]
+      : [{ href: "/requests", label: "找需求" as const }]),
     { href: "/messages", label: "客服", showUnread: true },
     { href: "/profile", label: "我的" }
   );
@@ -71,7 +76,7 @@ function NavbarComponent({ immersive = false }: { immersive?: boolean }) {
         <SiteLogo size="nav" priority={pathname === "/"} />
 
         <nav className="hidden items-center gap-1 md:flex">
-          {profile?.role === "parent" && (
+          {profile?.role === "parent" && !isOrgVerifiedParent(profile) && (
             <Link
               href="/membership"
               className={cn(
@@ -146,7 +151,7 @@ function NavbarComponent({ immersive = false }: { immersive?: boolean }) {
                   <Skeleton className="h-4 w-12" />
                 ) : (
                   <span className="text-sm truncate">
-                    {profile?.display_name || "我的"}
+                    {getProfileDisplayName(profile, "我的")}
                   </span>
                 )}
               </Link>

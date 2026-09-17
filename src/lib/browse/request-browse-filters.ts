@@ -10,6 +10,7 @@ export function requestFiltersFromSearchParams(
     }
     return (sp as Record<string, string | undefined>)[k];
   };
+  const audience = get("audience") || get("orgAudience");
   return {
     q: get("q"),
     subject: get("subject"),
@@ -17,6 +18,10 @@ export function requestFiltersFromSearchParams(
     region: get("region"),
     mode: get("mode"),
     lifecycle: get("lifecycle"),
+    orgAudience:
+      audience === "parent" || audience === "tutor" || audience === "any"
+        ? audience
+        : undefined,
   };
 }
 

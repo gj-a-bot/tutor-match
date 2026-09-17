@@ -20,7 +20,7 @@ export async function checkTutorsBrowseAccess(
   const { data: profile } = await supabase
     .from("profiles")
     .select(
-      "id,role,parent_membership,vip_expires_at,is_banned,ban_until,parent_contact_quota,parent_quota_period,replacement_contact_bonus,proactive_contact_frozen"
+      "id,role,parent_membership,vip_expires_at,is_banned,ban_until,parent_contact_quota,parent_quota_period,replacement_contact_bonus,proactive_contact_frozen,org_verified,org_name,org_cert_status,display_name"
     )
     .eq("id", user.id)
     .single();

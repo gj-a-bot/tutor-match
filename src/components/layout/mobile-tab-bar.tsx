@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, FileText, MessageCircle, User, GraduationCap, Sparkles } from "lucide-react";
+import { Home, FileText, MessageCircle, User, GraduationCap, Sparkles, Briefcase } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { UnreadBadge } from "@/components/common/unread-badge";
 import { useUnreadMessages } from "@/hooks/use-unread-messages";
 import { useUser } from "@/hooks/use-user";
 import { readProfileSessionCache } from "@/lib/profile/session-cache";
 import { normalizeUnreadCount } from "@/lib/unread/normalize-count";
+import { isOrgVerifiedParent } from "@/lib/platform/membership";
 import type { UserRole } from "@/types/database";
 
 type TabItem = {
@@ -52,7 +53,41 @@ const TUTOR_TABS: TabItem[] = [
   },
 ];
 
-function getParentTabs(): TabItem[] {
+function getParentTabs(isOrg: boolean): TabItem[] {
+  if (isOrg) {
+    return [
+      { href: "/", label: "首页", icon: Home, match: (p) => p === "/" },
+      {
+        href: "/parent",
+        label: "招聘",
+        icon: Briefcase,
+        match: (p) =>
+          p.startsWith("/parent") ||
+          p.startsWith("/tutors") ||
+          p.startsWith("/institutions"),
+      },
+      {
+        href: "/requests/new?audience=parent",
+        label: "发布",
+        icon: FileText,
+        match: (p) => p.startsWith("/requests/new") || p.startsWith("/my-requests"),
+      },
+      {
+        href: "/messages",
+        label: "消息",
+        icon: MessageCircle,
+        match: (p) => p.startsWith("/messages"),
+        showUnread: true,
+      },
+      {
+        href: "/profile",
+        label: "我的",
+        icon: User,
+        match: (p) => p.startsWith("/profile"),
+      },
+    ];
+  }
+
   return [
     { href: "/", label: "首页", icon: Home, match: (p) => p === "/" },
     {
@@ -62,7 +97,8 @@ function getParentTabs(): TabItem[] {
       match: (p) =>
         p.startsWith("/my-interested-tutors") ||
         p.startsWith("/tutors") ||
-        p.startsWith("/parent"),
+        p.startsWith("/parent") ||
+        p.startsWith("/institutions"),
     },
     {
       href: "/ai",
@@ -112,25 +148,28 @@ const GUEST_TABS: TabItem[] = [
   },
 ];
 
-function resolveTabs(role: UserRole | null | undefined, hasUser: boolean) {
+function resolveTabs(
+  role: UserRole | null | undefined,
+  hasUser: boolean,
+  isOrg: boolean
+) {
   if (!hasUser) return GUEST_TABS;
   if (role === "tutor") return TUTOR_TABS;
-  if (role === "parent" || role === "admin") return getParentTabs();
-  return getParentTabs();
+  if (role === "parent" || role === "admin") return getParentTabs(isOrg);
+  return getParentTabs(false);
 }
 
 export function MobileTabBar() {
   const pathname = usePathname();
-  const { totalUnread: totalUnreadRaw, parentApplicationsUnread: appsUnreadRaw } =
-    useUnreadMessages();
+  const { totalUnread: totalUnreadRaw } = useUnreadMessages();
   const totalUnread = normalizeUnreadCount(totalUnreadRaw);
-  const parentApplicationsUnread = normalizeUnreadCount(appsUnreadRaw);
-  const { user, profile, authLoading } = useUser();
+  const { user, profile } = useUser();
 
   const cachedRole = user ? readProfileSessionCache(user.id)?.role : null;
   const metaRole = user?.user_metadata?.role as UserRole | undefined;
   const role = profile?.role ?? cachedRole ?? metaRole;
-  const tabs = resolveTabs(role, Boolean(user));
+  const isOrg = isOrgVerifiedParent(profile);
+  const tabs = resolveTabs(role, Boolean(user), isOrg);
 
   return (
     <nav

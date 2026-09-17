@@ -98,7 +98,9 @@ export default function RegisterPage() {
     const defaultName =
       role === "tutor"
         ? `同学${profilePhone.slice(-4)}`
-        : `家长${profilePhone.slice(-4)}`;
+        : orgCert.enabled && orgCert.orgName.trim()
+          ? orgCert.orgName.trim()
+          : `家长${profilePhone.slice(-4)}`;
 
     try {
       if (role === "tutor") {

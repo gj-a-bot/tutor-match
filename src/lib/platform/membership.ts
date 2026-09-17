@@ -11,6 +11,10 @@ export type VipParentProfileCheck = Pick<Profile, "role"> &
       | "parent_membership"
       | "vip_expires_at"
       | "org_verified"
+      | "org_name"
+      | "org_cert_status"
+      | "display_name"
+      | "email"
     >
   >;
 
@@ -22,6 +26,31 @@ export function isOrgVerifiedParent(
   if (profile.is_banned) return false;
   if (profile.ban_until && new Date(profile.ban_until) > new Date()) return false;
   return profile.org_verified === true;
+}
+
+/**
+ * 对外展示名：机构账号优先显示机构名，避免「家长XXXX」
+ */
+export function getProfileDisplayName(
+  profile: VipParentProfileCheck | null | undefined,
+  fallback = "用户"
+): string {
+  if (!profile) return fallback;
+  const orgName = profile.org_name?.trim();
+  if (
+    profile.role === "parent" &&
+    orgName &&
+    (profile.org_verified === true ||
+      profile.org_cert_status === "approved" ||
+      profile.org_cert_status === "pending")
+  ) {
+    return orgName;
+  }
+  return (
+    profile.display_name?.trim() ||
+    profile.email?.split("@")[0] ||
+    fallback
+  );
 }
 
 /** 发布需求 / 主动联系等权益：VIP 或机构认证 */
@@ -56,9 +85,10 @@ export const FREE_PARENT_BENEFITS = [
 ] as const;
 
 export const ORG_VERIFIED_BENEFITS = [
-  "平台「机构认证」专属标识",
-  "机构专属发布：直接列出需求，无需填写时薪周期",
-  "无限发布、可主动联系大学生（客服撮合）",
+  "平台「机构认证」专属标识，登录后显示机构名称",
+  "在「找学长」发布招聘/兼职信息，供大学生投递",
+  "在「发布需求」面向家长展示机构班课/服务",
+  "无限发布，客服协助撮合",
 ] as const;
 
 export const VIP_BENEFITS = [

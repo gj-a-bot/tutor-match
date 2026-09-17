@@ -35,7 +35,12 @@ export default async function RequestsPage({ searchParams: params }: PageProps) 
       .eq("id", user.id)
       .maybeSingle();
     if (viewer?.role === "parent") {
-      redirect("/tutors");
+      const { data: parentProfile } = await supabase
+        .from("profiles")
+        .select("org_verified")
+        .eq("id", user.id)
+        .maybeSingle();
+      redirect(parentProfile?.org_verified === true ? "/parent" : "/tutors");
     }
     showTutorIncome = viewer?.role === "tutor";
   }
