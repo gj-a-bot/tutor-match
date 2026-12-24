@@ -33,10 +33,10 @@ const FLOW_STEPS = [
 ] as const;
 
 const ADVANTAGES = [
-  { icon: Zap, title: "响应快", lines: ["超多大学生在线接单", "最快1天内联系家长"] },
+  { icon: Zap, title: "响应快", lines: ["发布需求后可收到申请", "大学生按科目自主接单"] },
   { icon: BookOpen, title: "科目全", lines: ["小学/初中/高中", "英语/数学/编程/考研"] },
   { icon: Shield, title: "更靠谱", lines: ["客服审核+学校认证", "平台信用体系保障"] },
-  { icon: Wallet, title: "更划算", lines: ["比机构便宜30%-50%", "大学生一对一辅导"] },
+  { icon: Wallet, title: "更划算", lines: ["课时价由大学生自定", "可对比多位老师后选择"] },
 ] as const;
 
 function SectionBlock({
@@ -198,7 +198,7 @@ export function MobileHomePage({ registeredTutorCount }: MobileHomePageProps) {
             title="快速找老师"
             subtitle={
               tutorCount > 0
-                ? `平台已注册 ${tutorCount} 位大学生老师 · 最快1天响应`
+                ? `平台已注册 ${tutorCount} 位大学生老师`
                 : "大学生老师持续入驻中 · 发布需求即可匹配"
             }
           >
