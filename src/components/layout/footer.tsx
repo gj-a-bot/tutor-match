@@ -44,7 +44,7 @@ export function Footer({ className }: { className?: string }) {
           </div>
         </div>
         <div className="mt-8 border-t pt-8 text-center text-sm text-gray-400">
-          © {new Date().getFullYear()} 优学家教平台 · 仅供学习交流使用
+          © {new Date().getFullYear()} 优学家教平台
         </div>
       </div>
     </footer>
