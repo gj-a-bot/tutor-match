@@ -1,0 +1,23 @@
+-- 042 收紧会话对端资料可读面（问题 #4 的同类项）
+--
+-- profiles_select_chat_peer 允许「与我有会话」的用户读取对方 profiles 整行，
+-- 包含 phone / wechat / qq / email —— 且不需要解锁审批通过。
+-- 本地 PostgreSQL 17 + 真实 RLS（含 schema.sql:324 的 chats_participants 策略）实测：
+--   会话对端按 id 直查即得 phone=13800001111 wechat=parent_wx，
+--   删除本策略后同查询返回 0 行；读自己 / 管理员 / service_role 三条通道不受影响。
+--
+-- 为什么可以直接删而不需要改前端（全仓核查）：
+--   - /messages 实际渲染 UserSupportDesk，对端是常量 KEFU_PARTICIPANT，不读库；
+--   - 管理端客服台的对端资料来自 /api/admin/support/conversations* ，用 service_role；
+--   - 联系方式统一由 /api/chats/[id]/contact 下发（service_role + 未审批只给 maskPhone）；
+--   - 用户 token 的 .from("profiles") 读取全部是 .eq("id", user.id) 读自己，
+--     由 profiles_select_own 覆盖；
+--   - src/components/chat/chat-window.tsx、chat-list.tsx 当前无引用方（预留组件），
+--     若日后启用，请按 041 注释改用只含展示字段的窄视图，不要再依赖整行可读。
+--
+-- 唯一行为变化：src/lib/chat/support.ts:28-29 的 getSupportAdminId 在
+--   SUPABASE_SERVICE_ROLE_KEY 缺失时会回退到调用方 token 读管理员行，删本策略后
+--   该回退路径读不到数据（表现为「暂无平台客服」）。生产必须配置 service role key，
+--   .env.example 已列出该变量。
+
+DROP POLICY IF EXISTS "profiles_select_chat_peer" ON public.profiles;
