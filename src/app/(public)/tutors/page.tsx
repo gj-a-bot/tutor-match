@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SearchBar } from "@/components/search/search-bar";
 import { FilterPanel } from "@/components/search/filter-panel";
@@ -32,32 +31,32 @@ export default async function TutorsPage({ searchParams: params }: PageProps) {
   const supabase = await createClient();
 
   const access = await checkTutorsBrowseAccess(supabase);
-  if (!access.allowed) {
-    if (access.reason === "guest") {
-      redirect(`/auth/login?redirect=${encodeURIComponent("/tutors")}`);
-    }
+  // 游客可浏览列表（数据源为 043 的脱敏视图 tutor_public_profiles），
+  // 但不获得任何联系额度；tutor / forbidden 仍按原逻辑拦截。
+  if (!access.allowed && access.reason !== "guest") {
     return <VipTutorsBlocked reason={access.reason} />;
   }
+  const viewerProfile = access.allowed ? access.profile : null;
 
-  if (access.profile.role === "parent" && isOrgAccountParent(access.profile)) {
-    const status = access.profile.org_cert_status;
+  if (viewerProfile?.role === "parent" && isOrgAccountParent(viewerProfile)) {
+    const status = viewerProfile.org_cert_status;
     return (
       <OrgRecruitmentHub
-        verified={isOrgVerifiedParent(access.profile)}
+        verified={isOrgVerifiedParent(viewerProfile)}
         pending={status === "pending"}
         rejected={status === "rejected"}
-        orgName={access.profile.org_name}
+        orgName={viewerProfile.org_name}
       />
     );
   }
 
   let isVip = false;
-  let contactQuota = 1;
+  let contactQuota = viewerProfile ? 1 : 0;
   let replacementContactBonus = 0;
   let proactiveContactFrozen = false;
   let lockedContactTutorId: string | null = null;
-  if (access.allowed && access.profile.role === "parent") {
-    const ctx = await getParentBrowseContext(supabase, access.profile);
+  if (viewerProfile?.role === "parent") {
+    const ctx = await getParentBrowseContext(supabase, viewerProfile);
     isVip = ctx.isVip;
     contactQuota = ctx.contactQuota;
     replacementContactBonus = ctx.replacementContactBonus;

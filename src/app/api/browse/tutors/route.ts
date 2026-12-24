@@ -14,7 +14,8 @@ export const revalidate = 0;
 export async function GET(req: NextRequest) {
   const supabase = await createClient();
   const access = await checkTutorsBrowseAccess(supabase);
-  if (!access.allowed) {
+  // 与 /tutors 页面保持一致：游客可读列表（数据源为脱敏视图），其余原因仍拒绝。
+  if (!access.allowed && access.reason !== "guest") {
     return NextResponse.json({ error: access.reason }, { status: 403 });
   }
 

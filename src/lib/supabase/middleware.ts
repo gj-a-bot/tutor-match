@@ -3,9 +3,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import type { SupabaseCookieToSet } from "@/lib/supabase/cookie-methods";
 
-/** 未登录可访问：首页、认证页、政策页 */
+/** 未登录可访问：首页、认证页、政策页、找老师列表（只读脱敏视图） */
 function isPublicPath(pathname: string) {
-  if (pathname === "/") return true;
+  if (pathname === "/" || pathname === "/tutors") return true;
   return pathname.startsWith("/auth/") || pathname.startsWith("/policies/");
 }
 
