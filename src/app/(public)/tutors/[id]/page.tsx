@@ -26,19 +26,32 @@ export default async function TutorDetailPage({ params }: PageProps) {
   const { id } = params;
   const supabase = await createClient();
 
-  const { data: tutor } = await supabase
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { data: tutorRow } = await supabase
     .from("tutor_profiles")
     .select("*")
     .eq("id", id)
     .single();
 
-  if (!tutor || tutor.status !== "approved" || tutor.admin_withdrawn_at) {
+  if (!tutorRow || tutorRow.status !== "approved" || tutorRow.admin_withdrawn_at) {
     notFound();
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // RLS 只做行级过滤：非本人读 approved 行时整行仍会回到服务端，其中包含
+  // 学号(023)、学生证路径(002)与证书路径(schema)。认证材料只应由本人查看，
+  // 后台审核另有 service_role 接口，故在渲染前剥离。
+  const isTutorOwner = user?.id === tutorRow.user_id;
+  const tutor = isTutorOwner
+    ? tutorRow
+    : {
+        ...tutorRow,
+        student_id_number: null,
+        student_id_url: null,
+        certificate_urls: null,
+      };
 
   let viewerProfile: Profile | null = null;
   if (user) {

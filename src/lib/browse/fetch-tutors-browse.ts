@@ -32,8 +32,10 @@ export async function fetchTutorsBrowsePage(
   const from = (safePage - 1) * BROWSE_PAGE_SIZE;
 
   try {
+    // 浏览列表统一走窄视图 tutor_public_profiles（043）：只含审核通过且未下架的记录，
+    // 不含学号/学生证路径/证书路径，因此登录与否都可查询。
     const query = applyTutorBrowseFilters(
-      supabase.from("tutor_profiles").select(TUTOR_BROWSE_SELECT, { count: "exact" }),
+      supabase.from("tutor_public_profiles").select(TUTOR_BROWSE_SELECT, { count: "exact" }),
       filters
     ).range(from, from + BROWSE_PAGE_SIZE - 1);
 

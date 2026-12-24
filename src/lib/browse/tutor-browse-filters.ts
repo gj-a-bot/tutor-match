@@ -47,7 +47,9 @@ export function tutorFiltersToSearchParams(
 }
 
 export function applyTutorBrowseFilters(query: any, filters: TutorBrowseFilters) {
-  let q = query.eq("status", "approved").is("admin_withdrawn_at", null);
+  // 视图 tutor_public_profiles 已在定义内固化「approved 且未被下架」（见 043），
+  // 且不暴露 admin_withdrawn_at 列，因此这里不再重复该过滤条件。
+  let q = query.eq("status", "approved");
 
   if (filters.q) {
     q = q.or(

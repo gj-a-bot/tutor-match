@@ -13,13 +13,14 @@ async function fetchHomeTutors() {
   try {
     const supabase = createPublicClient();
 
+    // 匿名首页：走只含展示字段的窄视图（043）。基表 tutor_select_approved 已限定
+    // TO authenticated，anon 不再能直读基表，学号/学生证路径也不在视图内。
     const tutorsPromise = supabase
-      .from("tutor_profiles")
+      .from("tutor_public_profiles")
       .select(
         "id,user_id,name,school,major,subjects,hourly_rate,regions,teaching_mode,tags,avatar_url,status,view_count,created_at,current_status,active_order_count,completed_order_count,max_concurrent_orders,response_speed_label,school_verified,completion_rate,bio,experience,avg_rating"
       )
       .eq("status", "approved")
-      .is("admin_withdrawn_at", null)
       .order("view_count", { ascending: false })
       .limit(HOME_TUTORS_POOL);
 
@@ -39,7 +40,7 @@ async function fetchHomeTutors() {
     );
 
     const countRes = await Promise.race([
-      supabase.from("tutor_profiles").select("id", { count: "exact", head: true }),
+      supabase.from("tutor_public_profiles").select("id", { count: "exact", head: true }),
       new Promise<null>((r) => setTimeout(() => r(null), 5000)),
     ]);
 
