@@ -140,22 +140,16 @@ export async function registerPhoneAccount(input: {
 
   if (createError) {
     const msg = createError.message.toLowerCase();
+    // 安全修复(#2)：此分支此前不校验密码，仅按手机号定位到已有账号就
+    // email_confirm + ensureProfile 覆写资料；调用方随后还会把本次上传的
+    // 学生证/学号写到该 userId 上，等于任何人知道手机号即可篡改他人认证资料。
+    // 已注册一律回到登录，未确认账号由 /api/auth/activate-phone（校验密码）补救。
     if (
       msg.includes("already") ||
       msg.includes("registered") ||
       msg.includes("exists")
     ) {
-      const confirmed = await confirmPhoneAuthUser(admin, normalizedPhone, authEmail);
-      if (!confirmed.ok) {
-        return { ok: false, error: "该手机号已注册，请直接登录" };
-      }
-      await ensureProfile(admin, confirmed.userId!, {
-        email: authEmail,
-        phone: normalizedPhone,
-        role: input.role,
-        displayName,
-      });
-      return { ok: true, existing: true };
+      return { ok: false, error: "该手机号已注册，请直接登录" };
     }
     return { ok: false, error: createError.message };
   }
